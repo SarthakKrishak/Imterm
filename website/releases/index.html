@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Releases · Imterm</title>
+    <meta name="description" content="What's new in every version of Imterm, the terminal for coding agents. Latest: Imterm %IMTERM_VERSION%." />
+    <meta name="theme-color" content="#fbfbfa" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/fonts.css" />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <link rel="stylesheet" href="/src/releases.css" />
+    <script>
+      try { document.documentElement.dataset.theme = localStorage.getItem("imterm-theme") === "dark" ? "dark" : "light"; } catch { document.documentElement.dataset.theme = "light"; }
+    </script>
+  </head>
+  <body class="releases-page">
+    <span id="top" class="top-anchor" aria-hidden="true"></span>
+    <a class="skip" href="#releases">Skip to content</a>
+    <div class="grain" aria-hidden="true"></div>
+
+    <header class="nav scrolled">
+      <div class="nav-in">
+        <a class="brand" href="/" aria-label="Imterm home">
+          <img src="/favicon.svg" width="24" height="24" alt="" />
+          <span class="brand-name">Imterm</span>
+          <span class="brand-sec mono">Releases</span>
+        </a>
+        <nav class="nav-links" aria-label="Site">
+          <a href="/#tour">Tour</a>
+          <a href="/#features">Features</a>
+          <a href="/#speed">Speed</a>
+          <a href="/docs/">Docs</a>
+          <a class="on" href="/releases/">Releases</a>
+        </nav>
+        <button class="theme-btn" type="button" data-theme-toggle aria-label="Switch to dark theme">
+          <svg class="i-sun" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+          <svg class="i-moon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z" /></svg>
+        </button>
+        <a class="btn btn-sm btn-primary" href="/#download">
+          <svg class="win" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M0 0h7.5v7.5H0zM8.5 0H16v7.5H8.5zM0 8.5h7.5V16H0zM8.5 8.5H16V16H8.5z" /></svg>
+          Download
+        </a>
+      </div>
+    </header>
+
+    <main class="rel-wrap" id="releases">
+      <section class="rel-intro">
+        <p class="eyebrow mono"><span class="eb-n">◆</span>Releases</p>
+        <h1>What's new in <span class="sketch-u" data-underline>Imterm.</span></h1>
+        <p class="rel-lede">Every version, newest first. Imterm updates itself: when a new version is out, an <b>Update</b> button appears in its status bar, and nothing installs until you click it.</p>
+        <div class="rel-cta">
+          <a class="btn btn-primary" href="/#download">
+            <svg class="win" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M0 0h7.5v7.5H0zM8.5 0H16v7.5H8.5zM0 8.5h7.5V16H0zM8.5 8.5H16V16H8.5z" /></svg>
+            Download Imterm %IMTERM_VERSION%
+          </a>
+          <a class="btn btn-ghost" href="/docs/#updates">How updates work</a>
+        </div>
+      </section>
+
+      <div class="rel-list">
+        <!-- releases -->
+      </div>
+    </main>
+
+    <footer class="foot">
+      <div class="frame foot-base">
+        <p class="mono">© 2026 Imterm</p>
+        <p class="mono">Product names and logos belong to their owners.</p>
+      </div>
+    </footer>
+
+    <script type="module" src="/src/releases.ts"></script>
+  </body>
+</html>

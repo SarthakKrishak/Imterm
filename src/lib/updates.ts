@@ -112,13 +112,14 @@ export async function maybeShowWhatsNew() {
   const current = info.version;
   if (!s.onboarded) return; // a fresh install: onboarding records the version instead
   if (s.lastSeenVersion && compareVersions(s.lastSeenVersion, current) >= 0) return;
-  // Only versions that have notes; installs from before What's new existed see the current one.
-  if (!RELEASES.some((r) => compareVersions(r.version, current) <= 0 && (!s.lastSeenVersion || compareVersions(r.version, s.lastSeenVersion) > 0))) return;
+  if (!unseenReleases(current).length) return;
   setUi({ whatsNew: true });
 }
 
 /** The releases to show: newer than what the user last saw, up to the running version. */
 export function unseenReleases(current: string) {
   const last = get().settings.lastSeenVersion;
-  return RELEASES.filter((r) => compareVersions(r.version, current) <= 0 && (!last || compareVersions(r.version, last) > 0));
+  // No record (an install from before What's new existed): just this release, not all history.
+  if (!last) return RELEASES.filter((r) => r.version === current);
+  return RELEASES.filter((r) => compareVersions(r.version, current) <= 0 && compareVersions(r.version, last) > 0);
 }

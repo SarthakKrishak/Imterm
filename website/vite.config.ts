@@ -1,10 +1,46 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import { fileURLToPath } from "node:url";
+import releases from "./src/releases.json" with { type: "json" };
 
-// Two pages: the product page and the docs.
+// Three pages: the product page, the docs and the releases.
 const page = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
+type Release = { version: string; date: string; items: { title: string; text: string }[] };
+const RELEASES = releases as Release[];
+const latest = RELEASES[0];
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/**
+ * Release notes come from the app (src/lib/releases.ts, synced to src/releases.json by
+ * scripts/sync-releases.mjs), so the site can't drift from what the app says:
+ *   %IMTERM_VERSION% / %IMTERM_VERSION_SHORT%  →  "0.2.0" / "0.2"
+ *   <!-- releases -->                          →  the Releases page's list, as plain HTML
+ */
+function releaseNotes(): Plugin {
+  const list = RELEASES.map((r, i) => `
+          <article class="rel" id="v${esc(r.version)}">
+            <header class="rel-head">
+              <h2><a href="#v${esc(r.version)}">Imterm ${esc(r.version)}</a></h2>
+              ${i === 0 ? '<span class="rel-badge mono">Latest</span>' : ""}
+              <span class="rel-date mono">${esc(r.date)}</span>
+            </header>
+            <ul class="rel-items">
+              ${r.items.map((it) => `<li><b>${esc(it.title)}</b><p>${esc(it.text)}</p></li>`).join("\n              ")}
+            </ul>
+          </article>`).join("\n");
+  return {
+    name: "imterm-release-notes",
+    transformIndexHtml(html) {
+      return html
+        .replaceAll("%IMTERM_VERSION_SHORT%", latest.version.split(".").slice(0, 2).join("."))
+        .replaceAll("%IMTERM_VERSION%", latest.version)
+        .replace("<!-- releases -->", list);
+    },
+  };
+}
+
 export default defineConfig({
+  plugins: [releaseNotes()],
   // Bundle rough.js when the dev server starts, not on first use: re-bundling mid-session
   // makes Vite reload the page and can leave an open tab without its styles.
   optimizeDeps: { include: ["roughjs"] },
@@ -13,6 +49,7 @@ export default defineConfig({
       input: {
         main: page("./index.html"),
         docs: page("./docs/index.html"),
+        releases: page("./releases/index.html"),
       },
     },
   },

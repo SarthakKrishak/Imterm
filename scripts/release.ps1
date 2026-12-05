@@ -41,6 +41,9 @@ if (-not (Test-Path "$KeyPath.pub")) { throw "The public key $KeyPath.pub is mis
 if ($null -eq $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD) { throw 'Set $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD to your key password first (an empty string if it has none).' }
 $notesFile = Read-Text 'src\lib\releases.ts'
 if ($notesFile -notmatch [regex]::Escape("version: `"$version`"")) { throw "src/lib/releases.ts has no notes for $version. Add them at the top first." }
+# The website's Releases page and version labels are built from the same notes.
+node scripts/sync-releases.mjs
+if ($LASTEXITCODE -ne 0) { throw 'Copying the release notes to the website failed.' }
 
 # The public key goes into the app, so installed copies can verify what they download.
 $pub = (Read-Text "$KeyPath.pub").Trim()

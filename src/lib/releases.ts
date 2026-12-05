@@ -26,4 +26,15 @@ export const RELEASES: Release[] = [
       { title: "Lighter and faster", text: "No CPU while Imterm isn't the active window, less memory while minimised, and much faster output with Microsoft's current console layer." },
     ],
   },
+  {
+    version: "0.1.0",
+    date: "December 2026",
+    items: [
+      { title: "The first release", text: "A native Windows terminal for coding agents: Claude Code, Codex, Gemini CLI, Copilot CLI, Cursor CLI, OpenCode, Qwen Code and Antigravity, detected on your PATH." },
+      { title: "Live status and a chime", text: "Every agent shows Working, Needs you or Done, and a sound plays when one needs you or finishes, even with Imterm minimised." },
+      { title: "Checkpoints and the Changes panel", text: "Your working tree is saved before each agent starts, so you can rewind in one click, and the Changes panel shows every file and diff as agents work." },
+      { title: "Spaces, splits and the prompt composer", text: "Group tabs by repository, split panes, and send one prompt to several agents at once." },
+      { title: "Usage dashboard and clipboard history", text: "See what Imterm and each agent cost your PC, and find anything you copied, with passwords never recorded." },
+    ],
+  },
 ];

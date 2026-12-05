@@ -1,0 +1,66 @@
+[
+  {
+    "version": "0.2.0",
+    "date": "December 2026",
+    "items": [
+      {
+        "title": "Updates, built in",
+        "text": "Imterm tells you when a new version is out and installs it in one click, whenever it suits you. This popup shows what changed."
+      },
+      {
+        "title": "Agents on the taskbar",
+        "text": "The taskbar button shows a moving bar while an agent works and turns yellow when one needs you, even with Imterm minimised."
+      },
+      {
+        "title": "Tokens per agent",
+        "text": "Claude Code and Codex rows in the sidebar show the tokens their conversation has used. Hover for details, including Codex's plan usage."
+      },
+      {
+        "title": "Codex continues after a usage limit",
+        "text": "When Codex's limit resets, Imterm types \"continue\" for it, unless you've typed in that pane since. Claude Code already does this on its own."
+      },
+      {
+        "title": "Collision warnings",
+        "text": "Imterm warns you when two agents edit the same file in the same folder, before one overwrites the other."
+      },
+      {
+        "title": "Secret guard",
+        "text": "The Changes panel flags API keys and private keys in what changed, so they don't get committed."
+      },
+      {
+        "title": "Diagnostics",
+        "text": "Settings → About → Run diagnostics checks shells, agents, git and the Windows pieces Imterm relies on, with a fix for anything that's off."
+      },
+      {
+        "title": "Lighter and faster",
+        "text": "No CPU while Imterm isn't the active window, less memory while minimised, and much faster output with Microsoft's current console layer."
+      }
+    ]
+  },
+  {
+    "version": "0.1.0",
+    "date": "December 2026",
+    "items": [
+      {
+        "title": "The first release",
+        "text": "A native Windows terminal for coding agents: Claude Code, Codex, Gemini CLI, Copilot CLI, Cursor CLI, OpenCode, Qwen Code and Antigravity, detected on your PATH."
+      },
+      {
+        "title": "Live status and a chime",
+        "text": "Every agent shows Working, Needs you or Done, and a sound plays when one needs you or finishes, even with Imterm minimised."
+      },
+      {
+        "title": "Checkpoints and the Changes panel",
+        "text": "Your working tree is saved before each agent starts, so you can rewind in one click, and the Changes panel shows every file and diff as agents work."
+      },
+      {
+        "title": "Spaces, splits and the prompt composer",
+        "text": "Group tabs by repository, split panes, and send one prompt to several agents at once."
+      },
+      {
+        "title": "Usage dashboard and clipboard history",
+        "text": "See what Imterm and each agent cost your PC, and find anything you copied, with passwords never recorded."
+      }
+    ]
+  }
+]

@@ -206,7 +206,7 @@ const FRAMES: [selector: string, radius: number | "pill", kind?: "fill"][] = [
   [".tile", 16], [".callout", 16], [".doc-card", 14], [".plat", 14], [".bench", 16], [".more", 16],
   [".toast-x", 10], [".prompt", 10], [".chips span", 8], [".soon", 9],
   [".doc-quick a", 12], [".steps-list li", 12], [".callout-doc", 12], [".doc-foot", 14],
-  [".side-search", 10], [".agent-grid span", 10],
+  [".side-search", 10], [".agent-grid span", 10], [".rel", 16],
 ];
 
 // A rounded rectangle as a path rough.js can wobble (quadratic corners, no arcs).
