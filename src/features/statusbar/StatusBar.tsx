@@ -32,13 +32,13 @@ export function StatusBar() {
     <footer className="statusbar">
       {space && <span className="sbi">{space.name}</span>}
       {git?.branch && (
-        <button className="sbi" onClick={() => setUi({ changes: true, inbox: false, clipboard: false })} data-tip="Show changes|Ctrl+Shift+G">
+        <button className="sbi" onClick={() => setUi({ changes: true, inbox: false, clipboard: false })}>
           <GitBranch size={12} /> {git.branch}{git.changed ? <span className="sbi-dim">· {git.changed} changed</span> : null}
         </button>
       )}
       <span className="sb-fill" />
       {counts.needs > 0 && (
-        <button className="sbi attention" onClick={() => A.jumpToNeedsYou()} data-tip="Jump to it|Ctrl+Shift+J">
+        <button className="sbi attention" onClick={() => A.jumpToNeedsYou()}>
           <Status state="needs_you" size={6} /> {counts.needs} need{counts.needs === 1 ? "s" : ""} input
         </button>
       )}
@@ -48,7 +48,7 @@ export function StatusBar() {
       <span className="sbi sbi-dim num">{fontSize}px</span>
       <span className="sbi sbi-dim">UTF-8</span>
       <UpdatePill />
-      <button className={`sbi sbi-usage ${usageOpen ? "on" : ""}`} onClick={() => setUi({ usage: !usageOpen })} data-tip="CPU and memory Imterm is using|Ctrl+Shift+U">
+      <button className={`sbi sbi-usage ${usageOpen ? "on" : ""}`} onClick={() => setUi({ usage: !usageOpen })}>
         <Gauge size={13} /> Usage
       </button>
     </footer>

@@ -13,6 +13,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.2.3",
+    date: "December 2026",
+    items: [
+      { title: "A clearer sidebar", text: "Each folder you work in is now a card, with its agents running in a lane underneath it. Open folder sits right next to New session." },
+      { title: "Easier to get back to work", text: "Esc closes Inbox, Changes and Clipboard, and picking an agent or a space closes Overview. The tool you have open is highlighted." },
+      { title: "Quieter", text: "No more hover labels repeating text you can already see, and git is checked less often in spaces you aren't looking at." },
+    ],
+  },
+  {
     version: "0.2.2",
     date: "December 2026",
     items: [

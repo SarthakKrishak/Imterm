@@ -2,6 +2,7 @@
 // Every mark is drawn directly at its size: no tiles, no boxes behind icons.
 // Agent marks are original, simple glyphs (not vendor logos), coloured per agent.
 
+import { Folder } from "lucide-react";
 import { SPACE_COLORS } from "@/lib/util";
 
 const AGENT_COLORS: Record<string, string> = {
@@ -120,8 +121,9 @@ export function ShellGlyph({ kind, name, size = 16 }: { kind?: string; name?: st
 }
 
 /** A space's colour, as a small rounded square. */
+/** A space's mark: a folder in the space's colour (the sidebar draws a larger one). */
 export function SpaceDot({ color, size = 8 }: { color: number; size?: number }) {
-  return <span className="space-dot" style={{ width: size, height: size, background: SPACE_COLORS[color % SPACE_COLORS.length] }} />;
+  return <Folder className="space-mark" size={Math.round(size * 1.75)} strokeWidth={2.2} style={{ color: SPACE_COLORS[color % SPACE_COLORS.length] }} aria-hidden />;
 }
 
 /** Imterm logo: a prompt chevron, then an "i" drawn as a block cursor. */

@@ -1,6 +1,6 @@
 [package]
 name = "imterm"
-version = "0.2.2"
+version = "0.2.3"
 description = "Imterm — a Windows-native terminal for AI coding agents"
 authors = ["Imterm contributors"]
 edition = "2021"

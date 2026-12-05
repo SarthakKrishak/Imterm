@@ -63,6 +63,7 @@ export function selectSpace(id: string) {
   const s = get();
   const sp = s.spaces.find((x) => x.id === id);
   if (!sp) return;
+  if (s.ui.overview) setUi({ overview: false });
   const tab = s.tabs.find((t) => t.id === sp.activeTabId) ?? spaceTabs(s, id)[0];
   set({ activeSpaceId: id, focusedPaneId: tab?.activePaneId ?? null });
   if (tab && tab.id !== sp.activeTabId) patchSpace(id, { activeTabId: tab.id });
@@ -368,6 +369,7 @@ export function focusPane(paneId: string) {
   const s = get();
   const p = s.panes[paneId];
   if (!p) return;
+  if (s.ui.overview) setUi({ overview: false });
   set({
     activeSpaceId: p.spaceId,
     focusedPaneId: paneId,
@@ -390,6 +392,7 @@ export function selectTab(tabId: string) {
   const s = get();
   const tab = s.tabs.find((t) => t.id === tabId);
   if (!tab) return;
+  if (s.ui.overview) setUi({ overview: false });
   set({
     activeSpaceId: tab.spaceId,
     focusedPaneId: tab.activePaneId,
@@ -641,9 +644,12 @@ let gitPoll: Promise<void> | null = null;
  * never overlapping a poll that's still running on a big repo. Coming back to the window
  * refreshes straight away.
  */
+// The space you're in is checked every 5 s; the others every 30 s (each check runs git).
+let gitPolls = 0;
 function pollGit() {
   if (gitPoll || !get().windowFocused || document.visibilityState !== "visible") return;
-  gitPoll = refreshGit().finally(() => { gitPoll = null; });
+  const all = gitPolls++ % 6 === 0;
+  gitPoll = refreshGit(all ? undefined : get().activeSpaceId).finally(() => { gitPoll = null; });
 }
 
 export async function refreshGit(spaceId?: string) {

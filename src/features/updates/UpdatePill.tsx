@@ -14,7 +14,7 @@ export function UpdatePill() {
     : `Update to ${update.version}`;
   return (
     <>
-      <button className="sbi sbi-update" onClick={() => setUi({ updateOpen: !open })} data-tip={`Imterm ${update.version} is available`}>
+      <button className="sbi sbi-update" onClick={() => setUi({ updateOpen: !open })}>
         {busy ? <Loader2 size={12} className="spin" /> : <ArrowDownToLine size={12} />} {label}
       </button>
       {open && (

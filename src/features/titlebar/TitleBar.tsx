@@ -28,7 +28,7 @@ function useTabInfo(tab: Tab) {
   });
 }
 
-const TabItem = memo(function TabItem({ tab, active, index }: { tab: Tab; active: boolean; index: number }) {
+const TabItem = memo(function TabItem({ tab, active }: { tab: Tab; active: boolean }) {
   const [label, worst, agentId, shellKind, count] = useTabInfo(tab).split("\u0000");
   const onMouseDown = (e: MouseEvent) => {
     if (e.button === 1) {
@@ -60,7 +60,6 @@ const TabItem = memo(function TabItem({ tab, active, index }: { tab: Tab; active
       onMouseDown={(e) => { onMouseDown(e); if (e.button === 0) A.selectTab(tab.id); }}
       onDoubleClick={() => A.renameTab(tab.id)}
       onContextMenu={menu}
-      data-tip={index < 9 ? `${label}|Ctrl+Alt+${index + 1}` : label}
     >
       {agentId ? <AgentGlyph id={agentId} size={14} /> : <ShellGlyph kind={shellKind} size={14} />}
       <span className="tab-label">{label}</span>
@@ -111,7 +110,7 @@ function SpaceSwitch() {
     });
   };
   return (
-    <button className="space-switch" data-tip={`${space.path}|Ctrl+PageUp`} onClick={open}>
+    <button className="space-switch" onClick={open}>
       <SpaceDot color={space.color} />
       <span className="ss-name">{space.name}</span>
       {branch && <span className="ss-branch"><GitBranch size={11} />{branch}</span>}
@@ -145,7 +144,7 @@ function TabStrip() {
   }, [spaceTabs.length]);
   return (
     <div className="tab-strip" role="tablist" ref={ref} onWheel={(e) => { if (ref.current) ref.current.scrollLeft += e.deltaY + e.deltaX; }}>
-      {spaceTabs.map((t, i) => <TabItem key={t.id} tab={t} active={t.id === activeTabId} index={i} />)}
+      {spaceTabs.map((t) => <TabItem key={t.id} tab={t} active={t.id === activeTabId} />)}
     </div>
   );
 }
@@ -190,7 +189,7 @@ export function TitleBar() {
       </div>
 
       <div className="tb-right">
-        <button className="tb-search" onClick={() => setUi({ palette: true })} data-tip="Agents, spaces and commands">
+        <button className="tb-search" onClick={() => setUi({ palette: true })}>
           <Search size={14} />
           <span>Search</span>
           <Kbd keys="Ctrl+Shift+P" />

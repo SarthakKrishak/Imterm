@@ -94,6 +94,10 @@ export function handleKey(e: KeyboardEvent, paneId?: string): boolean {
     setUi({ overview: false });
     return true;
   }
+  if (k === "Escape" && !paneId && (s.ui.inbox || s.ui.changes || s.ui.clipboard)) {
+    setUi({ inbox: false, changes: false, clipboard: false });
+    return true;
+  }
   // Modal dialogs own the keyboard while open: Esc closes them, nothing reaches the terminal.
   if (s.ui.prompt || s.ui.settings || s.ui.modelPicker || s.ui.onboarding) {
     if (k === "Escape") {

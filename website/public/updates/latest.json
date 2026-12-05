@@ -1,11 +1,11 @@
 {
-    "version":  "0.2.2",
-    "notes":  "- Always opens, or says why\n- Lighter and quicker",
-    "pub_date":  "2026-12-05T14:46:26Z",
+    "version":  "0.2.3",
+    "notes":  "- A clearer sidebar\n- Easier to get back to work\n- Quieter",
+    "pub_date":  "2026-12-05T15:57:27Z",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRa2h5aU5EUTQ4RERuVUlmL3JBZmtPMERBRFYxek1xREMwaUY0R1cxTDNTakpnNnAxR1czWEhzMTVTMHd3aWhTN0t3cnNQa0ZWQWNSMlAyU0RkekYrYy9mbGMxWVU2bkFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDgxOTg2CWZpbGU6SW10ZXJtXzAuMi4yX3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjIuMgpCTzQrR05yamc2VUlzbFE1NENtSDBWRmZxdDE5Mi83dkYrZG80b0FWU3diVmlOVGlQWXpiNm5IbUMwejVicFpJN3QyM1g4NU5wOFF4TXBVNjhYVUdDUT09Cg==",
-                                             "url":  "https://imterm.vercel.app/download/Imterm_0.2.2_x64-setup.exe"
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRa2h5aU5EUTQ4RE9NbmNFay81YnZqZUE1V0RjYkd3dmdOSElhc0luRjB5dWUvUS9pVy85VSs5enp0MWd0dUhhRzVOZ0Y4bnFqTUwxVTdmR1BTT1hSK1N5dUtpcmlzOEFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDg2MjQ3CWZpbGU6SW10ZXJtXzAuMi4zX3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjIuMwp1UjdHOHFiWlJoaEw0WVFYZ2h4THRmT2FLdE00QW14M1FoZUlxbmdZRWlZNVR1RnBNWGhWTGx2SkdINjdoM0xITEdXSnlpTmsydEVyQU45bE1lRTdEdz09Cg==",
+                                             "url":  "https://imterm.vercel.app/download/Imterm_0.2.3_x64-setup.exe"
                                          }
                   }
 }

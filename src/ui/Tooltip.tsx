@@ -5,7 +5,7 @@ import { Kbd } from "./primitives";
 // one waits a moment; once a tooltip has been shown, moving to the next control shows its
 // tooltip at once (like macOS), until the pointer rests on nothing for a while.
 
-const FIRST_DELAY = 500;
+const FIRST_DELAY = 700;
 const WARM_FOR = 700;
 
 export function TooltipLayer() {

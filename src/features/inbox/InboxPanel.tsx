@@ -40,7 +40,7 @@ function InboxInner() {
           <div className="panel-title">Inbox</div>
           <div className="panel-sub">{n("needs_you") ? `${n("needs_you")} waiting on you` : "Nothing waiting on you"}</div>
         </div>
-        <IconButton size="sm" tip="Close|Ctrl+Shift+A" onClick={() => setUi({ inbox: false })}><X size={15} /></IconButton>
+        <IconButton size="sm" tip="Close|Esc" onClick={() => setUi({ inbox: false })}><X size={15} /></IconButton>
       </div>
       <div className="panel-toolbar">
         <Segmented<Filter>

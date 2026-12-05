@@ -114,7 +114,7 @@ function ChangesInner() {
           </div>
         </div>
         {tab === "changes" && <IconButton size="sm" tip="Refresh" onClick={refresh}><RefreshCw size={14} className={spinning ? "spin" : ""} /></IconButton>}
-        <IconButton size="sm" tip="Close|Ctrl+Shift+G" onClick={() => setUi({ changes: false })}><X size={15} /></IconButton>
+        <IconButton size="sm" tip="Close|Esc" onClick={() => setUi({ changes: false })}><X size={15} /></IconButton>
       </div>
       <div className="panel-toolbar">
         <Segmented<"changes" | "checkpoints">

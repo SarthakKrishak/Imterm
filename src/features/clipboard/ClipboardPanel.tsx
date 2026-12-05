@@ -57,7 +57,7 @@ function PanelInner() {
           <div className="panel-sub">{clips.length} item{clips.length === 1 ? "" : "s"} · stored on this PC only</div>
         </div>
         <IconButton size="sm" tip="Clear history (keeps pinned)" onClick={confirmClear} disabled={!clips.length}><Trash2 size={14} /></IconButton>
-        <IconButton size="sm" tip="Close|Ctrl+Shift+Y" onClick={() => setUi({ clipboard: false })}><X size={15} /></IconButton>
+        <IconButton size="sm" tip="Close|Esc" onClick={() => setUi({ clipboard: false })}><X size={15} /></IconButton>
       </div>
       <div className="panel-toolbar">
         <div className="field-search">

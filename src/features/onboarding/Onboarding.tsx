@@ -117,7 +117,7 @@ function OnboardingInner() {
             <p className="ob-lead">All optional. Everything stays on this PC.</p>
             <div className="ob-section">
               <div className="set-card">
-                <ToggleRow label="“Open in Imterm” in Explorer" desc={`Right-click any folder → Open in Imterm → ${installed.slice(0, 3).map((a) => a.name).join(", ") || "Claude Code"}, or a terminal`} on={s.explorerMenu} onChange={(v) => u({ explorerMenu: v })} />
+                <ToggleRow label="“Open in Imterm” in Explorer" desc={installed.length ? `Right-click any folder → Open in Imterm → ${installed.slice(0, 3).map((a) => a.name).join(", ")}, or a terminal` : "Right-click any folder → Open in Imterm, to start a terminal there"} on={s.explorerMenu} onChange={(v) => u({ explorerMenu: v })} />
                 <ToggleRow label="Notify me when an agent needs input" desc="Only for agents you aren't looking at" on={s.notifications} onChange={(v) => u({ notifications: v })} />
                 <ToggleRow label="Clipboard history" desc="Reuse anything you copied with Ctrl+Shift+H. Secrets are never stored." on={s.clipboardHistory} onChange={(v) => u({ clipboardHistory: v })} />
                 <ToggleRow label="Checkpoint before agents start" desc="A restorable git snapshot each time an agent starts in a repo" on={s.autoCheckpoint} onChange={(v) => u({ autoCheckpoint: v })} />
@@ -158,7 +158,7 @@ function OnboardingInner() {
               <Button onClick={() => finish(() => A.addSpaceFromDialog())} icon={<FolderOpen size={15} />}>Open a project…</Button>
               {installed[0]
                 ? <Button variant="primary" onClick={() => finish(() => A.launchAgent(installed[0].id, { spaceId: get().activeSpaceId }))}>Start {installed[0].name}</Button>
-                : <Button variant="primary" onClick={() => finish()}>Done</Button>}
+                : <Button variant="primary" onClick={() => finish()}>Continue <ArrowRight size={15} /></Button>}
             </div>
           )}
         </div>
