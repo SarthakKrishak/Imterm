@@ -1,11 +1,13 @@
 // Stylesheets are linked from index.html so the first paint is already styled.
 import { Demo, SCENES } from "./demo";
 import { initDownloadCount, initTheme, initTopLinks } from "./theme";
+import { initSmoothScroll, scrollPageTo } from "./smooth";
 import { initSketches } from "./sketch";
 
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 initTheme();
+initSmoothScroll();
 initTopLinks();
 initDownloadCount();
 initSketches();
@@ -156,7 +158,7 @@ function sceneTop(i: number) {
 
 function go(i: number) {
   if (compact.matches) return show(i);
-  scrollTo({ top: sceneTop(i), behavior: reduceMotion.matches ? "auto" : "smooth" });
+  scrollPageTo(sceneTop(i));
 }
 
 // You're steering: hold the countdown, and start it again once you've been still a moment.

@@ -1,6 +1,8 @@
 // Light by default; the toggle in the nav switches to dark and remembers it.
 // The inline script in each page's <head> applies the saved choice before first paint.
 
+import { scrollPageTo, smoothScrolling } from "./smooth";
+
 const KEY = "imterm-theme";
 
 /** Links to "#top" (the brand, "Back to top") always bring the page to the very top. */
@@ -8,10 +10,10 @@ export function initTopLinks() {
   for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href="#top"]')) {
     a.addEventListener("click", (e) => {
       e.preventDefault();
-      const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-      // From far down, jump to one screen from the top first, so the glide is short and quick.
-      if (smooth && scrollY > innerHeight * 1.5) scrollTo({ top: innerHeight, behavior: "instant" });
-      scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" });
+      // Without smooth wheel scrolling, jump to one screen from the top first so the native
+      // glide is short; Lenis eases the whole way on its own.
+      if (!smoothScrolling() && scrollY > innerHeight * 1.5) scrollTo({ top: innerHeight, behavior: "instant" });
+      scrollPageTo(0);
       history.replaceState(null, "", location.pathname + location.search);
     });
   }

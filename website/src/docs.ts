@@ -1,8 +1,10 @@
 // Stylesheets are linked from docs/index.html so the first paint is already styled.
 import { initDownloadCount, initTheme, initTopLinks } from "./theme";
+import { initSmoothScroll } from "./smooth";
 import { initSketches } from "./sketch";
 
 initTheme();
+initSmoothScroll();
 initTopLinks();
 initDownloadCount();
 initSketches();
