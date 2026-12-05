@@ -61,6 +61,7 @@
             <a href="#introduction">Introduction</a>
             <a href="#install">Install</a>
             <a href="#first-run">First run</a>
+            <a href="#updates">Updates</a>
             <p class="side-h mono">Agents</p>
             <a href="#agents">Supported agents</a>
             <a href="#status">Live status</a>
@@ -70,6 +71,8 @@
             <a href="#resume">Resume</a>
             <a href="#custom-agents">Custom agents</a>
             <a href="#openrouter">OpenRouter</a>
+            <a href="#tokens">Tokens and usage limits</a>
+            <a href="#collisions">Collision warnings</a>
             <p class="side-h mono">Workspace</p>
             <a href="#spaces">Spaces</a>
             <a href="#splits">Tabs and splits</a>
@@ -79,6 +82,7 @@
             <a href="#changes">Changes panel</a>
             <a href="#checkpoints">Checkpoints</a>
             <a href="#worktrees">Worktrees</a>
+            <a href="#secret-guard">Secret guard</a>
             <p class="side-h mono">Tools</p>
             <a href="#usage">Usage dashboard</a>
             <a href="#clipboard">Clipboard history</a>
@@ -129,6 +133,17 @@
           <p>After that, Imterm remembers your layout. Close it with three agents in two spaces and they come back the next time you open it.</p>
         </section>
 
+        <section id="updates">
+          <h2>Updates</h2>
+          <p>Imterm checks for a new version in the background, a little after it starts and every few hours. When one is out, an <em>Update to …</em> button appears in the status bar. Nothing installs until you click it.</p>
+          <ul class="dl">
+            <li>The update downloads and its signature is checked first; Imterm refuses updates that aren't signed.</li>
+            <li>If agents are still working, Imterm asks before restarting. Your layout comes back, and Claude Code, Codex and OpenCode pick up their last conversation.</li>
+            <li>On the first launch after an update, <em>What's new</em> lists what changed. It only appears once.</li>
+          </ul>
+          <p>To check by hand: <em>Settings → About → Check for updates</em>.</p>
+        </section>
+
         <!-- Agents -->
         <section id="agents">
           <p class="doc-eyebrow mono">Agents</p>
@@ -171,7 +186,7 @@
             <li>a soft chord when it finishes.</li>
           </ul>
           <p>Windows notifications and a taskbar flash can come with it. Notifications are silent, so you never hear two sounds. Set the volume and preview the sounds in <em>Settings → Notifications</em>.</p>
-          <p>Detection keeps full pace while Imterm is minimised, so you can leave it in the background.</p>
+          <p>Detection keeps full pace while Imterm is minimised, so you can leave it in the background. The taskbar button follows your agents too: a moving bar while any is working, and yellow when one needs you.</p>
         </section>
 
         <section id="overview">
@@ -208,6 +223,19 @@
           <h2>OpenRouter</h2>
           <p>Run Claude Code, Codex or OpenCode on any of 300+ models. In <em>New session</em>, choose <em>Run on → OpenRouter</em> and pick a model from a searchable list that shows context size and price.</p>
           <p>The key is stored in Windows Credential Manager, never in a file. <em>Settings → Models</em> shows whether it works and how much credit you've used.</p>
+        </section>
+
+        <section id="tokens">
+          <h2>Tokens and usage limits</h2>
+          <p>Next to each Claude Code and Codex agent in the sidebar, Imterm shows how many tokens its conversation has used, read from the logs those agents keep on your PC. Hover it for the split between what the agent wrote and what it read, and, for Codex, how much of your plan is used and when it resets.</p>
+          <p>If two panes run the same agent in the same folder, the logs can't tell them apart, so neither shows a number rather than a wrong one.</p>
+          <p>When an agent hits its usage limit, its sidebar line says so, with the reset time it gave. Claude Code continues by itself when the limit resets. Codex doesn't, so Imterm types <code>continue</code> for it a minute after the reset, unless you've typed in that pane since. Turn this off in <em>Settings → Agents</em>.</p>
+        </section>
+
+        <section id="collisions">
+          <h2>Collision warnings</h2>
+          <p>Two agents editing the same file in the same folder will overwrite each other's work. Imterm reads the files each agent says it's changing (Claude Code's <code>Update(src/app.ts)</code>, Codex's <code>Edited src/app.ts</code>) and warns you when two of them touch the same file within ten minutes.</p>
+          <p>To keep agents apart, start one in its own <a href="#worktrees">git worktree</a>: agents in different folders never collide.</p>
         </section>
 
         <!-- Workspace -->
@@ -279,6 +307,12 @@
         <section id="worktrees">
           <h2>Worktrees</h2>
           <p>Start an agent on its own branch in its own folder, from the <em>New session</em> menu or a space's context menu. Two agents can then work on the same repository without stepping on each other.</p>
+        </section>
+
+        <section id="secret-guard">
+          <h2>Secret guard</h2>
+          <p>The Changes panel checks what changed for things that look like real credentials: API keys from the major providers, GitHub and AWS tokens, private keys, and quoted secrets assigned to names like <code>api_key</code> or <code>password</code>. If it finds one, a warning at the top lists the file and line, with the value partly hidden. Click it to see the diff.</p>
+          <p>It skips placeholders and environment lookups such as <code>process.env.OPENAI_API_KEY</code>. Move real values into an environment variable or a git-ignored <code>.env</code> file before committing.</p>
         </section>
 
         <!-- Tools -->

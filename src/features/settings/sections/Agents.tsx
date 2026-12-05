@@ -24,6 +24,7 @@ export function AgentsSettings() {
     <>
       <Header title="Agents" desc="How Imterm runs and tracks coding agents." />
       <Group>
+        <Row label="Continue Codex after a usage limit" desc="When the limit resets, types “continue” for you, unless you've typed in that pane since. Claude Code already does this on its own."><Toggle k="resumeAfterLimit" label="Continue after usage limit" /></Row>
         <Row label="Shift+Enter inserts a new line" desc="Sends a line feed, which Claude Code and Codex read as a new line"><Toggle k="shiftEnterNewline" label="Shift+Enter newline" /></Row>
         <Row label="Resume conversations on relaunch" desc="claude --continue, codex resume --last, opencode --continue"><Toggle k="resumeAgents" label="Resume conversations" /></Row>
         <Row label="Checkpoint before an agent starts" desc="A restorable git snapshot each time an agent starts in a repo, skipped when nothing changed"><Toggle k="autoCheckpoint" label="Auto checkpoints" /></Row>

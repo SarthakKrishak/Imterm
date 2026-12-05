@@ -116,6 +116,7 @@
 .agent-row .ar-line.attention { color: var(--st-needs-text); }
 .agent-row .ar-trail { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; padding-top: 3px; }
 .agent-row .ar-time { font-size: 10.5px; color: var(--fg-4); font-variant-numeric: tabular-nums; }
+.agent-row .ar-tokens { margin-top: -3px; font-size: 10px; font-family: var(--mono); color: var(--fg-4); font-variant-numeric: tabular-nums; }
 .agent-row .ar-close { position: absolute; right: 6px; top: 8px; opacity: 0; background: var(--bg-raised-2); }
 .agent-row:hover .ar-close { opacity: 1; }
 .agent-row:hover .ar-trail { opacity: 0; }

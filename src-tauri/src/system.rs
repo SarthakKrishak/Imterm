@@ -467,6 +467,11 @@ pub fn open_in_editor(editor: Option<String>, file: &str, line: Option<u32>, col
     }
 }
 
+/// Uncommitted changes of the repo at `path`, checked for things that look like credentials.
+pub fn secret_scan(path: &str) -> Result<Vec<crate::secretscan::Finding>, String> {
+    crate::secretscan::scan_repo(|args| git(path, args))
+}
+
 // ── Diagnostics ────────────────────────────────────────────────────────────
 
 /// Facts for Settings → Help → Diagnostics that the UI can't see for itself.

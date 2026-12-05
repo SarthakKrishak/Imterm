@@ -62,7 +62,7 @@
           <p class="lede">Run Claude&nbsp;Code, Codex, Gemini&nbsp;CLI and every other agent side by side. Imterm shows which one needs you, chimes when it does, and checkpoints your code before any of them touch it.</p>
           <div class="cta">
             <span class="hand-note hero-note" data-arrow>free, no sign-up</span>
-            <a class="btn btn-primary btn-lg" data-download="windows" href="/download/Imterm_0.1.0_x64-setup.exe" download>
+            <a class="btn btn-primary btn-lg" data-download="windows" href="/download/Imterm_0.2.0_x64-setup.exe" download>
               <svg class="win" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M0 0h7.5v7.5H0zM8.5 0H16v7.5H8.5zM0 8.5h7.5V16H0zM8.5 8.5H16V16H8.5z" /></svg>
               Download for Windows
             </a>
@@ -259,6 +259,12 @@
             <li><span class="mono k">⧉</span>Clipboard history that never records passwords</li>
             <li><span class="mono k">→</span>"Open in Imterm" from the File Explorer menu</li>
             <li><span class="mono k">✓</span>Diagnostics: one check for agents, shells, git and Windows pieces</li>
+            <li><span class="mono k">≠</span>Warns when two agents edit the same file in the same folder</li>
+            <li><span class="mono k">KEY</span>Flags API keys and private keys in changes before you commit</li>
+            <li><span class="mono k">TOK</span>Tokens per agent, read from Claude Code and Codex's own logs</li>
+            <li><span class="mono k">↻</span>Continues Codex by itself when its usage limit resets</li>
+            <li><span class="mono k">▮</span>The taskbar button shows when an agent works or needs you</li>
+            <li><span class="mono k">↑</span>Updates in one click, whenever it suits you</li>
           </ul>
         </div>
       </section>
@@ -443,6 +449,10 @@
               <p>Yes. Detection keeps full pace in the background, and a chime tells you when an agent needs you or finishes.</p>
             </details>
             <details>
+              <summary>How do updates work?</summary>
+              <p>Imterm checks for a new version in the background. When one is out, an Update button appears in the status bar; nothing installs until you click it. After the update, a short What's new shows what changed. Updates are signed, and Imterm refuses any that aren't.</p>
+            </details>
+            <details>
               <summary>When are macOS and Linux coming?</summary>
               <p>Imterm is built on Rust and Tauri, so both are on the roadmap. Windows comes first because it has had the fewest good options.</p>
             </details>
@@ -466,9 +476,9 @@
                 <span class="plat-name">Windows</span>
                 <span class="plat-badge mono">Available</span>
               </div>
-              <p class="mono plat-meta">Windows 10 &amp; 11 · x64 · v0.1.0 · 3.7 MB</p>
-              <a class="btn btn-primary" data-download="windows" href="/download/Imterm_0.1.0_x64-setup.exe" download>Download installer</a>
-              <p class="mono plat-sha" title="SHA-256 of Imterm_0.1.0_x64-setup.exe">SHA-256 db0d1387f87ba95d7f21c9313fd6eba95bc1819907f5990af33e5321a3b2857b</p>
+              <p class="mono plat-meta">Windows 10 &amp; 11 · x64 · v0.2.0 · 4.3 MB</p>
+              <a class="btn btn-primary" data-download="windows" href="/download/Imterm_0.2.0_x64-setup.exe" download>Download installer</a>
+              <p class="mono plat-sha" title="SHA-256 of Imterm_0.2.0_x64-setup.exe">SHA-256 4f3eee0168b8388b373f7ebf9d1d5a5eed14ba0b01c6ce5ebe28f1e19b55d16e</p>
             </div>
             <div class="plat">
               <div class="plat-head">

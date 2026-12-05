@@ -1,6 +1,6 @@
 [package]
 name = "imterm"
-version = "0.1.0"
+version = "0.2.0"
 description = "Imterm — a Windows-native terminal for AI coding agents"
 authors = ["Imterm contributors"]
 edition = "2021"
@@ -29,8 +29,14 @@ dirs = "6"
 arboard = { version = "3", default-features = false, features = ["image-data"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 winreg = "0.56"
+regex = "1"
+# The same versions Tauri's WebView2 layer uses: for the low-memory mode while minimised.
+webview2-com = "0.39"
+windows-core = "0.62"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Environment", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading", "Win32_Security_Credentials", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_ProcessStatus", "Win32_System_SystemInformation"] }
 ureq = "3"
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
 
 # The Windows 11 Explorer menu handler (a COM DLL) builds alongside the app.
 [workspace]

@@ -2,7 +2,9 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Permissions for the Imterm main window",
-  "windows": ["main"],
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "core:default",
     "core:window:allow-show",
@@ -18,6 +20,9 @@
     "core:window:allow-internal-toggle-maximize",
     "notification:default",
     "opener:default",
-    "dialog:allow-open"
+    "dialog:allow-open",
+    "core:window:allow-set-progress-bar",
+    "updater:default",
+    "process:allow-restart"
   ]
 }

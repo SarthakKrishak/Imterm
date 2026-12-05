@@ -4,6 +4,7 @@ import { useStore, setUi, activeSpace } from "@/state/store";
 import * as A from "@/state/actions";
 import { ShellGlyph } from "@/ui/icons";
 import { Status } from "@/ui/primitives";
+import { UpdatePill } from "@/features/updates/UpdatePill";
 
 export function StatusBar() {
   const show = useStore((s) => s.settings.showStatusBar);
@@ -46,6 +47,7 @@ export function StatusBar() {
       {shell && <span className="sbi sbi-dim"><ShellGlyph kind={shell.kind} name={shell.name} size={12} />{shell.name}</span>}
       <span className="sbi sbi-dim num">{fontSize}px</span>
       <span className="sbi sbi-dim">UTF-8</span>
+      <UpdatePill />
       <button className={`sbi sbi-usage ${usageOpen ? "on" : ""}`} onClick={() => setUi({ usage: !usageOpen })} data-tip="CPU and memory Imterm is using|Ctrl+Shift+U">
         <Gauge size={13} /> Usage
       </button>

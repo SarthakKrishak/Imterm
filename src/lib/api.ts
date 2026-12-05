@@ -38,6 +38,10 @@ export const api = {
   osBuild: () => invoke<number>("os_build"),
   takeLaunchRequest: () => invoke<OpenRequest | null>("take_launch_request"),
   explorerStatus: () => invoke<MenuStatus>("explorer_status"),
+  agentUsage: (agent: string, cwd: string, sinceMs: number) =>
+    invoke<{ tokens: number; output: number; planPercent: number | null; planResetsAt: number | null } | null>("agent_usage", { agent, cwd, sinceMs }),
+  secretScan: (path: string) => invoke<{ file: string; line: number; preview: string }[]>("secret_scan", { path }),
+  prepareForUpdate: () => invoke<void>("prepare_for_update"),
   diagnostics: () => invoke<{ git: string | null; conptyBundled: boolean; webview: string | null; configDir: string; configWritable: boolean }>("diagnostics"),
   explorerInstall: (agents: { id: string; name: string }[]) => invoke<MenuStatus>("explorer_install", { agents }),
   explorerRemove: () => invoke<MenuStatus>("explorer_remove"),

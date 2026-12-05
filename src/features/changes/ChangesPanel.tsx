@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AtSign, Check, Copy, ExternalLink, GitBranch, History, RefreshCw, RotateCcw, Save, Trash2, X } from "lucide-react";
+import { AtSign, Check, Copy, ExternalLink, GitBranch, History, RefreshCw, RotateCcw, Save, ShieldAlert, Trash2, X } from "lucide-react";
 import { useStore, setUi, get, activeSpace, toast } from "@/state/store";
 import { api } from "@/lib/api";
 import * as reg from "@/terminal/registry";
@@ -39,6 +39,8 @@ function ChangesInner() {
   const [files, setFiles] = useState<ChangedFile[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sel, setSel] = useState<string | null>(null);
+  // Secret guard: rescanned only when the set of changes moves, not on every poll.
+  const [secrets, setSecrets] = useState<{ file: string; line: number; preview: string }[]>([]);
   const [diff, setDiff] = useState("");
   const [spinning, setSpinning] = useState(false);
   const [tab, setTab] = useState<"changes" | "checkpoints">("changes");
@@ -74,6 +76,13 @@ function ChangesInner() {
     const t = setInterval(() => { if (get().windowFocused) load(); }, 3000);
     return () => clearInterval(t);
   }, [load]);
+
+  useEffect(() => {
+    if (!space || !files?.length) return setSecrets([]);
+    let alive = true;
+    api.secretScan(space.path).then((f) => alive && setSecrets(f)).catch(() => alive && setSecrets([]));
+    return () => { alive = false; };
+  }, [files, space?.path]);
 
   useEffect(() => {
     if (!sel || !space) return setDiff("");
@@ -121,6 +130,20 @@ function ChangesInner() {
           : <Checkpoints path={space.path} />
       ) : (
         <>
+          {secrets.length > 0 && (
+            <div className="secret-warn" role="alert">
+              <ShieldAlert size={16} />
+              <div>
+                <b>{secrets.length === 1 ? "Possible secret" : `${secrets.length} possible secrets`} in these changes</b>
+                <span>Move it to an environment variable or a git-ignored .env file before committing.</span>
+                <ul>
+                  {secrets.slice(0, 5).map((s) => (
+                    <li key={`${s.file}:${s.line}`}><button className="link" onClick={() => setSel(s.file)}>{s.file}:{s.line}</button> <code>{s.preview}</code></li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
           {files && files.length > 0 && (
             <div className="changes-summary">
               <span>{files.length} file{files.length > 1 ? "s" : ""} changed</span>

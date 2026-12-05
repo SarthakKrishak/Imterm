@@ -1,0 +1,29 @@
+// Release notes, newest first. Shown once in What's new after an update (src/lib/updates.ts).
+// Write each item for users: what they can do now, in one or two short sentences.
+
+export interface ReleaseItem {
+  title: string;
+  text: string;
+}
+export interface Release {
+  version: string;
+  date: string;
+  items: ReleaseItem[];
+}
+
+export const RELEASES: Release[] = [
+  {
+    version: "0.2.0",
+    date: "December 2026",
+    items: [
+      { title: "Updates, built in", text: "Imterm tells you when a new version is out and installs it in one click, whenever it suits you. This popup shows what changed." },
+      { title: "Agents on the taskbar", text: "The taskbar button shows a moving bar while an agent works and turns yellow when one needs you, even with Imterm minimised." },
+      { title: "Tokens per agent", text: "Claude Code and Codex rows in the sidebar show the tokens their conversation has used. Hover for details, including Codex's plan usage." },
+      { title: "Codex continues after a usage limit", text: "When Codex's limit resets, Imterm types \"continue\" for it, unless you've typed in that pane since. Claude Code already does this on its own." },
+      { title: "Collision warnings", text: "Imterm warns you when two agents edit the same file in the same folder, before one overwrites the other." },
+      { title: "Secret guard", text: "The Changes panel flags API keys and private keys in what changed, so they don't get committed." },
+      { title: "Diagnostics", text: "Settings → About → Run diagnostics checks shells, agents, git and the Windows pieces Imterm relies on, with a fix for anything that's off." },
+      { title: "Lighter and faster", text: "No CPU while Imterm isn't the active window, less memory while minimised, and much faster output with Microsoft's current console layer." },
+    ],
+  },
+];

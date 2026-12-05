@@ -15,6 +15,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notifySound: true,
   notifyVolume: 0.7,
   shiftEnterNewline: true,
+  resumeAfterLimit: true,
   copyOnSelect: false,
   rightClickPaste: false,
   editor: "",
@@ -27,6 +28,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showStatusBar: true,
   settingsVersion: 3,
   onboarded: false,
+  lastSeenVersion: "",
   explorerMenu: true,
   clipboardHistory: true,
   clipboardMax: 200,
@@ -84,6 +86,10 @@ export interface UiState {
   modelPicker: boolean;
   usage: boolean;
   diagnostics: boolean;
+  /** An update found by the updater, and how far installing it has got. */
+  update: { version: string; notes: string; state: "available" | "downloading" | "installing" | "error"; progress?: number; error?: string } | null;
+  updateOpen: boolean;
+  whatsNew: boolean;
   peek: { paneId: string; y: number } | null;
   flash: { paneId: string; text: string; id: number } | null;
 }
@@ -141,6 +147,9 @@ export const useStore = create<AppState>()(() => ({
     modelPicker: false,
     usage: false,
     diagnostics: false,
+    update: null,
+    updateOpen: false,
+    whatsNew: false,
     peek: null,
     flash: null,
   },

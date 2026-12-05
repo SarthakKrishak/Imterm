@@ -46,6 +46,8 @@ function OnboardingInner() {
   const u = A.updateSettings;
 
   const finish = (then?: () => void) => {
+    // A fresh install has nothing "new" to show: the next What's new is the next update's.
+    api.appInfo().then((i) => u({ lastSeenVersion: i.version })).catch(() => {});
     u({ onboarded: true });
     setUi({ onboarding: false });
     then?.();

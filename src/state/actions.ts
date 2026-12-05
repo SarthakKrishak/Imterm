@@ -666,7 +666,10 @@ export async function boot() {
   loadSnippets();
   syncExplorerMenu(false);
   if (!get().settings.onboarded) setUi({ onboarding: true });
+  else void import("@/lib/updates").then((u) => u.maybeShowWhatsNew());
+  void import("@/lib/updates").then((u) => u.startUpdateChecks());
   startDetection();
+  void import("@/lib/agentusage").then((m) => m.startAgentUsage());
   setInterval(pollGit, 5000);
   setInterval(saveSessionNow, 15000);
 }
@@ -762,6 +765,7 @@ function wireEvents() {
   const win = getCurrentWindow();
   win.onFocusChanged(({ payload }) => {
     set({ windowFocused: payload });
+    reg.setWindowActive(payload);
     if (payload) {
       markVisibleSeen();
       pollGit();

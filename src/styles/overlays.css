@@ -102,3 +102,43 @@
 .usage-note.err { color: var(--st-error); }
 .statusbar .sbi-usage { color: var(--fg-3); }
 .statusbar .sbi-usage.on { background: var(--selected); color: var(--fg); }
+
+/* ── Updates ────────────────────────────────────────────────────────────── */
+.sbi.sbi-update { color: var(--accent); font-weight: 500; }
+.sbi.sbi-update:hover { background: var(--accent-soft); }
+.update-card {
+  position: fixed; z-index: 106; right: 12px; bottom: calc(var(--statusbar-h) + 8px); width: 340px; padding: 14px 14px 12px;
+  background: var(--bg-elev); border-radius: var(--r-lg); box-shadow: var(--shadow-modal), inset 0 0 0 1px var(--line-2), var(--hi);
+}
+.uc-head { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; }
+.uc-title { font-weight: 600; letter-spacing: -0.01em; }
+.uc-sub { margin-top: 3px; font-size: var(--text-sm); color: var(--fg-3); line-height: 1.5; }
+.uc-notes { margin: 10px 0 0; max-height: 140px; overflow: auto; white-space: pre-wrap; font: var(--text-sm)/1.5 var(--font); color: var(--fg-2); }
+.uc-err { margin-top: 8px; font-size: var(--text-sm); color: var(--st-error); }
+.uc-bar { margin-top: 10px; height: 3px; border-radius: 2px; background: var(--bg-raised-2); overflow: hidden; }
+.uc-bar > span { display: block; height: 100%; background: var(--accent); transition: width 0.2s; }
+.uc-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+
+/* What's new */
+.dialog.whatsnew { top: 14vh; width: 500px; margin-left: -250px; padding: 22px 22px 16px; }
+.wn-head { display: flex; gap: 12px; align-items: flex-start; }
+.wn-head > svg { color: var(--accent); margin-top: 3px; }
+.wn-kicker { font-size: var(--text-xs); color: var(--fg-3); }
+.wn-title { font-size: var(--text-xl); margin-top: 2px; }
+.wn-list { margin-top: 18px; max-height: 52vh; overflow: auto; display: flex; flex-direction: column; gap: 14px; }
+.wn-ver { font-size: var(--text-xs); color: var(--fg-3); margin-bottom: 6px; font-family: var(--mono); }
+.wn-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.wn-list li { display: flex; gap: 12px; }
+.wn-dot { flex: none; width: 7px; height: 7px; margin-top: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.wn-list b { font-weight: 600; }
+.wn-list p { margin: 2px 0 0; color: var(--fg-2); line-height: 1.55; font-size: var(--text-sm); }
+
+/* Secret guard (Changes panel) */
+.secret-warn { display: flex; gap: 10px; margin: 8px 10px 4px; padding: 10px 12px; border-radius: var(--r-lg); background: color-mix(in srgb, var(--st-error) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-error) 35%, transparent); font-size: var(--text-sm); line-height: 1.5; }
+.secret-warn > svg { flex: none; color: var(--st-error); margin-top: 2px; }
+.secret-warn b { display: block; color: var(--fg); font-weight: 600; }
+.secret-warn span { color: var(--fg-2); }
+.secret-warn ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.secret-warn li { font-family: var(--mono); font-size: 11.5px; color: var(--fg-2); }
+.secret-warn code { color: var(--fg-3); }
+.secret-warn .link { font: inherit; color: var(--fg); }

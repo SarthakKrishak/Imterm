@@ -19,6 +19,7 @@ import { StatusBar } from "@/features/statusbar/StatusBar";
 import { TooltipLayer } from "@/ui/Tooltip";
 import { UsagePopup } from "@/features/usage/UsagePopup";
 import { DiagnosticsPopup } from "@/features/diagnostics/DiagnosticsPopup";
+import { WhatsNew } from "@/features/updates/WhatsNew";
 
 export function App() {
   const ready = useStore((s) => s.ready);
@@ -69,6 +70,7 @@ export function App() {
       <PeekCard />
       <UsagePopup />
       <DiagnosticsPopup />
+      <WhatsNew />
       <Launcher />
       <Palette />
       <ClipPicker />

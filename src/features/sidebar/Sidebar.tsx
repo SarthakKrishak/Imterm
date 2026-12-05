@@ -1,3 +1,4 @@
+import { shortCount } from "@/lib/agentusage";
 import { memo, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { Bell, ChevronDown, ChevronRight, ClipboardList, FolderPlus, GitCompareArrows, Keyboard, LayoutGrid, MessageSquareText, Plus, Settings as SettingsIcon, X } from "lucide-react";
@@ -95,6 +96,15 @@ const SpaceRow = memo(function SpaceRow({ space, active }: { space: Space; activ
   );
 });
 
+function usageTip(u: NonNullable<PaneInfo["usage"]>) {
+  const lines = [`${u.tokens.toLocaleString()} tokens in this conversation (${u.output.toLocaleString()} written by the agent, the rest read, mostly from cache)`];
+  if (u.planPercent != null) {
+    const when = u.planResetsAt ? new Date(u.planResetsAt).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : null;
+    lines.push(`Plan: ${Math.round(u.planPercent)}% used${when ? ` · resets ${when}` : ""}`);
+  }
+  return lines.join(" · ");
+}
+
 const AgentRow = memo(function AgentRow({ p, now }: { p: PaneInfo; now: number }) {
   const name = useStore((s) => agentName(s, p));
   const focused = useStore((s) => s.focusedPaneId === p.id);
@@ -128,6 +138,7 @@ const AgentRow = memo(function AgentRow({ p, now }: { p: PaneInfo; now: number }
       <span className="ar-trail">
         <Status state={p.state} size={7} />
         <span className="ar-time">{elapsed(p.stateSince, now)}</span>
+        {p.usage && <span className="ar-tokens" data-tip={usageTip(p.usage)}>{shortCount(p.usage.tokens)}</span>}
       </span>
       <IconButton size="xs" className="ar-close" tip="Close agent" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); A.closePane(p.id); }}>
         <X size={12} />

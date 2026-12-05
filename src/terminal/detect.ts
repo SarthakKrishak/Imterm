@@ -6,13 +6,16 @@
 // Plus "done until seen": an agent that finishes while you're not watching stays
 // "done" (green) until you look at it, then becomes idle.
 
-import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
+import { getCurrentWindow, ProgressBarStatus, UserAttentionType } from "@tauri-apps/api/window";
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import { activeTab, agentName, get, patchPane, set } from "@/state/store";
 import type { AgentState, PaneInfo } from "@/types";
 import { cleanTitle } from "@/lib/util";
 import { lastOutputAt, screenTail, screenVersion } from "./registry";
 import { playChime } from "@/lib/sound";
+import { forgetEdits, noteEdits } from "./collisions";
+import { parseLimit } from "./limits";
+import { forgetResume, onLimit } from "./resume";
 
 const NEEDS_YOU: RegExp[] = [
   /Do you want to (proceed|make this edit|create|run|allow|apply|overwrite|delete|continue)/i,
@@ -238,6 +241,21 @@ export function updateWindowTitle() {
     lastTitle = title;
     getCurrentWindow().setTitle(title).catch(() => {});
   }
+  updateTaskbar();
+}
+
+// The taskbar button mirrors the agents, so you can see them with Imterm minimised:
+// yellow when one needs you, a moving bar while any is working, nothing otherwise.
+let lastTaskbar = "";
+function updateTaskbar() {
+  const panes = Object.values(get().panes).filter((p) => p.agentId);
+  const state = panes.some((p) => p.state === "needs_you") ? "needs" : panes.some((p) => p.state === "working") ? "working" : "none";
+  if (state === lastTaskbar) return;
+  lastTaskbar = state;
+  const bar = state === "needs" ? { status: ProgressBarStatus.Paused, progress: 100 }
+    : state === "working" ? { status: ProgressBarStatus.Indeterminate }
+    : { status: ProgressBarStatus.None };
+  getCurrentWindow().setProgressBar(bar).catch(() => {});
 }
 
 let timer: number | null = null;
@@ -252,7 +270,11 @@ export function startDetection() {
         evaluate(p.id);
         if (tick % 3 === 0 && p.ptyId != null && activityCache.get(p.id) !== screenVersion(p.id)) {
           activityCache.set(p.id, screenVersion(p.id));
-          const a = activityFrom(screenTail(p.id, 30));
+          const tail = screenTail(p.id, 30);
+          noteEdits(p.id, tail);
+          const lim = parseLimit(tail);
+          if (lim) onLimit(p.id, lim);
+          const a = lim ? `Usage limit${lim.label ? ` · resets ${lim.label}` : ""}` : activityFrom(tail);
           if (a !== (p.activity ?? "")) patchPane(p.id, { activity: a });
         }
       } else if (tick % 5 === 0 && p.ptyId != null && sniffCache.get(p.id) !== screenVersion(p.id)) {
@@ -260,6 +282,7 @@ export function startDetection() {
         sniffAgentFromScreen(p);
       }
     }
+    updateTaskbar(); // also catches agents whose pane was closed
   }, 400);
 }
 
@@ -304,6 +327,8 @@ export function activityFrom(lines: string[]): string {
 }
 
 export function forgetPane(paneId: string) {
+  forgetEdits(paneId);
+  forgetResume(paneId);
   tracks.delete(paneId);
   screenCache.delete(paneId);
   activityCache.delete(paneId);

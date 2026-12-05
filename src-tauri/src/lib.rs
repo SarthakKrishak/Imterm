@@ -1,11 +1,14 @@
+mod agentusage;
 mod clipwatch;
 mod explorer;
+mod memory;
 mod openrouter;
 mod osc;
 mod proctree;
 mod profiles;
 mod pty;
 mod secrets;
+mod secretscan;
 mod system;
 mod usage;
 mod winenv;
@@ -39,6 +42,28 @@ fn app_info() -> AppInfo {
         profile: system::profile(),
         is_release: !cfg!(debug_assertions),
     }
+}
+
+/// Called after an update has downloaded and right before it installs (the installer exits
+/// Imterm abruptly): save what's pending and end every session and console host cleanly, as a
+/// normal quit would.
+#[tauri::command]
+fn prepare_for_update(ptys: State<'_, pty::PtyState>) {
+    system::flush_stores();
+    ptys.kill_all();
+    proctree::kill_own_console_hosts();
+}
+
+/// Secret guard: possible credentials in the uncommitted changes of the repo at `path`.
+#[tauri::command]
+async fn secret_scan(path: String) -> Result<Vec<secretscan::Finding>, String> {
+    blocking(move || system::secret_scan(&path)).await?
+}
+
+/// Tokens used by the agent session running in a pane (Claude Code and Codex), from their logs.
+#[tauri::command]
+async fn agent_usage(agent: String, cwd: String, since_ms: u64) -> Result<Option<agentusage::AgentUsage>, String> {
+    blocking(move || agentusage::usage(&agent, &cwd, since_ms)).await
 }
 
 #[tauri::command]
@@ -360,6 +385,8 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(pty::PtyState::default())
         .manage(Catalog::default())
         .setup(|app| {
@@ -402,13 +429,17 @@ pub fn run() {
                 // port) would otherwise stop the real Imterm from opening at all.
                 window = window.data_directory(system::config_dir().join("WebView2"));
             }
-            window.build()?;
+            let window = window.build()?;
+            memory::watch(&window);
             clipwatch::start(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             list_profiles,
             diagnostics,
+            prepare_for_update,
+            secret_scan,
+            agent_usage,
             pty_spawn,
             pty_write,
             pty_write_binary,

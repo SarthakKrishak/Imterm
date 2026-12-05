@@ -126,7 +126,10 @@ export function About() {
     <>
       <Header title="About Imterm" desc="A Windows-native terminal for running AI coding agents." />
       <Group>
-        <Row label="Version"><span className="mono">{info?.version ?? "…"}</span></Row>
+        <Row label="Version" desc="Imterm checks for updates in the background and asks before installing.">
+          <span className="mono">{info?.version ?? "…"}</span>
+          <Button size="sm" onClick={() => void import("@/lib/updates").then((u) => u.checkForUpdatesNow())}>Check for updates</Button>
+        </Row>
         <Row label="Settings folder" desc={<span className="mono">{info?.configDir}</span>}>
           <Button size="sm" onClick={() => info && api.openFolder(info.configDir).catch(() => {})}>Reveal</Button>
         </Row>

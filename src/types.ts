@@ -46,6 +46,8 @@ export interface PaneInfo {
   model?: string;
   /** live one-line summary of what the agent is doing (from its screen) */
   activity?: string;
+  /** Tokens this agent's conversation has used (Claude Code, Codex), from their logs. */
+  usage?: { tokens: number; output: number; planPercent?: number; planResetsAt?: number };
   /** true once the agent has worked at least once: only then is there a conversation to resume */
   used?: boolean;
 }
@@ -109,6 +111,8 @@ export interface Settings {
   /** 0–1, for the attention chime */
   notifyVolume: number;
   shiftEnterNewline: boolean;
+  /** Type "continue" into agents that don't resume by themselves when their usage limit resets. */
+  resumeAfterLimit: boolean;
   copyOnSelect: boolean;
   rightClickPaste: boolean;
   editor: string;
@@ -121,6 +125,8 @@ export interface Settings {
   showStatusBar: boolean;
   settingsVersion?: number;
   onboarded: boolean;
+  /** The Imterm version whose "What's new" the user has seen ("" before the first one). */
+  lastSeenVersion: string;
   explorerMenu: boolean;
   clipboardHistory: boolean;
   clipboardMax: number;

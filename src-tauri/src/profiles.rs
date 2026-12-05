@@ -100,25 +100,32 @@ fn git_bash_path() -> Option<String> {
         .or_else(|| existing(format!(r"{local}\Programs\Git\bin\bash.exe")))
 }
 
+/// Installed WSL distros, read from the registry the way Windows Terminal does. Asking
+/// `wsl.exe -l` instead starts a process on every launch and can wake the WSL service; on
+/// Windows 11 a stub wsl.exe exists even when WSL isn't installed.
 fn wsl_distros() -> Vec<String> {
-    let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
-    let wsl = format!(r"{root}\System32\wsl.exe");
-    if !Path::new(&wsl).is_file() {
-        return vec![];
-    }
-    let Ok(out) = hidden(Command::new(&wsl).args(["-l", "-q"])).output() else {
+    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+    let Ok(lxss) = RegKey::predef(HKEY_CURRENT_USER).open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Lxss") else {
         return vec![];
     };
-    if !out.status.success() {
-        return vec![];
-    }
-    // wsl.exe prints UTF-16LE
-    let u16s: Vec<u16> = out.stdout.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
-    String::from_utf16_lossy(&u16s)
-        .lines()
-        .map(|l| l.trim_matches(|c: char| c.is_whitespace() || c == '\0').to_string())
-        .filter(|l| !l.is_empty() && !l.starts_with("docker-desktop"))
-        .collect()
+    let default = lxss.get_value::<String, _>("DefaultDistribution").unwrap_or_default();
+    let mut out: Vec<(bool, String)> = lxss
+        .enum_keys()
+        .flatten()
+        .filter_map(|guid| {
+            let k = lxss.open_subkey(&guid).ok()?;
+            // State 1 = installed (others are mid-install or being removed).
+            if k.get_value::<u32, _>("State").is_ok_and(|s| s != 1) {
+                return None;
+            }
+            let name = k.get_value::<String, _>("DistributionName").ok()?.trim().to_string();
+            Some((guid.eq_ignore_ascii_case(&default), name))
+        })
+        .filter(|(_, n)| !n.is_empty() && !n.starts_with("docker-desktop"))
+        .collect();
+    // The default distro first (as `wsl -l` lists it), then by name.
+    out.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    out.into_iter().map(|(_, n)| n).collect()
 }
 
 pub fn detect_shells() -> Vec<ShellProfile> {

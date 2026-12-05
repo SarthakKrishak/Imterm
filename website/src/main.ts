@@ -11,7 +11,7 @@ initSketches();
 
 // Where the Windows installer is served from. Set VITE_DOWNLOAD_WINDOWS at build time
 // (for example a GitHub release asset); by default it's a file next to the site.
-const WINDOWS_INSTALLER: string = import.meta.env.VITE_DOWNLOAD_WINDOWS || "/download/Imterm_0.1.0_x64-setup.exe";
+const WINDOWS_INSTALLER: string = import.meta.env.VITE_DOWNLOAD_WINDOWS || "/download/Imterm_0.2.0_x64-setup.exe";
 
 // Every Windows download button saves the installer directly (no detour through the page).
 for (const a of document.querySelectorAll<HTMLAnchorElement>('[data-download="windows"]')) {

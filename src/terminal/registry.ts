@@ -35,6 +35,8 @@ interface Entry {
   resizeTimer: number | null;
   ro: ResizeObserver | null;
   lastOutputAt: number;
+  /** When the user last typed into this pane (performance.now()). */
+  lastInputAt: number;
   /** Bumped whenever the buffer may have changed (output parsed, cleared, reset, resized). */
   screenVersion: number;
   exited: boolean;
@@ -56,6 +58,7 @@ export const setKeyHandler = (h: KeyHandler) => { keyHandler = h; };
 export const paneForPty = (ptyId: number) => ptyToPane.get(ptyId);
 export const getEntry = (paneId: string) => entries.get(paneId);
 export const lastOutputAt = (paneId: string) => entries.get(paneId)?.lastOutputAt ?? 0;
+export const lastInputAt = (paneId: string) => entries.get(paneId)?.lastInputAt ?? 0;
 /** Lets screen readers (agent detection) skip work when nothing on screen changed. */
 export const screenVersion = (paneId: string) => entries.get(paneId)?.screenVersion ?? -1;
 
@@ -73,7 +76,7 @@ function termOptions(s: Settings): ITerminalOptions {
     fontWeightBold: "600",
     cursorStyle: s.cursorStyle,
     cursorInactiveStyle: "outline",
-    cursorBlink: s.cursorBlink,
+    cursorBlink: s.cursorBlink && get().windowFocused,
     scrollback: s.scrollback,
     theme: theme.term,
     drawBoldTextInBrightColors: false,
@@ -120,7 +123,7 @@ function ensure(paneId: string): Entry {
   host.className = "term-host";
   e = {
     paneId, term, fit, search, webgl: null, host, container: null, ptyId: null, spawning: false,
-    pendingAck: 0, ackTimer: null, cols: 0, rows: 0, resizeTimer: null, ro: null, lastOutputAt: 0, screenVersion: 0, exited: false, early: [],
+    pendingAck: 0, ackTimer: null, cols: 0, rows: 0, resizeTimer: null, ro: null, lastOutputAt: 0, lastInputAt: 0, screenVersion: 0, exited: false, early: [],
   };
   entries.set(paneId, e);
   const entry = e;
@@ -129,6 +132,7 @@ function ensure(paneId: string): Entry {
   registerFileLinks(entry);
 
   term.onData((d) => {
+    entry.lastInputAt = performance.now();
     if (entry.exited) {
       if (d === "\r") restart(paneId);
       return;
@@ -470,13 +474,22 @@ export function onSearchResults(paneId: string, cb: (index: number, count: numbe
   return () => d.dispose();
 }
 
+/**
+ * A blinking cursor redraws the window twice a second: the only steady CPU and GPU cost of an
+ * idle Imterm. Blink only while Imterm is the active window; elsewhere it rests, solid.
+ */
+export function setWindowActive(active: boolean) {
+  const blink = active && get().settings.cursorBlink;
+  for (const e of entries.values()) if (e.term.options.cursorBlink !== blink) e.term.options.cursorBlink = blink;
+}
+
 export function applySettings() {
   const s = get().settings;
   const opts = termOptions(s);
   applyChrome(themeById(s.theme));
   for (const e of entries.values()) {
     const { windowsPty: _w, allowProposedApi: _a, ...rest } = opts;
-    Object.assign(e.term.options, rest);
+    Object.assign(e.term.options, rest, { cursorBlink: s.cursorBlink && get().windowFocused });
     if (!s.webgl) disableWebgl(e);
     else if (e.container) enableWebgl(e);
     if (e.container) scheduleFit(e);
