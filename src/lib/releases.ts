@@ -13,6 +13,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.2.2",
+    date: "December 2026",
+    items: [
+      { title: "Always opens, or says why", text: "If something on your PC stops Imterm from starting, Imterm now says what's wrong instead of doing nothing, and offers to fix the most common cause (a damaged display cache) with one click." },
+      { title: "Lighter and quicker", text: "Imterm now ships as a true production build: 22% less code to load, and faster screen updates." },
+    ],
+  },
+  {
     version: "0.2.1",
     date: "December 2026",
     items: [

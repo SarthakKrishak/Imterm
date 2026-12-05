@@ -42,6 +42,9 @@ if ($null -eq $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD) { throw 'Set $env:TAURI_S
 $notesFile = Read-Text 'src\lib\releases.ts'
 if ($notesFile -notmatch [regex]::Escape("version: `"$version`"")) { throw "src/lib/releases.ts has no notes for $version. Add them at the top first." }
 # The website's Releases page and version labels are built from the same notes.
+# Always a production build, whatever NODE_ENV this PC has set (a user-level
+# NODE_ENV=development would otherwise ship React's slower development build).
+$env:NODE_ENV = 'production'
 node scripts/sync-releases.mjs
 if ($LASTEXITCODE -ne 0) { throw 'Copying the release notes to the website failed.' }
 
@@ -91,6 +94,9 @@ $manifest = [ordered]@{
 
 $size = '{0:N1} MB' -f ((Get-Item $exe).Length / 1MB)
 $sha = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+# The Releases page shows the installer's checksum (website/vite.config.ts reads this).
+$installerInfo = [ordered]@{ version = $version; file = $name; sha256 = $sha } | ConvertTo-Json
+[IO.File]::WriteAllText((Join-Path $root 'website\src\installer.json'), $installerInfo + "`n", $utf8)
 foreach ($page in 'website\index.html', 'website\src\main.ts') {
   $p = Join-Path $root $page
   $t = Read-Text $p

@@ -17,6 +17,37 @@ export function initTopLinks() {
   }
 }
 
+/** 1234 → "1,234", 12345 → "12.3k", 123456 → "123k", 1234567 → "1.2M". */
+export function compact(n: number): string {
+  if (n < 10_000) return n.toLocaleString("en-US");
+  if (n < 100_000) return `${(Math.floor(n / 100) / 10).toString()}k`;
+  if (n < 1_000_000) return `${Math.floor(n / 1000)}k`;
+  return `${(Math.floor(n / 100_000) / 10).toString()}M`;
+}
+
+/**
+ * The download count next to the nav's Download button, from /api/downloads (cached for a
+ * minute at the edge). Hidden until there is a number to show, and if the counter isn't set up.
+ */
+export function initDownloadCount() {
+  const spots = [...document.querySelectorAll<HTMLElement>("[data-dl-count]")];
+  if (!spots.length || import.meta.env.MODE === "development") return;
+  fetch("/api/downloads/")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d: { count: number | null } | null) => {
+      const n = d?.count;
+      if (typeof n !== "number" || n < 1) return;
+      const text = compact(n);
+      for (const s of spots) {
+        s.textContent = text;
+        s.title = `${n.toLocaleString("en-US")} downloads`;
+        s.closest("a")?.setAttribute("aria-label", `Download, ${n.toLocaleString("en-US")} downloads so far`);
+        s.hidden = false;
+      }
+    })
+    .catch(() => {});
+}
+
 export function initTheme() {
   const root = document.documentElement;
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');

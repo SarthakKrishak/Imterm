@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { App } from "@/app/App";
 import { boot } from "@/state/actions";
@@ -10,6 +11,8 @@ import "@/styles/index.css";
 import { primeAudio } from "@/lib/sound";
 
 createRoot(document.getElementById("root")!).render(<App />);
+// Tell the startup watchdog (lib.rs) the page is alive.
+invoke("page_ready").catch(() => {});
 
 // Agents are watched while Imterm is minimized: keep the page from being frozen
 // (a held Web Lock opts out of Chromium freezing) and have the chime ready to play.
@@ -45,7 +48,7 @@ fontsReady
 setTimeout(show, 2500);
 
 // Dev-only hook for automated UI tests (never present in release builds).
-if (import.meta.env.DEV) {
+if (import.meta.env.MODE === "development") {
   Promise.all([import("@/state/store"), import("@/terminal/registry"), import("@/state/actions")]).then(([store, reg, actions]) => {
     (window as unknown as Record<string, unknown>).__imterm = { store, reg, actions };
   });

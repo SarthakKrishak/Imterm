@@ -1,6 +1,7 @@
 mod agentusage;
 mod clipwatch;
 mod explorer;
+mod fatal;
 mod install;
 mod memory;
 mod openrouter;
@@ -101,6 +102,14 @@ struct Catalog {
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())
+}
+
+/// Set by the page once its script runs (main.tsx): the startup watchdog's sign of life.
+static PAGE_READY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[tauri::command]
+fn page_ready() {
+    PAGE_READY.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
 #[tauri::command]
@@ -366,6 +375,8 @@ async fn checkpoint_stat(path: String, sha: String) -> Result<system::Checkpoint
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    fatal::install_panic_hook();
+    fatal::reset_if_asked();
     use tauri_plugin_window_state::StateFlags;
 
     let mut builder = tauri::Builder::default();
@@ -414,6 +425,7 @@ pub fn run() {
             // webview must not throttle its timers (Chromium slows hidden pages to one
             // wake-up a minute) and must be able to play the attention chime without a
             // fresh click. The first three features are WebView2's defaults, kept.
+            #[cfg_attr(not(debug_assertions), allow(unused_mut))] // added to in debug test instances
             let mut args = String::from(
                 "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,IntensiveWakeUpThrottling,CalculateNativeWinOcclusion \
                  --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows \
@@ -437,11 +449,30 @@ pub fn run() {
                 window = window.data_directory(system::config_dir().join("WebView2"));
             }
             let window = window.build()?;
+            // The page shows the window after its first paint (no white flash). If the page
+            // never runs (a broken WebView2, a blocked file), show it from here: a window that
+            // never appears looks like Imterm didn't start at all.
+            {
+                let w = window.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(5));
+                    if !w.is_visible().unwrap_or(true) {
+                        let _ = w.show();
+                        let _ = w.set_focus();
+                    }
+                    // Still nothing from the page after 20 s: offer to reset WebView2's cache.
+                    std::thread::sleep(std::time::Duration::from_secs(15));
+                    if !PAGE_READY.load(std::sync::atomic::Ordering::Relaxed) && fatal::page_never_loaded() {
+                        w.app_handle().exit(0);
+                    }
+                });
+            }
             memory::watch(&window);
             clipwatch::start(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            page_ready,
             list_profiles,
             diagnostics,
             prepare_for_update,
@@ -485,8 +516,14 @@ pub fn run() {
             explorer_install,
             explorer_remove,
         ])
-        .build(tauri::generate_context!())
-        .expect("error while building Imterm");
+        .build(tauri::generate_context!());
+    let app = match app {
+        Ok(app) => app,
+        Err(e) => {
+            fatal::report(&e.to_string());
+            std::process::exit(1);
+        }
+    };
 
     app.run(|handle, event| {
         if let RunEvent::Exit = event {

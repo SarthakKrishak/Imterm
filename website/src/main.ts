@@ -1,23 +1,21 @@
 // Stylesheets are linked from index.html so the first paint is already styled.
 import { Demo, SCENES } from "./demo";
-import { initTheme, initTopLinks } from "./theme";
+import { initDownloadCount, initTheme, initTopLinks } from "./theme";
 import { initSketches } from "./sketch";
 
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 initTheme();
 initTopLinks();
+initDownloadCount();
 initSketches();
 
-// Where the Windows installer is served from. Set VITE_DOWNLOAD_WINDOWS at build time
-// (for example a GitHub release asset); by default it's a file next to the site.
-const WINDOWS_INSTALLER: string = import.meta.env.VITE_DOWNLOAD_WINDOWS || "/download/Imterm_0.2.1_x64-setup.exe";
-
-// Every Windows download button saves the installer directly (no detour through the page).
-for (const a of document.querySelectorAll<HTMLAnchorElement>('[data-download="windows"]')) {
-  a.href = WINDOWS_INSTALLER;
-  a.setAttribute("download", WINDOWS_INSTALLER.split("/").pop()!);
-}
+// Download buttons go to /api/download, which counts the download and redirects to the current
+// installer (see api/download.ts). The dev server has no /api, so it links the file directly.
+// VITE_DOWNLOAD_WINDOWS (for example a GitHub release asset) overrides both.
+const DIRECT_INSTALLER = "/download/Imterm_0.2.2_x64-setup.exe";
+const WINDOWS_INSTALLER: string = import.meta.env.VITE_DOWNLOAD_WINDOWS || (import.meta.env.MODE === "development" ? DIRECT_INSTALLER : "/api/download");
+for (const a of document.querySelectorAll<HTMLAnchorElement>('[data-download="windows"]')) a.href = WINDOWS_INSTALLER;
 
 // Nav gets its hairline once the page has scrolled.
 const nav = document.querySelector<HTMLElement>(".nav")!;

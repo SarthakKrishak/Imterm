@@ -688,7 +688,6 @@ h2 { font-size: clamp(32px, 4vw, 48px); line-height: 1.05; font-weight: 650; let
 /* Frames ignore the icon rules of their host (e.g. `.theme-btn svg`, `.side-search svg`). */
 svg.sk-box { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; margin: 0 !important; grid-area: auto !important; transform: none !important; opacity: 1 !important; fill: none; stroke: none; }
 
-.plat-sha { margin-top: 2px; font-size: 10.5px; line-height: 1.5; color: var(--fg-4); word-break: break-all; user-select: all; }
 
 /* "#top" is a point at the very top of the page (the nav is sticky, so it can't be the target). */
 .top-anchor { position: absolute; top: 0; left: 0; width: 1px; height: 1px; }
@@ -752,3 +751,9 @@ svg.sk-box { position: absolute !important; inset: 0 !important; width: 100% !im
 
 .foot-tag a { color: var(--fg-2); text-decoration: underline; text-decoration-color: var(--line-3); text-underline-offset: 3px; }
 .foot-tag a:hover { color: var(--accent); }
+
+/* Download count beside the nav's Download button (filled in by initDownloadCount). */
+.dl-count { margin-left: 2px; padding: 2px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 500; line-height: 1.4; letter-spacing: 0; background: rgb(255 255 255 / 0.18); font-variant-numeric: tabular-nums; animation: dl-in 0.35s ease-out; }
+[data-theme="dark"] .dl-count { background: rgb(0 0 0 / 0.14); }
+@keyframes dl-in { from { opacity: 0; transform: translateY(2px); } }
+@media (prefers-reduced-motion: reduce) { .dl-count { animation: none; } }

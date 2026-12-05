@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from "vite";
 import { fileURLToPath } from "node:url";
 import releases from "./src/releases.json" with { type: "json" };
+import installer from "./src/installer.json" with { type: "json" };
 
 // Three pages: the product page, the docs and the releases.
 const page = (p: string) => fileURLToPath(new URL(p, import.meta.url));
@@ -15,6 +16,8 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
  * scripts/sync-releases.mjs), so the site can't drift from what the app says:
  *   %IMTERM_VERSION% / %IMTERM_VERSION_SHORT%  →  "0.2.0" / "0.2"
  *   <!-- releases -->                          →  the Releases page's list, as plain HTML
+ * and, from src/installer.json (written by scripts/release.ps1):
+ *   %IMTERM_INSTALLER% / %IMTERM_SHA256%       →  the installer's file name and checksum
  */
 function releaseNotes(): Plugin {
   const list = RELEASES.map((r, i) => `
@@ -34,6 +37,8 @@ function releaseNotes(): Plugin {
       return html
         .replaceAll("%IMTERM_VERSION_SHORT%", latest.version.split(".").slice(0, 2).join("."))
         .replaceAll("%IMTERM_VERSION%", latest.version)
+        .replaceAll("%IMTERM_INSTALLER%", esc(installer.file))
+        .replaceAll("%IMTERM_SHA256%", esc(installer.sha256))
         .replace("<!-- releases -->", list);
     },
   };

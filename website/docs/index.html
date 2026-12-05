@@ -40,6 +40,7 @@
         <a class="btn btn-sm btn-primary" href="/#download">
           <svg class="win" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M0 0h7.5v7.5H0zM8.5 0H16v7.5H8.5zM0 8.5h7.5V16H0zM8.5 8.5H16V16H8.5z" /></svg>
           Download
+          <span class="dl-count mono" data-dl-count hidden></span>
         </a>
       </div>
     </header>
@@ -441,6 +442,11 @@
           <details class="trouble" open>
             <summary>Windows says "Windows protected your PC"</summary>
             <p>That's SmartScreen: the installer isn't code-signed yet. Choose <em>More info</em> → <em>Run anyway</em>.</p>
+          </details>
+          <details class="trouble">
+            <summary>Nothing happens when I open Imterm</summary>
+            <p><b>The file in Downloads is the installer, not Imterm.</b> After installing, open Imterm from the Start menu or its desktop shortcut. Opening the installer again only offers to reinstall or remove it.</p>
+            <p>If Imterm itself doesn't open, check the Windows Security notifications: antivirus sometimes blocks new apps that aren't code-signed. Restore the file and allow Imterm. Imterm also needs the <a href="https://go.microsoft.com/fwlink/p/?LinkId=2124703">Microsoft Edge WebView2 Runtime</a>, which most PCs already have. From version 0.2.2, Imterm shows a message when it can't start and saves the reason in <code>%APPDATA%Imtermstartup-error.log</code>.</p>
           </details>
           <details class="trouble">
             <summary>An agent I installed doesn't show up</summary>

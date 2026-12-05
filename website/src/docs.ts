@@ -1,9 +1,10 @@
 // Stylesheets are linked from docs/index.html so the first paint is already styled.
-import { initTheme, initTopLinks } from "./theme";
+import { initDownloadCount, initTheme, initTopLinks } from "./theme";
 import { initSketches } from "./sketch";
 
 initTheme();
 initTopLinks();
+initDownloadCount();
 initSketches();
 
 const side = document.querySelector<HTMLElement>(".docs-side")!;

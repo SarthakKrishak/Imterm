@@ -1,11 +1,11 @@
 {
-    "version":  "0.2.1",
-    "notes":  "- Install agents in one click\n- New installs found right away",
-    "pub_date":  "2026-12-05T12:53:48Z",
+    "version":  "0.2.2",
+    "notes":  "- Always opens, or says why\n- Lighter and quicker",
+    "pub_date":  "2026-12-05T14:46:26Z",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRa2h5aU5EUTQ4RERZNVc5bVdyZUtvRy85ems5VlVkenhkc29VU0YwQVdrUWtEQlEzTzRzUGpIamNnT2UvMmwyYUpMbE9hYjgwK2lkOWZ0cnIrWGxmZUtuWFIrQk90bVFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDc1MjI4CWZpbGU6SW10ZXJtXzAuMi4xX3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjIuMQpXK3p6Y05sclJENytobjdUQjlQSWU5UEc0Z1RlKy8xZGZhS1AwQzRRcFh3YWNVSzd3OHNxa0Z5cU5zSFJlNHpseFdFcS9odm9ZMndLZ1cvSEszZkJDQT09Cg==",
-                                             "url":  "https://imterm.vercel.app/download/Imterm_0.2.1_x64-setup.exe"
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRa2h5aU5EUTQ4RERuVUlmL3JBZmtPMERBRFYxek1xREMwaUY0R1cxTDNTakpnNnAxR1czWEhzMTVTMHd3aWhTN0t3cnNQa0ZWQWNSMlAyU0RkekYrYy9mbGMxWVU2bkFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDgxOTg2CWZpbGU6SW10ZXJtXzAuMi4yX3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjIuMgpCTzQrR05yamc2VUlzbFE1NENtSDBWRmZxdDE5Mi83dkYrZG80b0FWU3diVmlOVGlQWXpiNm5IbUMwejVicFpJN3QyM1g4NU5wOFF4TXBVNjhYVUdDUT09Cg==",
+                                             "url":  "https://imterm.vercel.app/download/Imterm_0.2.2_x64-setup.exe"
                                          }
                   }
 }
