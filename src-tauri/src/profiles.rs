@@ -55,11 +55,37 @@ pub fn hidden(cmd: &mut Command) -> &mut Command {
     cmd
 }
 
+/// Folders to search: the PATH as Windows has it now (from the registry, the way new tabs get
+/// it), then Imterm's own. Imterm's own PATH is frozen at launch, so on its own a CLI
+/// installed while Imterm runs (or by Imterm's installer) would stay "not installed" until a
+/// restart. Cached briefly: detection looks up a dozen names in a row.
+fn search_dirs() -> Vec<PathBuf> {
+    use parking_lot::Mutex;
+    use std::sync::LazyLock;
+    use std::time::{Duration, Instant};
+    static CACHE: LazyLock<Mutex<Option<(Instant, Vec<PathBuf>)>>> = LazyLock::new(|| Mutex::new(None));
+    let mut c = CACHE.lock();
+    if let Some((at, dirs)) = c.as_ref() {
+        if at.elapsed() < Duration::from_secs(2) {
+            return dirs.clone();
+        }
+    }
+    let fresh = crate::winenv::fresh_env().0.into_iter().find(|(k, _)| k.eq_ignore_ascii_case("PATH")).map(|(_, v)| v).unwrap_or_default();
+    let own = std::env::var("PATH").unwrap_or_default();
+    let mut dirs: Vec<PathBuf> = vec![];
+    for d in std::env::split_paths(&fresh).chain(std::env::split_paths(&own)) {
+        if !d.as_os_str().is_empty() && !dirs.iter().any(|x| x.as_os_str().eq_ignore_ascii_case(d.as_os_str())) {
+            dirs.push(d);
+        }
+    }
+    *c = Some((Instant::now(), dirs.clone()));
+    dirs
+}
+
 /// Search PATH for `name` with the usual Windows extensions (plus .ps1 shims).
 pub fn find_in_path(name: &str) -> Option<PathBuf> {
-    let path = std::env::var_os("PATH")?;
     let exts = ["exe", "cmd", "bat", "com", "ps1"];
-    for dir in std::env::split_paths(&path) {
+    for dir in search_dirs() {
         for ext in exts {
             let p = dir.join(format!("{name}.{ext}"));
             if p.is_file() {
@@ -176,11 +202,11 @@ const KNOWN_AGENTS: &[KnownAgent] = &[
     KnownAgent { id: "claude", name: "Claude Code", bins: &["claude"], install: "irm https://claude.ai/install.ps1 | iex", resume: Some("--continue") },
     KnownAgent { id: "codex", name: "Codex", bins: &["codex"], install: "npm install -g @openai/codex", resume: Some("resume --last") },
     KnownAgent { id: "gemini", name: "Gemini CLI", bins: &["gemini"], install: "npm install -g @google/gemini-cli", resume: None },
-    KnownAgent { id: "antigravity", name: "Antigravity", bins: &["antigravity", "agy"], install: "Install Antigravity from antigravity.google, then make sure its CLI is on PATH", resume: None },
+    KnownAgent { id: "antigravity", name: "Antigravity", bins: &["antigravity", "agy"], install: "irm https://antigravity.google/cli/install.ps1 | iex", resume: None },
     KnownAgent { id: "opencode", name: "OpenCode", bins: &["opencode"], install: "npm install -g opencode-ai", resume: Some("--continue") },
-    KnownAgent { id: "copilot", name: "Copilot CLI", bins: &["copilot"], install: "npm install -g @github/copilot", resume: None },
-    KnownAgent { id: "cursor", name: "Cursor Agent", bins: &["cursor-agent"], install: "See cursor.com/cli", resume: None },
-    KnownAgent { id: "qwen", name: "Qwen Code", bins: &["qwen"], install: "npm install -g @qwen-code/qwen-code", resume: None },
+    KnownAgent { id: "copilot", name: "Copilot CLI", bins: &["copilot"], install: "winget install --id GitHub.Copilot --exact", resume: None },
+    KnownAgent { id: "cursor", name: "Cursor Agent", bins: &["cursor-agent"], install: "irm 'https://cursor.com/install?win32=true' | iex", resume: None },
+    KnownAgent { id: "qwen", name: "Qwen Code", bins: &["qwen"], install: "npm install -g @qwen-code/qwen-code@latest", resume: None },
 ];
 
 pub fn detect_agents(custom: &[CustomAgent]) -> Vec<AgentDef> {

@@ -10,6 +10,8 @@ export interface SpawnRequest {
   rows: number;
   provider?: string;
   model?: string;
+  /** Run Imterm's installer for this agent instead of a shell. */
+  install?: string;
 }
 
 export const api = {

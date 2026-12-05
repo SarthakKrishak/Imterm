@@ -29,12 +29,14 @@ export function AgentsSettings() {
         <Row label="Resume conversations on relaunch" desc="claude --continue, codex resume --last, opencode --continue"><Toggle k="resumeAgents" label="Resume conversations" /></Row>
         <Row label="Checkpoint before an agent starts" desc="A restorable git snapshot each time an agent starts in a repo, skipped when nothing changed"><Toggle k="autoCheckpoint" label="Auto checkpoints" /></Row>
       </Group>
-      <Group title="Installed agents" footer={<>Detected from your PATH. New installs appear after <button className="link" onClick={() => A.reloadProfiles().then(() => toast("Agents re-detected", "success"))}>re-detecting</button>.</>}>
+      <Group title="Installed agents" footer={<>Install runs the agent's official installer in a new tab, adding Node.js first if it needs it. Detected from your PATH; installs made outside Imterm appear after <button className="link" onClick={() => A.reloadProfiles().then(() => toast("Agents re-detected", "success"))}>re-detecting</button>.</>}>
         {agents.map((a) => (
           <Row key={a.id} lead={<AgentGlyph id={a.id} size={18} />} label={a.name} desc={<span className="mono">{a.installed ? a.path : a.installHint}</span>}>
             {custom.some((c) => c.id === a.id)
               ? <Button size="sm" variant="ghost" onClick={() => A.updateSettings({ customAgents: custom.filter((c) => c.id !== a.id) })}>Remove</Button>
-              : <span className={`pill ${a.installed ? "ok" : ""}`}>{a.installed ? "Installed" : "Not found"}</span>}
+              : a.installed
+                ? <span className="pill ok">Installed</span>
+                : <Button size="sm" variant="ghost" onClick={() => { setUi({ settings: false }); A.installAgent(a.id); }}>Install</Button>}
           </Row>
         ))}
       </Group>

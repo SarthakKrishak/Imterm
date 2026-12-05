@@ -24,7 +24,7 @@ function useTabInfo(tab: Tab) {
     const task = active?.title ? cleanTitle(active.title) : "";
     const shellName = shell?.name.replace(/^Windows PowerShell$/, "PowerShell");
     const label = tab.name || (active?.agentId ? (task && task !== agent ? task : agent) : task || shellName) || "Terminal";
-    return `${label}\u0000${worst}\u0000${active?.agentId ?? ""}\u0000${shell?.kind ?? ""}\u0000${ids.length}`;
+    return `${label}\u0000${worst}\u0000${active?.installAgent ?? active?.agentId ?? ""}\u0000${shell?.kind ?? ""}\u0000${ids.length}`;
   });
 }
 

@@ -1,6 +1,7 @@
 mod agentusage;
 mod clipwatch;
 mod explorer;
+mod install;
 mod memory;
 mod openrouter;
 mod osc;
@@ -126,6 +127,8 @@ struct SpawnRequest {
     /// "openrouter" to route the agent through OpenRouter with `model`
     provider: Option<String>,
     model: Option<String>,
+    /// Run the installer for this agent instead of a shell (see install.rs).
+    install: Option<String>,
 }
 
 #[tauri::command]
@@ -136,6 +139,10 @@ async fn pty_spawn(
     req: SpawnRequest,
     on_data: Channel<InvokeResponseBody>,
 ) -> Result<u32, String> {
+    if let Some(agent) = req.install.as_deref() {
+        let (program, args) = install::launch(agent)?;
+        return ptys.spawn(app, pty::SpawnArgs { program, args, env: vec![], cwd: None, cols: req.cols, rows: req.rows }, on_data);
+    }
     if catalog.shells.lock().is_empty() {
         let shells = blocking(profiles::detect_shells).await?;
         *catalog.shells.lock() = shells;

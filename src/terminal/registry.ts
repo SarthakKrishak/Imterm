@@ -134,7 +134,7 @@ function ensure(paneId: string): Entry {
   term.onData((d) => {
     entry.lastInputAt = performance.now();
     if (entry.exited) {
-      if (d === "\r") restart(paneId);
+      if (d === "\r" && !exitedEnter(paneId)) restart(paneId);
       return;
     }
     if (entry.ptyId != null) api.write(entry.ptyId, d).catch(() => {});
@@ -312,6 +312,7 @@ async function spawn(e: Entry) {
         resume: pane.resume,
         provider: pane.launchedAgent ? pane.provider : undefined,
         model: pane.launchedAgent ? pane.model : undefined,
+        install: pane.installAgent,
         cols: e.term.cols,
         rows: e.term.rows,
       },
@@ -342,8 +343,31 @@ export function onExit(ptyId: number, code: number | null) {
   flushAck(e);
   e.ptyId = null;
   e.exited = true;
+  const pane = get().panes[paneId];
+  if (pane?.installAgent) {
+    patchPane(paneId, { ptyId: undefined, exited: code ?? 0, state: "none" });
+    installFinished(paneId, pane.installAgent, code === 0);
+    return;
+  }
   e.term.write(`\r\n\x1b[2m[process exited${code != null ? ` with code ${code}` : ""}. Press Enter to restart.]\x1b[0m\r\n`);
   patchPane(paneId, { ptyId: undefined, exited: code ?? 0, state: "idle" });
+}
+
+/** Set by the actions module: what happens when an installer pane ends (see PaneInfo.installAgent). */
+let installFinished: (paneId: string, agentId: string, ok: boolean) => void = () => {};
+export function onInstallFinished(f: typeof installFinished) {
+  installFinished = f;
+}
+
+/** Set by the actions module: Enter in an ended pane that it handles itself (installer tabs). */
+let exitedEnter: (paneId: string) => boolean = () => false;
+export function onExitedEnter(f: typeof exitedEnter) {
+  exitedEnter = f;
+}
+
+/** Write Imterm's own message into a pane's terminal. */
+export function writeNote(paneId: string, text: string) {
+  entries.get(paneId)?.term.write(text);
 }
 
 export function restart(paneId: string) {

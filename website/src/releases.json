@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.2.1",
+    "date": "December 2026",
+    "items": [
+      {
+        "title": "Install agents in one click",
+        "text": "Pick an agent you don't have yet, or click Install in Settings → Agents. Imterm runs its official installer in a tab, adds Node.js first if it needs it, checks it works, then Enter starts it."
+      },
+      {
+        "title": "New installs found right away",
+        "text": "An agent CLI you install while Imterm is open shows up without restarting Imterm."
+      }
+    ]
+  },
+  {
     "version": "0.2.0",
     "date": "December 2026",
     "items": [

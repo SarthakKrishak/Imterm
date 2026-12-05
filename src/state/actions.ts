@@ -111,6 +111,8 @@ export interface OpenOpts {
   typeText?: string;
   provider?: "account" | "openrouter";
   model?: string;
+  /** Run the installer for this agent in the new pane (see installAgent). */
+  installAgent?: string;
 }
 
 export function openPane(o: OpenOpts = {}): string {
@@ -147,6 +149,7 @@ export function openPane(o: OpenOpts = {}): string {
     cwd, title: "", titleSpinning: false, state: isAgent ? "idle" : "none", stateSince: now, createdAt: now, resume: o.resume,
     provider: isAgent && o.provider === "openrouter" ? "openrouter" : undefined,
     model: isAgent && o.provider === "openrouter" ? o.model : undefined,
+    installAgent: o.installAgent,
   };
   set({
     tabs,
@@ -175,9 +178,7 @@ export function openPane(o: OpenOpts = {}): string {
 export function launchAgent(agentId: string, o: OpenOpts = {}) {
   const agent = get().profiles.agents.find((a) => a.id === agentId);
   if (agent && !agent.installed) {
-    // Open a shell with the install command typed (not executed): you stay in control.
-    openPane({ ...o, agentId: undefined, typeText: agent.installHint.startsWith("npm") || agent.installHint.startsWith("irm") ? agent.installHint : `# ${agent.installHint}` });
-    toast(`${agent.name} isn't installed — The install command is typed in a new tab. Review it and press Enter to run it.`);
+    installAgent(agentId, o);
     return;
   }
   const s = get();
@@ -198,6 +199,52 @@ export function launchAgent(agentId: string, o: OpenOpts = {}) {
   }
   openPane({ ...o, agentId, provider, model: provider === "openrouter" ? model : undefined });
 }
+
+/**
+ * Install an agent's CLI with its official installer, in a visible tab (install.rs and
+ * install.ps1 in the backend: fixed recipes, Node.js checked first, the command verified
+ * after). When it succeeds, Enter starts the agent in the same tab.
+ */
+export function installAgent(agentId: string, o: OpenOpts = {}) {
+  const s = get();
+  const agent = s.profiles.agents.find((a) => a.id === agentId);
+  if (!agent) return;
+  const running = Object.values(s.panes).find((p) => p.installAgent === agentId && p.ptyId != null);
+  if (running) {
+    focusPane(running.id);
+    return;
+  }
+  openPane({ ...o, agentId: undefined, tabName: `Install ${agent.name}`, installAgent: agentId });
+}
+
+const installsDone = new Set<string>();
+reg.onInstallFinished((paneId, agentId, ok) => {
+  const name = get().profiles.agents.find((a) => a.id === agentId)?.name ?? agentId;
+  if (!ok) {
+    reg.writeNote(paneId, `\r\n\x1b[2m[Press Enter to try again, or close this tab.]\x1b[0m\r\n`);
+    toast(`${name} wasn't installed — The tab shows what went wrong.`, "error");
+    return;
+  }
+  installsDone.add(paneId);
+  reg.writeNote(paneId, `\r\n\x1b[1;38;5;105m[Press Enter to start ${name}.]\x1b[0m\r\n`);
+  toast(`${name} is installed — Press Enter in its tab to start it.`, "success");
+  reloadProfiles().catch(() => {});
+});
+
+/** Enter in a finished installer tab: start the agent there if it installed, else retry. */
+export function continueInstall(paneId: string): boolean {
+  const p = get().panes[paneId];
+  if (!p?.installAgent) return false;
+  if (installsDone.delete(paneId)) {
+    const agentId = p.installAgent;
+    const name = get().profiles.agents.find((a) => a.id === agentId)?.name;
+    patchPane(paneId, { installAgent: undefined, agentId, launchedAgent: true, profileId: agentHostProfileId(), state: "idle", stateSince: Date.now() });
+    if (name) patchTab(p.tabId, { name });
+  }
+  reg.restart(paneId);
+  return true;
+}
+reg.onExitedEnter(continueInstall);
 
 /** Agents that can run on OpenRouter models. */
 export const OPENROUTER_AGENTS = ["claude", "codex", "opencode"];

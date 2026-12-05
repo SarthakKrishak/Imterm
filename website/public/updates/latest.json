@@ -1,11 +1,11 @@
 {
-    "version":  "0.2.0",
-    "notes":  "- Updates, built in\n- Agents on the taskbar\n- Tokens per agent\n- Codex continues after a usage limit\n- Collision warnings\n- Secret guard\n- Diagnostics\n- Lighter and faster",
-    "pub_date":  "2026-12-05T12:07:17Z",
+    "version":  "0.2.1",
+    "notes":  "- Install agents in one click\n- New installs found right away",
+    "pub_date":  "2026-12-05T12:53:48Z",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRa2h5aU5EUTQ4REVoTkVmRHhJYnE5RGNESm9oblVpSmJiaDB1UFY2R2x3ZEpVUGFUZC9SWGMxd2kyditFUktRaW5TY1NPMmg4aVBmM1RxZHJxemcwdXArcW9JaS9zMWdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDcyNDM3CWZpbGU6SW10ZXJtXzAuMi4wX3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjIuMApGOTZFUWRPdyt6enBtanNJd0YxbUJEaG5aSGlQQzduMzRiNlVUU01yeFNabnNVWXBsT3V1MUQybmh2a2EzdXphNSt1NUdnZmNvTzFlQ1lIUjFLOFlDQT09Cg==",
-                                             "url":  "https://imterm.vercel.app/download/Imterm_0.2.0_x64-setup.exe"
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRa2h5aU5EUTQ4RERZNVc5bVdyZUtvRy85ems5VlVkenhkc29VU0YwQVdrUWtEQlEzTzRzUGpIamNnT2UvMmwyYUpMbE9hYjgwK2lkOWZ0cnIrWGxmZUtuWFIrQk90bVFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDc1MjI4CWZpbGU6SW10ZXJtXzAuMi4xX3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjIuMQpXK3p6Y05sclJENytobjdUQjlQSWU5UEc0Z1RlKy8xZGZhS1AwQzRRcFh3YWNVSzd3OHNxa0Z5cU5zSFJlNHpseFdFcS9odm9ZMndLZ1cvSEszZkJDQT09Cg==",
+                                             "url":  "https://imterm.vercel.app/download/Imterm_0.2.1_x64-setup.exe"
                                          }
                   }
 }

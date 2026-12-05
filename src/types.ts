@@ -50,6 +50,8 @@ export interface PaneInfo {
   usage?: { tokens: number; output: number; planPercent?: number; planResetsAt?: number };
   /** true once the agent has worked at least once: only then is there a conversation to resume */
   used?: boolean;
+  /** Set while this pane runs Imterm's installer for that agent (not saved in the session). */
+  installAgent?: string;
 }
 
 export interface ShellProfile {

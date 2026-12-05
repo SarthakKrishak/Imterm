@@ -49,7 +49,7 @@ function LauncherInner({ x, y }: { x: number; y: number }) {
           <AgentGlyph id={a.id} size={18} />
           <span className="mi-main">
             <span className="mi-title">{a.name}</span>
-            <span className="mi-sub">{!a.installed ? "Not installed · set up" : blocked(a.id) ? "Not available on OpenRouter" : onOR ? `on ${model || "OpenRouter"}` : a.command}</span>
+            <span className="mi-sub">{!a.installed ? "Not installed · click to install" : blocked(a.id) ? "Not available on OpenRouter" : onOR ? `on ${model || "OpenRouter"}` : a.command}</span>
           </span>
         </>
       ),

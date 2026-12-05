@@ -17,12 +17,15 @@ const PaneHeader = memo(function PaneHeader({ paneId, multi, zoomed }: { paneId:
   const shell = useStore((s) => (p ? s.profiles.shells.find((x) => x.id === p.profileId) : undefined));
   const flashText = useStore((s) => (s.ui.flash?.paneId === paneId ? s.ui.flash.text : null));
   const home = useStore((s) => s.home);
+  const installing = useStore((s) => (p?.installAgent ? s.profiles.agents.find((a) => a.id === p.installAgent)?.name ?? p.installAgent : undefined));
   if (!p) return null;
   const task = cleanTitle(p.title);
-  const label = p.agentId ? name : shell?.name.replace(/^Windows PowerShell$/, "PowerShell") ?? "Terminal";
+  const label = installing ? `Install ${installing}` : p.agentId ? name : shell?.name.replace(/^Windows PowerShell$/, "PowerShell") ?? "Terminal";
+  // An installer tab: running, installed or failed.
+  const install = !p.installAgent ? null : p.exited == null ? { st: "working" as const, text: "Installing" } : p.exited === 0 ? { st: "done" as const, text: "Installed" } : { st: "needs_you" as const, text: "Didn't install" };
   return (
     <div className="pane-header" onDoubleClick={() => multi && A.toggleZoom()}>
-      {p.agentId ? <AgentGlyph id={p.agentId} size={14} /> : <ShellGlyph kind={shell?.kind} name={shell?.name} size={14} />}
+      {p.installAgent ? <AgentGlyph id={p.installAgent} size={14} /> : p.agentId ? <AgentGlyph id={p.agentId} size={14} /> : <ShellGlyph kind={shell?.kind} name={shell?.name} size={14} />}
       <span className="ph-name">{label}</span>
       {task && task !== label && <span className="ph-task">{task}</span>}
       {flashText && <span className="ph-flash">{flashText}</span>}
@@ -31,7 +34,8 @@ const PaneHeader = memo(function PaneHeader({ paneId, multi, zoomed }: { paneId:
       {p.agentId && p.state !== "none" && (
         <span className={`ph-state st-text-${p.state}`}><Status state={p.state} size={6} />{STATE_LABEL[p.state]}</span>
       )}
-      {p.exited != null && !p.agentId && <span className="ph-state st-text-idle">Exited</span>}
+      {install && <span className={`ph-state st-text-${install.st}`}><Status state={install.st} size={6} />{install.text}</span>}
+      {p.exited != null && !p.agentId && !install && <span className="ph-state st-text-idle">Exited</span>}
       <span className="ph-cwd">{shortPath(p.cwd, home)}</span>
       <span className="ph-actions">
         <IconButton size="xs" tip="Split right|Ctrl+Shift+D" onClick={() => { A.focusPane(paneId); A.splitFocused("right"); }}><Columns2 size={14} /></IconButton>
