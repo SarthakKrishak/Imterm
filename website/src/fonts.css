@@ -1,0 +1,4 @@
+/* Fonts, linked from each page's <head> with the other stylesheets so the page never paints unstyled. */
+@import "@fontsource-variable/inter/index.css";
+@import "@fontsource-variable/jetbrains-mono/index.css";
+@import "@fontsource-variable/caveat/index.css";

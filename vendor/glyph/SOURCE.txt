@@ -1,0 +1,2 @@
+Glyph 0.1.0 (MIT), synced from E:\Production_Projects\Glyph
+Components: panel, sparkline, progress-bar, table, bar-chart, status-bar, columns, key-value, key-hints, shimmer-text, spinner, diagnostics

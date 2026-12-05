@@ -1,0 +1,213 @@
+export type AgentState = "working" | "needs_you" | "done" | "idle" | "none";
+
+export type SplitDir = "row" | "col"; // row = side by side, col = stacked
+
+export type LayoutNode =
+  | { type: "leaf"; paneId: string }
+  | { type: "split"; id: string; dir: SplitDir; ratio: number; a: LayoutNode; b: LayoutNode };
+
+export interface Space {
+  id: string;
+  name: string;
+  path: string;
+  color: number;
+  activeTabId?: string;
+}
+
+export interface Tab {
+  id: string;
+  spaceId: string;
+  name?: string;
+  root: LayoutNode;
+  activePaneId: string;
+  zoomed?: boolean;
+}
+
+export interface PaneInfo {
+  id: string;
+  tabId: string;
+  spaceId: string;
+  profileId: string;
+  /** set when launched as an agent, or when we detect an agent running inside a shell */
+  agentId?: string;
+  launchedAgent?: boolean;
+  cwd: string;
+  title: string;
+  titleSpinning: boolean;
+  ptyId?: number;
+  state: AgentState;
+  stateSince: number;
+  exited?: number | null;
+  progress?: { state: number; value: number };
+  createdAt: number;
+  resume?: boolean;
+  /** "openrouter" when the agent was started on an OpenRouter model */
+  provider?: string;
+  model?: string;
+  /** live one-line summary of what the agent is doing (from its screen) */
+  activity?: string;
+  /** true once the agent has worked at least once: only then is there a conversation to resume */
+  used?: boolean;
+}
+
+export interface ShellProfile {
+  id: string;
+  name: string;
+  kind: "pwsh" | "powershell" | "cmd" | "gitbash" | "wsl" | string;
+  program: string;
+  args: string[];
+}
+
+export interface AgentDef {
+  id: string;
+  name: string;
+  command: string;
+  installed: boolean;
+  path?: string | null;
+  installHint: string;
+  resumeArgs?: string | null;
+}
+
+export interface CustomAgent {
+  id: string;
+  name: string;
+  command: string;
+}
+
+export interface Profiles {
+  shells: ShellProfile[];
+  agents: AgentDef[];
+  editor?: string | null;
+}
+
+export interface GitInfo {
+  isRepo: boolean;
+  root?: string | null;
+  branch?: string | null;
+  changed: number;
+}
+
+export interface ChangedFile {
+  path: string;
+  status: string;
+  added?: number | null;
+  removed?: number | null;
+}
+
+export interface Settings {
+  fontFamily: string;
+  fontSize: number;
+  lineHeight: number;
+  letterSpacing: number;
+  theme: string;
+  cursorStyle: "bar" | "block" | "underline";
+  cursorBlink: boolean;
+  scrollback: number;
+  defaultProfile: string;
+  notifications: boolean;
+  notifySound: boolean;
+  /** 0–1, for the attention chime */
+  notifyVolume: number;
+  shiftEnterNewline: boolean;
+  copyOnSelect: boolean;
+  rightClickPaste: boolean;
+  editor: string;
+  resumeAgents: boolean;
+  restoreSession: boolean;
+  confirmCloseWorking: boolean;
+  sidebarWidth: number;
+  webgl: boolean;
+  dimInactive: boolean;
+  showStatusBar: boolean;
+  settingsVersion?: number;
+  onboarded: boolean;
+  explorerMenu: boolean;
+  clipboardHistory: boolean;
+  clipboardMax: number;
+  autoCheckpoint: boolean;
+  openrouterModel: string;
+  defaultProvider: "account" | "openrouter";
+  customAgents: CustomAgent[];
+}
+
+export interface OpenRequest {
+  cwd?: string | null;
+  agent?: string | null;
+}
+
+export interface MenuStatus {
+  installed: boolean;
+  exeMatches: boolean;
+  exe: string;
+}
+
+export interface ClipItem {
+  id: string;
+  text: string;
+  at: number;
+  source: "imterm" | "windows";
+  pinned?: boolean;
+}
+
+export interface Snippet {
+  id: string;
+  name: string;
+  text: string;
+}
+
+export interface Checkpoint {
+  id: string;
+  sha: string;
+  label: string;
+  at: number;
+}
+
+export interface KeyStatus {
+  configured: boolean;
+  valid: boolean;
+  hint?: string | null;
+  label?: string | null;
+  usage?: number | null;
+  limit?: number | null;
+  isFreeTier?: boolean | null;
+  error?: string | null;
+}
+
+export interface OrModel {
+  id: string;
+  name: string;
+  context?: number | null;
+  promptPrice?: number | null;
+  completionPrice?: number | null;
+}
+
+/** Imterm's resource usage (backend: src-tauri/src/usage.rs). CPU is % of the whole machine. */
+export interface UsageProc {
+  pid: number;
+  name: string;
+  cpu: number;
+  mem: number;
+  threads: number;
+  ptyId?: number | null;
+}
+
+export interface UsageGroup {
+  kind: "app" | "ui" | "hosts" | "pane";
+  ptyId?: number | null;
+  cpu: number;
+  mem: number;
+  procs: number;
+}
+
+export interface Usage {
+  cpuCount: number;
+  systemCpu: number;
+  systemMemUsed: number;
+  systemMemTotal: number;
+  imtermCpu: number;
+  imtermMem: number;
+  procs: number;
+  threads: number;
+  groups: UsageGroup[];
+  top: UsageProc[];
+}

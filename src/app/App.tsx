@@ -1,0 +1,84 @@
+import { useEffect } from "react";
+import { useStore } from "@/state/store";
+import { handleKey } from "@/app/keys";
+import { TitleBar } from "@/features/titlebar/TitleBar";
+import { Sidebar } from "@/features/sidebar/Sidebar";
+import { Workspace } from "@/features/workspace/Workspace";
+import { ChangesPanel } from "@/features/changes/ChangesPanel";
+import { InboxPanel } from "@/features/inbox/InboxPanel";
+import { ClipboardPanel, ClipPicker } from "@/features/clipboard/ClipboardPanel";
+import { Composer } from "@/features/composer/Composer";
+import { Overview, PeekCard } from "@/features/overview/Overview";
+import { ModelPicker } from "@/features/models/ModelPicker";
+import { Onboarding } from "@/features/onboarding/Onboarding";
+import { SettingsModal } from "@/features/settings/SettingsModal";
+import { Launcher } from "@/features/launcher/Launcher";
+import { Palette } from "@/features/palette/Palette";
+import { ContextMenu, PromptDialog, Toasts } from "@/features/feedback/Feedback";
+import { StatusBar } from "@/features/statusbar/StatusBar";
+import { TooltipLayer } from "@/ui/Tooltip";
+import { UsagePopup } from "@/features/usage/UsagePopup";
+import { DiagnosticsPopup } from "@/features/diagnostics/DiagnosticsPopup";
+
+export function App() {
+  const ready = useStore((s) => s.ready);
+  const sidebar = useStore((s) => s.ui.sidebar);
+  const focused = useStore((s) => s.windowFocused);
+
+  // Shortcuts when focus isn't inside a terminal (xterm routes its own keys via the registry).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t?.classList?.contains("xterm-helper-textarea")) return;
+      const inField = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT");
+      if (inField && !(e.ctrlKey && e.shiftKey && ["p", "h", "m"].includes(e.key.toLowerCase()))) return;
+      if (handleKey(e)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    const noMenu = (e: MouseEvent) => {
+      const t = e.target as HTMLElement;
+      if (!t.closest("input, textarea")) e.preventDefault();
+    };
+    window.addEventListener("contextmenu", noMenu);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("contextmenu", noMenu);
+    };
+  }, []);
+
+  return (
+    <div className={`app ${focused ? "" : "window-inactive"} ${sidebar ? "" : "no-sidebar"}`}>
+      <TitleBar />
+      <div className="frame">
+        {sidebar && <Sidebar />}
+        <div className="content">
+          <div className="work-col">
+            {ready ? <Workspace /> : <div className="boot" />}
+            <Composer />
+            <Overview />
+          </div>
+          <ChangesPanel />
+          <InboxPanel />
+          <ClipboardPanel />
+        </div>
+      </div>
+      <StatusBar />
+      <PeekCard />
+      <UsagePopup />
+      <DiagnosticsPopup />
+      <Launcher />
+      <Palette />
+      <ClipPicker />
+      <ModelPicker />
+      <SettingsModal />
+      <Onboarding />
+      <PromptDialog />
+      <ContextMenu />
+      <Toasts />
+      <TooltipLayer />
+    </div>
+  );
+}

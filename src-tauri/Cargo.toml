@@ -1,0 +1,47 @@
+[package]
+name = "imterm"
+version = "0.1.0"
+description = "Imterm — a Windows-native terminal for AI coding agents"
+authors = ["Imterm contributors"]
+edition = "2021"
+rust-version = "1.80"
+
+[lib]
+name = "imterm_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-notification = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-window-state = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+portable-pty = "0.9"
+parking_lot = "0.12"
+base64 = "0.22"
+dirs = "6"
+arboard = { version = "3", default-features = false, features = ["image-data"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+winreg = "0.56"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Environment", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading", "Win32_Security_Credentials", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_ProcessStatus", "Win32_System_SystemInformation"] }
+ureq = "3"
+
+# The Windows 11 Explorer menu handler (a COM DLL) builds alongside the app.
+[workspace]
+members = ["shell-ext"]
+
+[profile.dev]
+incremental = true
+
+[profile.release]
+codegen-units = 1
+lto = "fat"
+opt-level = 3
+panic = "abort"
+strip = true

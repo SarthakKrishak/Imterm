@@ -1,0 +1,188 @@
+// The usage dashboard: Glyph terminal components (Ink) rendered into an xterm.js
+// terminal by Glyph's browser runtime. Loaded on demand when the popup opens, so Ink and
+// its layout engine never cost anything at startup.
+
+// First: the runtime installs the `process` shim Ink expects before Ink itself loads.
+import { mountInk, type MountedInk } from "@glyph/browser-runtime";
+import { Box, Text } from "ink";
+import { createTheme, darkTheme, GlyphProvider, type Tone } from "@glyph/core";
+import { BarChart, Columns, KeyHints, Panel, ProgressBar, Sparkline, StatusBar, Table } from "@glyph/ui";
+import { Terminal } from "@xterm/xterm";
+import { FitAddon } from "@xterm/addon-fit";
+import type { Usage, UsageProc } from "@/types";
+
+const GB = 1024 ** 3;
+const MB = 1024 ** 2;
+export const fmtBytes = (b: number) => (b >= GB ? `${(b / GB).toFixed(b >= 10 * GB ? 0 : 1)} GB` : `${Math.round(b / MB)} MB`);
+export const fmtPct = (v: number) => (v < 10 ? `${v.toFixed(1)}%` : `${Math.round(v)}%`);
+
+/** Glyph's dark theme in Imterm's colours: indigo accent, blue → green → indigo gradient. */
+export function imtermTheme(background: string) {
+  return createTheme(darkTheme, {
+    name: "imterm",
+    gradient: ["#5b9dff", "#3ecf8e", "#8f97ff"],
+    colors: {
+      fg: "#ededf0",
+      muted: "#a3a3ad",
+      subtle: "#5c5c66",
+      accent: "#8f97ff",
+      accentMuted: "#262f17",
+      info: "#5b9dff",
+      success: "#3ecf8e",
+      warning: "#f5a524",
+      danger: "#f26b70",
+      border: "#2c2d33",
+      borderFocus: "#8f97ff",
+      selection: "#23252c",
+      background,
+      surface: "#16171b",
+      surfaceRaised: "#1e1f24",
+    },
+  });
+}
+
+const GROUP_LABEL = { app: "Imterm", ui: "Interface", hosts: "Console hosts" } as const;
+
+type Row = {
+  name: string;
+  where: string;
+  cpu: string;
+  mem: string;
+  hot: boolean;
+};
+
+function Dashboard({ samples, labels, theme, rows }: { samples: Usage[]; labels: Record<number, string>; theme: ReturnType<typeof imtermTheme>; rows: number }) {
+  const u = samples[samples.length - 1];
+  if (!u) return <Text color={theme.colors.muted}>Measuring…</Text>;
+  const series = (f: (s: Usage) => number) => {
+    const v = samples.map(f);
+    return v.length > 1 ? v : [v[0] ?? 0, v[0] ?? 0];
+  };
+  const load: { text: string; tone: Tone } = u.imtermCpu < 15 ? { text: "● light load", tone: "success" } : u.imtermCpu < 40 ? { text: "● busy", tone: "warning" } : { text: "● heavy load", tone: "danger" };
+  const where = (p: UsageProc) => (p.ptyId != null ? labels[p.ptyId] ?? `Pane ${p.ptyId}` : /msedgewebview2/i.test(p.name) ? "Interface" : /conhost|openconsole/i.test(p.name) ? "Console host" : "Imterm");
+  const procRows: Row[] = u.top.map((p) => ({
+    name: p.name.replace(/\.exe$/i, ""),
+    where: where(p),
+    cpu: fmtPct(p.cpu),
+    mem: fmtBytes(p.mem),
+    hot: p.cpu >= 10,
+  }));
+  const bars = u.groups.map((g) => ({
+    label: g.kind === "pane" ? labels[g.ptyId ?? -1] ?? `Pane ${g.ptyId}` : GROUP_LABEL[g.kind],
+    value: Math.round(g.mem / MB),
+    tone: (g.kind === "pane" ? "accent" : "info") as Tone,
+  }));
+  const memShare = u.systemMemTotal ? (u.imtermMem / u.systemMemTotal) * 100 : 0;
+  const sysMem = u.systemMemTotal ? (u.systemMemUsed / u.systemMemTotal) * 100 : 0;
+  const clock = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+  return (
+    // Never taller than the terminal: a frame that scrolls leaves a stale line behind.
+    <Box flexDirection="column" gap={1} paddingX={1} paddingTop={1} height={rows} overflow="hidden">
+      <StatusBar
+        background
+        left={[
+          { text: "IMTERM", tone: "accent", pill: true, bold: true },
+          { text: load.text, tone: load.tone, bold: true },
+          { text: `${u.procs} processes · ${u.threads} threads`, priority: 2 },
+          { text: `${u.cpuCount} cores`, priority: 3 },
+        ]}
+        right={[{ text: `live · ${clock}`, priority: 1 }]}
+      />
+      <Columns count={{ xs: 1, sm: 2, lg: 4 }} gap={1}>
+        <Panel title="Imterm CPU" subtitle={fmtPct(u.imtermCpu)} tone={u.imtermCpu >= 40 ? "danger" : undefined}>
+          <Sparkline data={series((s) => s.imtermCpu)} gradient />
+        </Panel>
+        <Panel title="Imterm memory" subtitle={fmtBytes(u.imtermMem)}>
+          <Sparkline data={series((s) => s.imtermMem / MB)} gradient />
+        </Panel>
+        <Panel title="Laptop CPU" subtitle={fmtPct(u.systemCpu)}>
+          <Sparkline data={series((s) => s.systemCpu)} tone="info" />
+        </Panel>
+        <Panel title="Laptop memory" subtitle={`${fmtBytes(u.systemMemUsed)} / ${fmtBytes(u.systemMemTotal)}`}>
+          <ProgressBar value={sysMem / 100} variant="meter" gradient showPercent />
+          <ProgressBar value={memShare / 100} variant="thin" tone="accent" label="Imterm" detail={fmtPct(memShare)} />
+        </Panel>
+      </Columns>
+      <Columns count={{ xs: 1, md: 2 }} gap={1}>
+        <Panel title="Busiest processes" gradient>
+          <Table<Row>
+            focus
+            selectable
+            limit={8}
+            data={procRows}
+            columns={[
+              { key: "name", header: "Process", grow: 1 },
+              { key: "where", header: "Part of", grow: 1, priority: 1 },
+              { key: "cpu", header: "CPU", align: "right", color: (r) => (r.hot ? theme.colors.warning : undefined) },
+              { key: "mem", header: "Memory", align: "right" },
+            ]}
+          />
+        </Panel>
+        <Panel title="Memory by part">
+          <BarChart data={bars} format={(v) => (v >= 1024 ? `${(v / 1024).toFixed(1)} GB` : v < 1 ? "<1 MB" : `${v} MB`)} sort />
+        </Panel>
+      </Columns>
+      <KeyHints hints={[{ keys: "esc", label: "close" }, { keys: "↑↓", label: "select a process" }, { keys: "1s", label: "refresh", priority: 2 }]} />
+    </Box>
+  );
+}
+
+export interface UsageView {
+  update(samples: Usage[], labels: Record<number, string>): void;
+  fit(): void;
+  focus(): void;
+  dispose(): void;
+}
+
+/** Mount the dashboard into `el`. `onClose` runs when Esc is pressed inside it. */
+export function mountUsage(el: HTMLElement, onClose: () => void): UsageView {
+  const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg-elev").trim() || "#111215";
+  const theme = imtermTheme(bg);
+  const term = new Terminal({
+    fontFamily: '"JetBrains Mono Variable", "Cascadia Code", Consolas, monospace',
+    fontSize: 12,
+    lineHeight: 1.15,
+    scrollback: 0,
+    cursorBlink: false,
+    cursorInactiveStyle: "none",
+    customGlyphs: true,
+    theme: { background: bg, foreground: "#ededf0", cursor: bg, cursorAccent: bg, selectionBackground: "#8f97ff33" },
+  });
+  const fit = new FitAddon();
+  term.loadAddon(fit);
+  term.open(el);
+  fit.fit();
+  term.attachCustomKeyEventHandler((ev) => {
+    if (ev.type === "keydown" && ev.key === "Escape") {
+      onClose();
+      return false;
+    }
+    return true;
+  });
+  let ink: MountedInk | null = null;
+  let last: [Usage[], Record<number, string>] = [[], {}];
+  const render = () => {
+    const tree = (
+      <GlyphProvider theme={theme}>
+        <Dashboard samples={last[0]} labels={last[1]} theme={theme} rows={term.rows} />
+      </GlyphProvider>
+    );
+    if (ink) ink.rerender(tree);
+    else ink = mountInk(tree, term);
+  };
+  // After a resize the runtime clears the screen; draw again at the new height.
+  term.onResize(() => { if (ink) render(); });
+  return {
+    update(samples, labels) {
+      last = [samples, labels];
+      render();
+    },
+    fit: () => fit.fit(),
+    focus: () => term.focus(),
+    dispose() {
+      ink?.unmount();
+      term.dispose();
+    },
+  };
+}

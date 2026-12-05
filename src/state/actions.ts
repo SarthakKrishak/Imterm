@@ -1,0 +1,822 @@
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { sendNotification } from "@tauri-apps/plugin-notification";
+
+import { api } from "@/lib/api";
+import { leaves, neighbor, nudge, removeLeaf, splitLeaf } from "@/lib/layout";
+import { basename, cleanTitle, isSpinnerTitle, uid } from "@/lib/util";
+import {
+  activeSpace, activeTab, closeOverlays, DEFAULT_SETTINGS, get, patchPane, patchSpace, patchTab, set, setUi, spaceTabs, toast, useStore, flash,
+} from "@/state/store";
+import * as reg from "@/terminal/registry";
+import { evaluate, forgetPane, isPathLikeTitle, isWatched, markVisibleSeen, reportBell, reportExplicit, reportPrompt, sniffAgentFromTitle, startDetection, updateWindowTitle } from "@/terminal/detect";
+import { handleKey } from "@/app/keys";
+import { flushClips, loadClips, recordImtermCopy, startClipboardWatch } from "@/lib/clip";
+import { flushSnippets, loadSnippets } from "@/lib/snippets";
+import type { LayoutNode, OpenRequest, PaneInfo, Settings, Space, Tab } from "@/types";
+
+// ── profiles ───────────────────────────────────────────────────────────────
+
+export function defaultProfileId(): string {
+  const s = get();
+  const shells = s.profiles.shells;
+  if (s.settings.defaultProfile && shells.some((x) => x.id === s.settings.defaultProfile)) return s.settings.defaultProfile;
+  return (shells.find((x) => x.kind === "pwsh") ?? shells.find((x) => x.kind === "powershell") ?? shells[0])?.id ?? "powershell";
+}
+
+function agentHostProfileId(): string {
+  const shells = get().profiles.shells;
+  return (shells.find((x) => x.kind === "pwsh") ?? shells.find((x) => x.kind === "powershell"))?.id ?? "powershell";
+}
+
+export async function reloadProfiles() {
+  const profiles = await api.listProfiles(get().settings.customAgents);
+  set({ profiles });
+}
+
+// ── spaces ─────────────────────────────────────────────────────────────────
+
+export function addSpace(path: string, name?: string): Space {
+  const s = get();
+  const existing = s.spaces.find((x) => x.path.toLowerCase() === path.toLowerCase());
+  if (existing) {
+    selectSpace(existing.id);
+    return existing;
+  }
+  const space: Space = { id: uid(), name: name || basename(path), path, color: s.spaces.length % 8 };
+  set({ spaces: [...s.spaces, space], activeSpaceId: space.id, focusedPaneId: null });
+  refreshGit(space.id);
+  return space;
+}
+
+export async function addSpaceFromDialog() {
+  const dir = await openDialog({ directory: true, multiple: false, title: "Open a folder as a space" });
+  if (typeof dir === "string" && dir) {
+    const sp = addSpace(dir);
+    if (!spaceTabs(get(), sp.id).length) openPane({ spaceId: sp.id });
+  }
+}
+
+export function selectSpace(id: string) {
+  const s = get();
+  const sp = s.spaces.find((x) => x.id === id);
+  if (!sp) return;
+  const tab = s.tabs.find((t) => t.id === sp.activeTabId) ?? spaceTabs(s, id)[0];
+  set({ activeSpaceId: id, focusedPaneId: tab?.activePaneId ?? null });
+  if (tab && tab.id !== sp.activeTabId) patchSpace(id, { activeTabId: tab.id });
+  afterFocusChange();
+}
+
+export function removeSpace(id: string) {
+  const s = get();
+  const tabs = spaceTabs(s, id);
+  const doRemove = () => {
+    for (const t of tabs) for (const p of leaves(t.root)) destroyPane(p);
+    const st = get();
+    const spaces = st.spaces.filter((x) => x.id !== id);
+    set({ spaces, tabs: st.tabs.filter((t) => t.spaceId !== id) });
+    if (st.activeSpaceId === id && spaces[0]) selectSpace(spaces[0].id);
+    if (!spaces.length) {
+      const home = addSpace(get().home, "Home");
+      openPane({ spaceId: home.id });
+    }
+  };
+  if (tabs.length) {
+    setUi({
+      prompt: {
+        title: `Remove “${s.spaces.find((x) => x.id === id)?.name}”?`,
+        message: `This closes ${tabs.length} tab${tabs.length > 1 ? "s" : ""} and ends their processes. Files on disk are not touched.`,
+        confirmOnly: true,
+        danger: true,
+        confirmLabel: "Remove space",
+        onSubmit: doRemove,
+      },
+    });
+  } else doRemove();
+}
+
+// ── panes & tabs ───────────────────────────────────────────────────────────
+
+export interface OpenOpts {
+  spaceId?: string;
+  profileId?: string;
+  agentId?: string;
+  cwd?: string;
+  where?: "tab" | "right" | "down";
+  targetPaneId?: string;
+  resume?: boolean;
+  tabName?: string;
+  typeText?: string;
+  provider?: "account" | "openrouter";
+  model?: string;
+}
+
+export function openPane(o: OpenOpts = {}): string {
+  const s = get();
+  const space = s.spaces.find((x) => x.id === o.spaceId) ?? activeSpace(s);
+  if (!space) return "";
+  const focused = s.focusedPaneId ? s.panes[s.focusedPaneId] : undefined;
+  const cwd = o.cwd || (focused && focused.spaceId === space.id && !o.agentId ? focused.cwd : space.path);
+  const id = uid();
+  const isAgent = !!o.agentId;
+  const now = Date.now();
+  const where = o.where ?? "tab";
+  const curTab = s.tabs.find((t) => t.id === space.activeTabId && t.spaceId === space.id);
+
+  let tabId: string;
+  let tabs = s.tabs;
+  if (where === "tab" || !curTab) {
+    tabId = uid();
+    const tab: Tab = { id: tabId, spaceId: space.id, name: o.tabName, root: { type: "leaf", paneId: id }, activePaneId: id };
+    // insert after the current tab of that space
+    const idx = curTab ? tabs.findIndex((t) => t.id === curTab.id) : -1;
+    tabs = idx >= 0 ? [...tabs.slice(0, idx + 1), tab, ...tabs.slice(idx + 1)] : [...tabs, tab];
+  } else {
+    tabId = curTab.id;
+    const target = o.targetPaneId && leaves(curTab.root).includes(o.targetPaneId) ? o.targetPaneId : curTab.activePaneId;
+    const root = splitLeaf(curTab.root, target, id, where === "right" ? "row" : "col");
+    tabs = tabs.map((t) => (t.id === tabId ? { ...t, root, activePaneId: id, zoomed: false } : t));
+  }
+
+  const pane: PaneInfo = {
+    id, tabId, spaceId: space.id,
+    profileId: isAgent ? agentHostProfileId() : o.profileId || defaultProfileId(),
+    agentId: o.agentId, launchedAgent: isAgent,
+    cwd, title: "", titleSpinning: false, state: isAgent ? "idle" : "none", stateSince: now, createdAt: now, resume: o.resume,
+    provider: isAgent && o.provider === "openrouter" ? "openrouter" : undefined,
+    model: isAgent && o.provider === "openrouter" ? o.model : undefined,
+  };
+  set({
+    tabs,
+    panes: { ...s.panes, [id]: pane },
+    spaces: s.spaces.map((x) => (x.id === space.id ? { ...x, activeTabId: tabId } : x)),
+    activeSpaceId: space.id,
+    focusedPaneId: id,
+  });
+  closeOverlays();
+  if (o.typeText) {
+    const text = o.typeText;
+    const deadline = now + 30_000;
+    // Stop waiting if the pane is closed or its shell failed to start.
+    const wait = () => {
+      const p = get().panes[id];
+      if (!p) return;
+      if (p.ptyId != null) setTimeout(() => reg.sendText(id, text), 700);
+      else if (p.exited == null && Date.now() < deadline) setTimeout(wait, 100);
+    };
+    wait();
+  }
+  afterFocusChange();
+  return id;
+}
+
+export function launchAgent(agentId: string, o: OpenOpts = {}) {
+  const agent = get().profiles.agents.find((a) => a.id === agentId);
+  if (agent && !agent.installed) {
+    // Open a shell with the install command typed (not executed): you stay in control.
+    openPane({ ...o, agentId: undefined, typeText: agent.installHint.startsWith("npm") || agent.installHint.startsWith("irm") ? agent.installHint : `# ${agent.installHint}` });
+    toast(`${agent.name} isn't installed — The install command is typed in a new tab. Review it and press Enter to run it.`);
+    return;
+  }
+  const s = get();
+  let provider = o.provider ?? s.settings.defaultProvider;
+  if (provider === "openrouter" && !OPENROUTER_AGENTS.includes(agentId)) provider = "account";
+  const model = o.model ?? s.settings.openrouterModel;
+  if (provider === "openrouter" && !model) {
+    toast("Pick an OpenRouter model first — Choose a default model in Settings → Models.", "error");
+    setUi({ modelPicker: true });
+    return;
+  }
+  const space = s.spaces.find((x) => x.id === o.spaceId) ?? activeSpace(s);
+  if (space && s.settings.autoCheckpoint && s.git[space.id]?.isRepo) {
+    // Safety net: snapshot the working tree before the agent touches it (skipped when unchanged).
+    api.checkpointCreate(o.cwd || space.path, `Before ${agent?.name ?? agentId}`, false)
+      .then((cp) => cp && toast("Checkpoint saved — Restore this state any time from Changes → Checkpoints.", "success"))
+      .catch(() => {});
+  }
+  openPane({ ...o, agentId, provider, model: provider === "openrouter" ? model : undefined });
+}
+
+/** Agents that can run on OpenRouter models. */
+export const OPENROUTER_AGENTS = ["claude", "codex", "opencode"];
+
+export function newWorktreeAgent(agentId: string, spaceId?: string, extra: OpenOpts = {}) {
+  const s = get();
+  const space = s.spaces.find((x) => x.id === spaceId) ?? activeSpace(s);
+  if (!space) return;
+  const git = s.git[space.id];
+  if (!git?.isRepo) {
+    toast(`Can't create a worktree — “${space.name}” isn't a git repository.`, "error");
+    return;
+  }
+  setUi({
+    launcher: null,
+    prompt: {
+      title: "New agent in a git worktree",
+      message: `Creates a branch and a separate working folder next to ${space.name}, so this agent can't step on your other work.`,
+      placeholder: "branch name, e.g. fix/pricing-copy",
+      confirmLabel: "Create worktree",
+      onSubmit: async (branch) => {
+        const b = branch.trim();
+        if (!b) return;
+        try {
+          const dir = await api.worktreeAdd(git.root || space.path, b);
+          const sp = addSpace(dir, b);
+          launchAgent(agentId, { ...extra, spaceId: sp.id, cwd: dir, tabName: b });
+          toast(`Worktree created — ${dir}`, "success");
+        } catch (err) {
+          toast(`Couldn't create the worktree — ${err}`, "error");
+        }
+      },
+    },
+  });
+}
+
+function destroyPane(paneId: string) {
+  reg.dispose(paneId);
+  forgetPane(paneId);
+  set((s) => {
+    const panes = { ...s.panes };
+    delete panes[paneId];
+    return { panes };
+  });
+}
+
+export function closePane(paneId: string, force = false) {
+  const s = get();
+  const p = s.panes[paneId];
+  if (!p) return;
+  if (!force && p.agentId && (p.state === "working" || p.state === "needs_you")) {
+    setUi({
+      prompt: {
+        title: "Close this agent?",
+        message: p.state === "needs_you"
+          ? "It's waiting for your input. Closing the pane ends the agent and any processes it started."
+          : "It's still working. Closing the pane ends the agent and any processes it started.",
+        confirmOnly: true,
+        danger: true,
+        confirmLabel: "Close",
+        onSubmit: () => closePane(paneId, true),
+      },
+    });
+    return;
+  }
+  const tab = s.tabs.find((t) => t.id === p.tabId);
+  destroyPane(paneId);
+  if (!tab) return;
+  const root = removeLeaf(tab.root, paneId);
+  if (!root) {
+    removeTabRecord(tab.id);
+    return;
+  }
+  const remaining = leaves(root);
+  const active = tab.activePaneId === paneId ? remaining[remaining.length - 1] : tab.activePaneId;
+  patchTab(tab.id, { root, activePaneId: active, zoomed: false });
+  if (get().focusedPaneId === paneId || get().focusedPaneId == null) set({ focusedPaneId: active });
+  afterFocusChange();
+}
+
+function removeTabRecord(tabId: string) {
+  const s = get();
+  const tab = s.tabs.find((t) => t.id === tabId);
+  if (!tab) return;
+  const siblings = spaceTabs(s, tab.spaceId);
+  const idx = siblings.findIndex((t) => t.id === tabId);
+  const next = siblings[idx + 1] ?? siblings[idx - 1];
+  set({ tabs: s.tabs.filter((t) => t.id !== tabId) });
+  const sp = get().spaces.find((x) => x.id === tab.spaceId);
+  if (sp && sp.activeTabId === tabId) {
+    patchSpace(sp.id, { activeTabId: next?.id });
+    if (get().activeSpaceId === sp.id) set({ focusedPaneId: next?.activePaneId ?? null });
+  }
+  afterFocusChange();
+}
+
+export function closeTab(tabId: string, force = false) {
+  const s = get();
+  const tab = s.tabs.find((t) => t.id === tabId);
+  if (!tab) return;
+  const ids = leaves(tab.root);
+  const busy = ids.filter((id) => ["working", "needs_you"].includes(s.panes[id]?.state ?? ""));
+  if (!force && busy.length) {
+    setUi({
+      prompt: {
+        title: "Close this tab?",
+        message: `${busy.length} agent${busy.length > 1 ? "s are" : " is"} still working here.`,
+        confirmOnly: true,
+        danger: true,
+        confirmLabel: "Close tab",
+        onSubmit: () => closeTab(tabId, true),
+      },
+    });
+    return;
+  }
+  for (const id of ids) destroyPane(id);
+  removeTabRecord(tabId);
+}
+
+export function focusPane(paneId: string) {
+  const s = get();
+  const p = s.panes[paneId];
+  if (!p) return;
+  set({
+    activeSpaceId: p.spaceId,
+    focusedPaneId: paneId,
+    spaces: s.spaces.map((x) => (x.id === p.spaceId ? { ...x, activeTabId: p.tabId } : x)),
+    tabs: s.tabs.map((t) => (t.id === p.tabId ? { ...t, activePaneId: paneId, zoomed: t.zoomed && t.activePaneId === paneId } : t)),
+  });
+  afterFocusChange();
+}
+
+/** Called when the user clicks into a terminal. */
+export function noteFocus(paneId: string) {
+  const s = get();
+  const p = s.panes[paneId];
+  if (!p) return;
+  set({ focusedPaneId: paneId, tabs: s.tabs.map((t) => (t.id === p.tabId && t.activePaneId !== paneId ? { ...t, activePaneId: paneId } : t)) });
+  evaluate(paneId);
+}
+
+export function selectTab(tabId: string) {
+  const s = get();
+  const tab = s.tabs.find((t) => t.id === tabId);
+  if (!tab) return;
+  set({
+    activeSpaceId: tab.spaceId,
+    focusedPaneId: tab.activePaneId,
+    spaces: s.spaces.map((x) => (x.id === tab.spaceId ? { ...x, activeTabId: tabId } : x)),
+  });
+  afterFocusChange();
+}
+
+function afterFocusChange() {
+  requestAnimationFrame(() => {
+    const id = get().focusedPaneId;
+    if (id) reg.focus(id);
+    markVisibleSeen();
+  });
+}
+
+export function cycleTab(delta: number) {
+  const s = get();
+  const tabs = spaceTabs(s, s.activeSpaceId);
+  if (tabs.length < 2) return;
+  const cur = activeTab(s);
+  const idx = tabs.findIndex((t) => t.id === cur?.id);
+  selectTab(tabs[(idx + delta + tabs.length) % tabs.length].id);
+}
+
+export function goTab(n: number) {
+  const tabs = spaceTabs(get(), get().activeSpaceId);
+  const t = n === 9 ? tabs[tabs.length - 1] : tabs[n - 1];
+  if (t) selectTab(t.id);
+}
+
+export function cycleSpace(delta: number) {
+  const s = get();
+  if (s.spaces.length < 2) return;
+  const idx = s.spaces.findIndex((x) => x.id === s.activeSpaceId);
+  selectSpace(s.spaces[(idx + delta + s.spaces.length) % s.spaces.length].id);
+}
+
+export function splitFocused(where: "right" | "down") {
+  const s = get();
+  const f = s.focusedPaneId ? s.panes[s.focusedPaneId] : undefined;
+  if (!f) return openPane({ where: "tab" });
+  // Splitting an agent pane gives you a shell beside it in the same folder
+  openPane({ where, targetPaneId: f.id, profileId: f.launchedAgent ? defaultProfileId() : f.profileId, cwd: f.cwd });
+}
+
+export function moveFocus(d: "left" | "right" | "up" | "down") {
+  const tab = activeTab();
+  const cur = get().focusedPaneId;
+  if (!tab || !cur) return;
+  const n = neighbor(tab.root, cur, d);
+  if (n) focusPane(n);
+}
+
+export function resizeFocused(d: "left" | "right" | "up" | "down") {
+  const tab = activeTab();
+  const cur = get().focusedPaneId;
+  if (!tab || !cur) return;
+  const dir = d === "left" || d === "right" ? "row" : "col";
+  const delta = d === "right" || d === "down" ? 0.04 : -0.04;
+  patchTab(tab.id, { root: nudge(tab.root, cur, dir, delta) });
+}
+
+export function toggleZoom() {
+  const tab = activeTab();
+  if (!tab || leaves(tab.root).length < 2) return;
+  patchTab(tab.id, { zoomed: !tab.zoomed });
+  afterFocusChange();
+}
+
+export function renameTab(tabId: string) {
+  const tab = get().tabs.find((t) => t.id === tabId);
+  if (!tab) return;
+  setUi({
+    prompt: {
+      title: "Rename tab",
+      initial: tab.name ?? "",
+      placeholder: "Leave empty to follow the agent's task",
+      confirmLabel: "Rename",
+      onSubmit: (v) => patchTab(tabId, { name: v.trim() || undefined }),
+    },
+  });
+}
+
+export function renameSpace(spaceId: string) {
+  const sp = get().spaces.find((x) => x.id === spaceId);
+  if (!sp) return;
+  setUi({
+    prompt: {
+      title: "Rename space",
+      initial: sp.name,
+      confirmLabel: "Rename",
+      onSubmit: (v) => v.trim() && patchSpace(spaceId, { name: v.trim() }),
+    },
+  });
+}
+
+export function jumpToNeedsYou() {
+  const s = get();
+  const order = Object.values(s.panes)
+    .filter((p) => p.state === "needs_you" || p.state === "done")
+    .sort((a, b) => (a.state === b.state ? a.stateSince - b.stateSince : a.state === "needs_you" ? -1 : 1));
+  const next = order.find((p) => p.id !== s.focusedPaneId) ?? order[0];
+  if (next) focusPane(next.id);
+  else toast("All caught up — No agent is waiting for input.");
+}
+
+// ── "Open in Imterm" from Explorer / command line ───────────────────────────
+
+export function handleOpenRequest(req: OpenRequest) {
+  const s = get();
+  const dir = req.cwd || s.home;
+  const lower = dir.toLowerCase().replace(/\\+$/, "");
+  // Reuse the space that contains this folder, otherwise make one for it.
+  const containing = [...s.spaces]
+    .filter((sp) => lower === sp.path.toLowerCase().replace(/\\+$/, "") || lower.startsWith(sp.path.toLowerCase().replace(/\\+$/, "") + "\\"))
+    .sort((a, b) => b.path.length - a.path.length)[0];
+  const space = containing ?? addSpace(dir);
+  if (req.agent) launchAgent(req.agent, { spaceId: space.id, cwd: dir });
+  else openPane({ spaceId: space.id, cwd: dir, where: "tab" });
+  getCurrentWindow().setFocus().catch(() => {});
+}
+
+// ── settings ───────────────────────────────────────────────────────────────
+
+let settingsTimer: number | null = null;
+export function updateSettings(patch: Partial<Settings>) {
+  set((s) => ({ settings: { ...s.settings, ...patch } }));
+  reg.applySettings();
+  if (settingsTimer) clearTimeout(settingsTimer);
+  settingsTimer = window.setTimeout(flushSettings, 300);
+  if (patch.customAgents) reloadProfiles().then(() => syncExplorerMenu(false));
+  if (patch.clipboardHistory !== undefined) api.clipboardWatch(patch.clipboardHistory).catch(() => {});
+  if (patch.explorerMenu !== undefined) syncExplorerMenu(true);
+}
+
+/** Write a pending (debounced) settings change now. */
+export function flushSettings(): Promise<void> {
+  if (!settingsTimer) return Promise.resolve();
+  clearTimeout(settingsTimer);
+  settingsTimer = null;
+  return api.saveJson("settings", get().settings).catch(() => {});
+}
+
+/**
+ * Keep the Explorer "Open in Imterm" menu in step with settings and installed agents.
+ * Automatic only in release builds of the default profile, so a dev or test build never
+ * repoints your menu at itself. `explicit` = the user just flipped the switch.
+ */
+export async function syncExplorerMenu(explicit: boolean) {
+  const info = await api.appInfo().catch(() => null);
+  if (!info) return;
+  if (!explicit && (!info.isRelease || info.profile)) return;
+  const s = get();
+  try {
+    const status = await api.explorerStatus();
+    if (!s.settings.explorerMenu) {
+      if (status.installed) await api.explorerRemove();
+      return;
+    }
+    const agents = s.profiles.agents.filter((a) => a.installed).map((a) => ({ id: a.id, name: a.name }));
+    const sig = `${agents.map((a) => a.id).join(",")}|${info.version}`;
+    if (explicit || !status.installed || !status.exeMatches || localStorage.getItem("imterm.explorerSig") !== sig) {
+      await api.explorerInstall(agents);
+      localStorage.setItem("imterm.explorerSig", sig);
+    }
+  } catch (e) {
+    if (explicit) toast(`Couldn't update the Explorer menu — ${e}`, "error");
+  }
+}
+
+export function zoomFont(delta: number) {
+  const size = delta === 0 ? DEFAULT_SETTINGS.fontSize : Math.min(32, Math.max(8, get().settings.fontSize + delta));
+  updateSettings({ fontSize: size });
+}
+
+// ── session persistence ────────────────────────────────────────────────────
+
+interface SessionFile {
+  version: 1;
+  activeSpaceId: string;
+  spaces: Space[];
+  tabs: { id: string; spaceId: string; name?: string; root: LayoutNode; activePaneId: string }[];
+  panes: { id: string; tabId: string; spaceId: string; profileId: string; agentId?: string; launchedAgent?: boolean; cwd: string; provider?: string; model?: string; used?: boolean }[];
+}
+
+function sessionSnapshot(): SessionFile {
+  const s = get();
+  return {
+    version: 1,
+    activeSpaceId: s.activeSpaceId,
+    spaces: s.spaces,
+    tabs: s.tabs.map((t) => ({ id: t.id, spaceId: t.spaceId, name: t.name, root: t.root, activePaneId: t.activePaneId })),
+    panes: Object.values(s.panes).map((p) => ({
+      id: p.id, tabId: p.tabId, spaceId: p.spaceId, profileId: p.profileId,
+      agentId: p.launchedAgent ? p.agentId : undefined, launchedAgent: p.launchedAgent, cwd: p.cwd,
+      provider: p.launchedAgent ? p.provider : undefined, model: p.launchedAgent ? p.model : undefined, used: p.used,
+    })),
+  };
+}
+
+let lastSaved = "";
+let saveTimer: number | null = null;
+export function saveSessionSoon() {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(saveSessionNow, 800);
+}
+export function saveSessionNow(): Promise<void> {
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+  if (!get().ready) return Promise.resolve();
+  const snap = sessionSnapshot();
+  const str = JSON.stringify(snap);
+  if (str === lastSaved) return Promise.resolve();
+  lastSaved = str;
+  return api.saveJson("session", snap).catch(() => {});
+}
+
+/** Everything that's waiting on a debounce timer, written now (before quitting). */
+function flushAll() {
+  return Promise.all([saveSessionNow(), flushSettings(), flushClips(), flushSnippets()]);
+}
+
+function restoreSession(sess: SessionFile): boolean {
+  if (!sess || sess.version !== 1 || !sess.spaces?.length) return false;
+  const now = Date.now();
+  const resume = get().settings.resumeAgents;
+  const panes: Record<string, PaneInfo> = {};
+  for (const p of sess.panes) {
+    panes[p.id] = {
+      ...p, title: "", titleSpinning: false, state: p.launchedAgent ? "idle" : "none",
+      stateSince: now, createdAt: now, resume: p.launchedAgent && p.used ? resume : false,
+    };
+  }
+  // keep only tabs whose panes all exist
+  const tabs: Tab[] = sess.tabs.filter((t) => leaves(t.root).every((id) => panes[id]));
+  const spaces = sess.spaces.map((sp) => ({ ...sp, activeTabId: tabs.some((t) => t.id === sp.activeTabId) ? sp.activeTabId : tabs.find((t) => t.spaceId === sp.id)?.id }));
+  const activeSpaceId = spaces.some((x) => x.id === sess.activeSpaceId) ? sess.activeSpaceId : spaces[0].id;
+  const asp = spaces.find((x) => x.id === activeSpaceId)!;
+  const atab = tabs.find((t) => t.id === asp.activeTabId);
+  set({ spaces, tabs, panes, activeSpaceId, focusedPaneId: atab?.activePaneId ?? null });
+  return true;
+}
+
+// ── git ────────────────────────────────────────────────────────────────────
+
+let gitPoll: Promise<void> | null = null;
+/**
+ * Background poll: only while Imterm is in front (each space costs two git processes), and
+ * never overlapping a poll that's still running on a big repo. Coming back to the window
+ * refreshes straight away.
+ */
+function pollGit() {
+  if (gitPoll || !get().windowFocused || document.visibilityState !== "visible") return;
+  gitPoll = refreshGit().finally(() => { gitPoll = null; });
+}
+
+export async function refreshGit(spaceId?: string) {
+  const s = get();
+  const list = spaceId ? s.spaces.filter((x) => x.id === spaceId) : s.spaces;
+  await Promise.all(
+    list.map(async (sp) => {
+      try {
+        const info = await api.gitInfo(sp.path);
+        const prev = get().git[sp.id];
+        if (!prev || prev.branch !== info.branch || prev.changed !== info.changed || prev.isRepo !== info.isRepo) {
+          set((st) => ({ git: { ...st.git, [sp.id]: info } }));
+        }
+      } catch { /* ignore */ }
+    }),
+  );
+}
+
+// ── boot ───────────────────────────────────────────────────────────────────
+
+export async function boot() {
+  // A fresh page owns no panes yet: end any left by a previous page before making new ones.
+  await api.resetPtys().catch(() => 0);
+  const [home, osBuild, savedSettings, session] = await Promise.all([
+    api.homeDir(),
+    api.osBuild().catch(() => 0),
+    api.loadJson<Partial<Settings>>("settings").catch(() => null),
+    api.loadJson<SessionFile>("session").catch(() => null),
+  ]);
+  if (osBuild && osBuild < 22000) document.documentElement.classList.add("no-mica");
+  const saved = (savedSettings ?? {}) as Partial<Settings> & { settingsVersion?: number };
+  // v2 = the redesign: move appearance settings saved by earlier builds to the new defaults.
+  if (savedSettings && (saved.settingsVersion ?? 1) < 2) {
+    for (const k of ["theme", "fontFamily", "fontSize", "lineHeight", "sidebarWidth"] as const) delete saved[k];
+  }
+  // v3 = the new visual identity: everyone moves to the new default theme once.
+  if (savedSettings && (saved.settingsVersion ?? 1) < 3) delete saved.theme;
+  const settings = { ...DEFAULT_SETTINGS, ...saved, settingsVersion: 3 } as Settings;
+  if (savedSettings && (savedSettings as { settingsVersion?: number }).settingsVersion !== 3) api.saveJson("settings", settings).catch(() => {});
+  const info = await api.appInfo().catch(() => null);
+  set({ home, osBuild, settings, profile: info?.profile ?? null });
+  reg.applySettings();
+  await reloadProfiles().catch((e) => toast(`Couldn't detect shells — ${e}`, "error"));
+
+  reg.setKeyHandler(handleKey);
+  reg.setFocusHandler(noteFocus);
+  reg.setContextMenuHandler(paneContextMenu);
+
+  const launchReq = await api.takeLaunchRequest().catch(() => null);
+  const restored = settings.restoreSession && session ? restoreSession(session) : false;
+  if (!restored) {
+    const sp = addSpace(home, "Home");
+    set({ ready: true });
+    if (!launchReq) openPane({ spaceId: sp.id });
+  } else {
+    set({ ready: true });
+    afterFocusChange();
+  }
+  if (launchReq) handleOpenRequest(launchReq);
+  refreshGit();
+  wireEvents();
+  reg.setCopyHook((text, paneId) => {
+    recordImtermCopy(text);
+    flash(paneId, "Copied");
+  });
+  loadClips().then(startClipboardWatch);
+  loadSnippets();
+  syncExplorerMenu(false);
+  if (!get().settings.onboarded) setUi({ onboarding: true });
+  startDetection();
+  setInterval(pollGit, 5000);
+  setInterval(saveSessionNow, 15000);
+}
+
+function paneContextMenu(ev: MouseEvent, paneId: string) {
+  const e = reg.getEntry(paneId);
+  const hasSel = !!e?.term.hasSelection();
+  if (get().settings.rightClickPaste && !hasSel) {
+    reg.pasteFromClipboard(paneId);
+    return;
+  }
+  noteFocus(paneId);
+  setUi({
+    menu: {
+      x: ev.clientX,
+      y: ev.clientY,
+      items: [
+        { label: "Copy", hint: "Ctrl+C", disabled: !hasSel, action: () => reg.copySelection(paneId) },
+        { label: "Paste", hint: "Ctrl+V", action: () => reg.pasteFromClipboard(paneId) },
+        { label: "Paste from history…", hint: "Ctrl+Shift+H", action: () => setUi({ clipPicker: true }) },
+        { label: "Send a prompt…", hint: "Ctrl+Shift+Enter", action: () => setUi({ composer: true }) },
+        { separator: true, label: "" },
+        { label: "Split right", hint: "Ctrl+Shift+D", action: () => { focusPane(paneId); splitFocused("right"); } },
+        { label: "Split down", hint: "Ctrl+Shift+E", action: () => { focusPane(paneId); splitFocused("down"); } },
+        { label: "Find…", hint: "Ctrl+Shift+F", action: () => setUi({ search: paneId }) },
+        { separator: true, label: "" },
+        { label: "Clear", hint: "Ctrl+Shift+K", action: () => reg.clear(paneId) },
+        { label: "Restart", action: () => reg.restart(paneId) },
+        { label: "Close pane", hint: "Ctrl+Shift+W", danger: true, action: () => closePane(paneId) },
+      ],
+    },
+  });
+}
+
+interface MetaPayload { id: number; kind: string; value: string; extra: string }
+
+function wireEvents() {
+  listen<MetaPayload>("pane-meta", ({ payload }) => {
+    const paneId = reg.paneForPty(payload.id);
+    if (!paneId) return;
+    const p = get().panes[paneId];
+    if (!p) return;
+    switch (payload.kind) {
+      case "title": {
+        const raw = payload.value;
+        // ignore the shell's default exe-path titles
+        if (/\.exe$/i.test(raw.trim()) || /^(Administrator: )?(Windows PowerShell|PowerShell|Command Prompt)$/i.test(raw.trim())) {
+          patchPane(paneId, { title: "", titleSpinning: false });
+          break;
+        }
+        // A title that's just the command/agent name ("claude", "Claude Code") isn't a task name.
+        const cleaned = cleanTitle(raw);
+        const agent = p.agentId ? get().profiles.agents.find((a) => a.id === p.agentId) : undefined;
+        const generic = [p.agentId, agent?.name, agent?.command, "claude", "codex", "gemini", "opencode"]
+          .filter(Boolean)
+          .some((g) => cleaned.toLowerCase() === String(g).toLowerCase());
+        sniffAgentFromTitle(get().panes[paneId], raw);
+        patchPane(paneId, { title: generic || isPathLikeTitle(cleaned) ? "" : cleaned, titleSpinning: isSpinnerTitle(raw) });
+        break;
+      }
+      case "cwd":
+        patchPane(paneId, { cwd: payload.value });
+        break;
+      case "progress": {
+        const st = parseInt(payload.value, 10) || 0;
+        patchPane(paneId, { progress: st === 0 ? undefined : { state: st, value: parseInt(payload.extra, 10) || 0 } });
+        break;
+      }
+      case "agentState":
+        if (!p.agentId) patchPane(paneId, { agentId: payload.extra || "agent" });
+        reportExplicit(paneId, payload.value);
+        break;
+      case "notify":
+        if (!isWatched(paneId) && get().settings.notifications) {
+          try {
+            sendNotification({ title: payload.value || "Imterm", body: payload.extra || payload.value });
+          } catch { /* ignore */ }
+        }
+        if (p.agentId) evaluate(paneId);
+        break;
+      case "bell":
+        if (p.agentId) reportBell(paneId);
+        break;
+      case "prompt":
+        reportPrompt(paneId, payload.value);
+        break;
+    }
+  });
+
+  listen<{ id: number; code: number | null }>("pane-exit", ({ payload }) => reg.onExit(payload.id, payload.code));
+  listen<OpenRequest>("open-request", ({ payload }) => handleOpenRequest(payload));
+
+  const win = getCurrentWindow();
+  win.onFocusChanged(({ payload }) => {
+    set({ windowFocused: payload });
+    if (payload) {
+      markVisibleSeen();
+      pollGit();
+      // Typing should go straight to the terminal whenever the window comes forward.
+      const id = get().focusedPaneId;
+      const active = document.activeElement as HTMLElement | null;
+      const inField = active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) && !active.classList.contains("xterm-helper-textarea");
+      if (id && !inField && !get().ui.prompt && !get().ui.palette && !get().ui.settings) reg.focus(id);
+    }
+  });
+  win.onCloseRequested(async (ev) => {
+    // Awaited: the window is destroyed as soon as this handler returns.
+    await flushAll();
+    const s = get();
+    const busy = Object.values(s.panes).filter((p) => p.state === "working");
+    if (busy.length && s.settings.confirmCloseWorking) {
+      ev.preventDefault();
+      setUi({
+        prompt: {
+          title: "Quit Imterm?",
+          message: `${busy.length} agent${busy.length > 1 ? "s are" : " is"} still working. Quitting ends ${busy.length > 1 ? "them" : "it"}. Your layout is saved and agents resume their conversation next time.`,
+          confirmOnly: true,
+          danger: true,
+          confirmLabel: "Quit",
+          onSubmit: () => { win.destroy().catch(() => {}); },
+        },
+      });
+    }
+  });
+
+  getCurrentWebview().onDragDropEvent((ev) => {
+    if (ev.payload.type !== "drop") return;
+    const id = get().focusedPaneId;
+    if (!id || !ev.payload.paths.length) return;
+    reg.pasteText(id, ev.payload.paths.map((p) => reg.formatForPane(id, p)).join(" ") + " ");
+  });
+
+  // Autosave the layout when structure changes.
+  let prevSig = "";
+  useStoreSubscribe(() => {
+    const s = get();
+    const sig = `${s.activeSpaceId}|${s.spaces.map((x) => x.id + x.name + x.activeTabId).join()}|${s.tabs.map((t) => t.id + (t.name ?? "") + JSON.stringify(t.root)).join()}|${Object.values(s.panes).map((p) => p.id + p.cwd + (p.agentId ?? "")).join()}`;
+    if (sig !== prevSig) {
+      prevSig = sig;
+      saveSessionSoon();
+    }
+    updateWindowTitle();
+  });
+}
+
+function useStoreSubscribe(fn: () => void) {
+  let scheduled = false;
+  useStore.subscribe(() => {
+    if (scheduled) return;
+    scheduled = true;
+    setTimeout(() => { scheduled = false; fn(); }, 250);
+  });
+}

@@ -1,0 +1,556 @@
+// Terminal registry: owns every xterm.js instance *outside* React.
+// React only renders chrome; terminal output never touches React state.
+
+import { Channel } from "@tauri-apps/api/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { Terminal, type ILink, type ITerminalOptions } from "@xterm/xterm";
+import { FitAddon } from "@xterm/addon-fit";
+import { WebglAddon } from "@xterm/addon-webgl";
+import { Unicode11Addon } from "@xterm/addon-unicode11";
+import { WebLinksAddon } from "@xterm/addon-web-links";
+import { SearchAddon } from "@xterm/addon-search";
+import { ImageAddon } from "@xterm/addon-image";
+import "@xterm/xterm/css/xterm.css";
+
+import { api } from "@/lib/api";
+import { applyChrome, themeById } from "@/lib/themes";
+import { formatPathForShell } from "@/lib/util";
+import { get, patchPane, profileOf, toast } from "@/state/store";
+import type { Settings } from "@/types";
+
+interface Entry {
+  paneId: string;
+  term: Terminal;
+  fit: FitAddon;
+  search: SearchAddon;
+  webgl: WebglAddon | null;
+  host: HTMLDivElement;
+  container: HTMLElement | null;
+  ptyId: number | null;
+  spawning: boolean;
+  pendingAck: number;
+  ackTimer: number | null;
+  cols: number;
+  rows: number;
+  resizeTimer: number | null;
+  ro: ResizeObserver | null;
+  lastOutputAt: number;
+  /** Bumped whenever the buffer may have changed (output parsed, cleared, reset, resized). */
+  screenVersion: number;
+  exited: boolean;
+  /**
+   * Input produced while the PTY is starting (before spawn returns its id). The first
+   * thing ConPTY sends is a cursor-position query, and it holds the shell until xterm
+   * answers: dropping that answer leaves the pane blank forever.
+   */
+  early: { data: string; binary: boolean }[];
+}
+
+const entries = new Map<string, Entry>();
+const ptyToPane = new Map<number, string>();
+
+type KeyHandler = (e: KeyboardEvent, paneId: string) => boolean;
+let keyHandler: KeyHandler = () => false;
+export const setKeyHandler = (h: KeyHandler) => { keyHandler = h; };
+
+export const paneForPty = (ptyId: number) => ptyToPane.get(ptyId);
+export const getEntry = (paneId: string) => entries.get(paneId);
+export const lastOutputAt = (paneId: string) => entries.get(paneId)?.lastOutputAt ?? 0;
+/** Lets screen readers (agent detection) skip work when nothing on screen changed. */
+export const screenVersion = (paneId: string) => entries.get(paneId)?.screenVersion ?? -1;
+
+const ACK_BATCH = 128 * 1024;
+
+function termOptions(s: Settings): ITerminalOptions {
+  const theme = themeById(s.theme);
+  return {
+    allowProposedApi: true,
+    fontFamily: s.fontFamily,
+    fontSize: s.fontSize,
+    lineHeight: s.lineHeight,
+    letterSpacing: s.letterSpacing,
+    fontWeight: "400",
+    fontWeightBold: "600",
+    cursorStyle: s.cursorStyle,
+    cursorInactiveStyle: "outline",
+    cursorBlink: s.cursorBlink,
+    scrollback: s.scrollback,
+    theme: theme.term,
+    drawBoldTextInBrightColors: false,
+    minimumContrastRatio: 1,
+    customGlyphs: true,
+    rescaleOverlappingGlyphs: true,
+    smoothScrollDuration: 0,
+    scrollSensitivity: 1,
+    fastScrollSensitivity: 5,
+    windowsPty: { backend: "conpty", buildNumber: get().osBuild || 22621 },
+    rightClickSelectsWord: false,
+    // OSC 8 hyperlinks come from program output. xterm's default handler pops a blocking
+    // confirm() and window.open()s the link inside the app; send http(s) links to the
+    // system browser on Ctrl+Click instead, like every other link in Imterm.
+    linkHandler: { activate: (ev, uri) => openExternal(ev, uri), allowNonHttpProtocols: false },
+  };
+}
+
+function openExternal(ev: MouseEvent, uri: string) {
+  if (!ev.ctrlKey || !/^https?:\/\//i.test(uri)) return;
+  openUrl(uri).catch(() => {});
+}
+
+function ensure(paneId: string): Entry {
+  let e = entries.get(paneId);
+  if (e) return e;
+  const settings = get().settings;
+  const term = new Terminal(termOptions(settings));
+  const fit = new FitAddon();
+  const search = new SearchAddon();
+  term.loadAddon(fit);
+  term.loadAddon(search);
+  const uni = new Unicode11Addon();
+  term.loadAddon(uni);
+  term.unicode.activeVersion = "11";
+  term.loadAddon(
+    new WebLinksAddon(openExternal),
+  );
+  try {
+    term.loadAddon(new ImageAddon({ sixelSupport: true, iipSupport: true }));
+  } catch { /* optional */ }
+
+  const host = document.createElement("div");
+  host.className = "term-host";
+  e = {
+    paneId, term, fit, search, webgl: null, host, container: null, ptyId: null, spawning: false,
+    pendingAck: 0, ackTimer: null, cols: 0, rows: 0, resizeTimer: null, ro: null, lastOutputAt: 0, screenVersion: 0, exited: false, early: [],
+  };
+  entries.set(paneId, e);
+  const entry = e;
+
+  term.open(host);
+  registerFileLinks(entry);
+
+  term.onData((d) => {
+    if (entry.exited) {
+      if (d === "\r") restart(paneId);
+      return;
+    }
+    if (entry.ptyId != null) api.write(entry.ptyId, d).catch(() => {});
+    else if (entry.spawning && entry.early.length < 256) entry.early.push({ data: d, binary: false });
+  });
+  term.onBinary((d) => {
+    if (entry.ptyId != null) api.writeBinary(entry.ptyId, d).catch(() => {});
+    else if (entry.spawning && entry.early.length < 256) entry.early.push({ data: d, binary: true });
+  });
+  term.onSelectionChange(() => {
+    if (get().settings.copyOnSelect && term.hasSelection()) {
+      const text = cleanCopy(term.getSelection());
+      api.clipboardWrite(text).catch(() => {});
+      copyHook(text, paneId);
+    }
+  });
+
+  term.attachCustomKeyEventHandler((ev) => {
+    if (ev.type !== "keydown") return true;
+    if (keyHandler(ev, paneId)) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      return false;
+    }
+    return true;
+  });
+
+  // Track focus → store
+  term.textarea?.addEventListener("focus", () => {
+    if (get().focusedPaneId !== paneId) {
+      useFocus(paneId);
+    }
+  });
+
+  host.addEventListener("contextmenu", (ev) => {
+    ev.preventDefault();
+    contextMenuHandler(ev, paneId);
+  });
+
+  return entry;
+}
+
+let useFocus: (paneId: string) => void = () => {};
+export const setFocusHandler = (f: (paneId: string) => void) => { useFocus = f; };
+let contextMenuHandler: (ev: MouseEvent, paneId: string) => void = () => {};
+export const setContextMenuHandler = (f: (ev: MouseEvent, paneId: string) => void) => { contextMenuHandler = f; };
+
+// WebGL contexts are scarce (Chromium allows ~16 per page) and slow to create (a new
+// context plus a glyph atlas costs a frame or two). Hidden panes keep theirs in a small
+// LRU, so switching back to a recent tab or space shows it instantly; the least recently
+// shown hidden pane gives its context up once the pool is full.
+const MAX_GL = 10;
+const glOrder: Entry[] = []; // most recently shown last
+
+function touchGl(e: Entry) {
+  const i = glOrder.indexOf(e);
+  if (i >= 0) glOrder.splice(i, 1);
+  glOrder.push(e);
+  while (glOrder.length > MAX_GL) {
+    const victim = glOrder.find((x) => !x.container);
+    if (!victim) break;
+    disableWebgl(victim);
+  }
+}
+
+function enableWebgl(e: Entry) {
+  if (!get().settings.webgl) return;
+  if (e.webgl) return touchGl(e);
+  try {
+    const gl = new WebglAddon();
+    gl.onContextLoss(() => {
+      disableWebgl(e);
+      // retry once the browser frees a context
+      setTimeout(() => { if (e.container) enableWebgl(e); }, 1000);
+    });
+    e.term.loadAddon(gl);
+    e.webgl = gl;
+    touchGl(e);
+  } catch {
+    e.webgl = null; // DOM renderer fallback
+  }
+}
+
+function disableWebgl(e: Entry) {
+  const i = glOrder.indexOf(e);
+  if (i >= 0) glOrder.splice(i, 1);
+  if (!e.webgl) return;
+  try { e.webgl.dispose(); } catch { /* ignore */ }
+  e.webgl = null;
+}
+
+/** Mount a pane's terminal into a container element (called by TerminalView). */
+export function attach(paneId: string, container: HTMLElement) {
+  const e = ensure(paneId);
+  e.container = container;
+  container.appendChild(e.host);
+  enableWebgl(e);
+  e.ro?.disconnect();
+  e.ro = new ResizeObserver(() => scheduleFit(e));
+  e.ro.observe(container);
+  requestAnimationFrame(() => {
+    doFit(e);
+    e.term.refresh(0, e.term.rows - 1);
+    if (get().focusedPaneId === paneId) e.term.focus();
+    if (e.ptyId == null && !e.spawning && !e.exited) spawn(e);
+  });
+}
+
+export function detach(paneId: string) {
+  const e = entries.get(paneId);
+  if (!e) return;
+  e.ro?.disconnect();
+  e.ro = null;
+  // The WebGL context stays (see touchGl): xterm pauses rendering while it's off-screen.
+  if (e.host.parentElement) e.host.parentElement.removeChild(e.host);
+  e.container = null;
+}
+
+function scheduleFit(e: Entry) {
+  requestAnimationFrame(() => doFit(e));
+}
+
+function doFit(e: Entry) {
+  if (!e.container || e.container.clientWidth < 20 || e.container.clientHeight < 20) return;
+  const dims = e.fit.proposeDimensions();
+  if (!dims || !Number.isFinite(dims.cols) || !Number.isFinite(dims.rows)) return;
+  const cols = Math.max(10, dims.cols);
+  const rows = Math.max(2, dims.rows);
+  if (cols === e.term.cols && rows === e.term.rows && cols === e.cols && rows === e.rows) return;
+  e.term.resize(cols, rows);
+  e.screenVersion++;
+  e.cols = cols;
+  e.rows = rows;
+  // Debounce the PTY resize: ConPTY reflow is expensive while dragging a splitter.
+  if (e.resizeTimer) clearTimeout(e.resizeTimer);
+  e.resizeTimer = window.setTimeout(() => {
+    e.resizeTimer = null;
+    if (e.ptyId != null) api.resize(e.ptyId, e.cols, e.rows).catch(() => {});
+  }, 60);
+}
+
+function flushAck(e: Entry) {
+  if (e.ackTimer) { clearTimeout(e.ackTimer); e.ackTimer = null; }
+  if (e.pendingAck > 0 && e.ptyId != null) {
+    const n = e.pendingAck;
+    e.pendingAck = 0;
+    api.ack(e.ptyId, n).catch(() => {});
+  }
+}
+
+async function spawn(e: Entry) {
+  const pane = get().panes[e.paneId];
+  if (!pane) return;
+  e.spawning = true;
+  e.exited = false;
+  e.early = [];
+  const ch = new Channel<ArrayBuffer>();
+  ch.onmessage = (buf) => {
+    const data = buf instanceof ArrayBuffer ? new Uint8Array(buf) : new Uint8Array(buf as ArrayLike<number>);
+    const n = data.length;
+    e.lastOutputAt = performance.now();
+    e.term.write(data, () => {
+      e.screenVersion++;
+      e.pendingAck += n;
+      if (e.pendingAck >= ACK_BATCH) flushAck(e);
+      else if (!e.ackTimer) e.ackTimer = window.setTimeout(() => flushAck(e), 16);
+    });
+  };
+  try {
+    const id = await api.spawn(
+      {
+        profileId: pane.profileId,
+        agentId: pane.launchedAgent ? pane.agentId : undefined,
+        cwd: pane.cwd,
+        resume: pane.resume,
+        provider: pane.launchedAgent ? pane.provider : undefined,
+        model: pane.launchedAgent ? pane.model : undefined,
+        cols: e.term.cols,
+        rows: e.term.rows,
+      },
+      ch,
+    );
+    e.ptyId = id;
+    for (const x of e.early.splice(0)) (x.binary ? api.writeBinary(id, x.data) : api.write(id, x.data)).catch(() => {});
+    ptyToPane.set(id, e.paneId);
+    patchPane(e.paneId, { ptyId: id, exited: undefined, resume: false });
+    // In case the size changed while spawning
+    if (e.cols && e.rows && (e.cols !== e.term.cols || e.rows !== e.term.rows)) api.resize(id, e.term.cols, e.term.rows).catch(() => {});
+  } catch (err) {
+    e.exited = true;
+    e.term.write(`\r\n\x1b[31mFailed to start: ${String(err)}\x1b[0m\r\n\x1b[2mPress Enter to retry.\x1b[0m\r\n`);
+    patchPane(e.paneId, { exited: -1 });
+  } finally {
+    e.spawning = false;
+  }
+}
+
+/** Called when the backend reports the process ended. */
+export function onExit(ptyId: number, code: number | null) {
+  const paneId = ptyToPane.get(ptyId);
+  ptyToPane.delete(ptyId);
+  if (!paneId) return;
+  const e = entries.get(paneId);
+  if (!e) return;
+  flushAck(e);
+  e.ptyId = null;
+  e.exited = true;
+  e.term.write(`\r\n\x1b[2m[process exited${code != null ? ` with code ${code}` : ""}. Press Enter to restart.]\x1b[0m\r\n`);
+  patchPane(paneId, { ptyId: undefined, exited: code ?? 0, state: "idle" });
+}
+
+export function restart(paneId: string) {
+  const e = entries.get(paneId);
+  if (!e) return;
+  if (e.ptyId != null) {
+    api.kill(e.ptyId).catch(() => {});
+    ptyToPane.delete(e.ptyId);
+    e.ptyId = null;
+  }
+  e.term.reset();
+  e.screenVersion++;
+  spawn(e);
+}
+
+export function dispose(paneId: string) {
+  const e = entries.get(paneId);
+  if (!e) return;
+  if (e.ptyId != null) {
+    api.kill(e.ptyId).catch(() => {});
+    ptyToPane.delete(e.ptyId);
+  }
+  detach(paneId);
+  disableWebgl(e);
+  if (e.ackTimer) clearTimeout(e.ackTimer);
+  e.term.dispose();
+  entries.delete(paneId);
+}
+
+export function focus(paneId: string) {
+  entries.get(paneId)?.term.focus();
+}
+
+export function sendText(paneId: string, text: string) {
+  const e = entries.get(paneId);
+  if (e?.ptyId != null) api.write(e.ptyId, text).catch(() => {});
+}
+
+/** Paste with bracketed-paste semantics (xterm handles it). */
+export function pasteText(paneId: string, text: string) {
+  entries.get(paneId)?.term.paste(text);
+}
+
+export async function pasteFromClipboard(paneId: string) {
+  const e = entries.get(paneId);
+  if (!e) return;
+  try {
+    const c = await api.clipboardRead();
+    if (c.text) {
+      e.term.paste(c.text);
+    } else if (c.imagePath) {
+      // Screenshot on the clipboard → save as PNG and paste its path (agents attach it).
+      e.term.paste(formatForPane(paneId, c.imagePath) + " ");
+      toast("Screenshot pasted — Saved as a PNG and inserted as a file path.", "success");
+    }
+  } catch (err) {
+    toast(`Couldn't paste — ${err}`, "error");
+  }
+}
+
+export function formatForPane(paneId: string, path: string) {
+  const s = get();
+  const p = s.panes[paneId];
+  if (!p) return path;
+  const kind = profileOf(s, p)?.kind ?? "powershell";
+  return formatPathForShell(path, kind, !!p.agentId);
+}
+
+export function copySelection(paneId: string): boolean {
+  const e = entries.get(paneId);
+  if (!e || !e.term.hasSelection()) return false;
+  const text = cleanCopy(e.term.getSelection());
+  api.clipboardWrite(text).catch(() => {});
+  copyHook(text, paneId);
+  e.term.clearSelection();
+  return true;
+}
+
+/** Terminal selections carry padding: drop trailing spaces per line and trailing blank lines. */
+function cleanCopy(s: string) {
+  return s.replace(/[ \t]+$/gm, "").replace(/\n+$/, "");
+}
+
+let copyHook: (text: string, paneId: string) => void = () => {};
+export const setCopyHook = (f: (text: string, paneId: string) => void) => { copyHook = f; };
+
+/** Plain-text snapshot of what an agent is showing right now (Overview, hover peek). */
+export function snapshot(paneId: string, n = 14): string[] {
+  const lines = screenTail(paneId, n + 12).map((l) => l.replace(/\s+$/, ""));
+  while (lines.length && !lines[lines.length - 1]) lines.pop();
+  while (lines.length && !lines[0]) lines.shift();
+  return lines.slice(-n);
+}
+
+export function clear(paneId: string) {
+  const e = entries.get(paneId);
+  if (!e) return;
+  e.term.clear();
+  e.screenVersion++;
+}
+
+export function findNext(paneId: string, q: string, prev = false) {
+  const e = entries.get(paneId);
+  if (!e || !q) return false;
+  const opts = {
+    caseSensitive: false,
+    decorations: {
+      matchBackground: "#5e9eff40",
+      matchBorder: "#5e9eff80",
+      activeMatchBackground: "#f5a52499",
+      activeMatchBorder: "#f5a524",
+      matchOverviewRuler: "#5e9eff",
+      activeMatchColorOverviewRuler: "#f5a524",
+    },
+  };
+  return prev ? e.search.findPrevious(q, opts) : e.search.findNext(q, opts);
+}
+
+export function clearSearch(paneId: string) {
+  entries.get(paneId)?.search.clearDecorations();
+}
+
+/** Subscribe to "match N of M" updates for the find bar. Returns an unsubscribe fn. */
+export function onSearchResults(paneId: string, cb: (index: number, count: number) => void): () => void {
+  const e = entries.get(paneId);
+  if (!e) return () => {};
+  const d = e.search.onDidChangeResults((r) => cb(r.resultIndex, r.resultCount));
+  return () => d.dispose();
+}
+
+export function applySettings() {
+  const s = get().settings;
+  const opts = termOptions(s);
+  applyChrome(themeById(s.theme));
+  for (const e of entries.values()) {
+    const { windowsPty: _w, allowProposedApi: _a, ...rest } = opts;
+    Object.assign(e.term.options, rest);
+    if (!s.webgl) disableWebgl(e);
+    else if (e.container) enableWebgl(e);
+    if (e.container) scheduleFit(e);
+  }
+}
+
+/** Last `n` lines of what is on screen (for agent state detection). */
+export function screenTail(paneId: string, n = 24): string[] {
+  const e = entries.get(paneId);
+  if (!e) return [];
+  const buf = e.term.buffer.active;
+  // Anchor on the cursor (where the program is drawing), not the bottom of the screen:
+  // a freshly started agent's prompt sits near the top of a tall pane.
+  const screenEnd = buf.baseY + e.term.rows;
+  const end = Math.min(screenEnd, buf.baseY + buf.cursorY + 8);
+  const start = Math.max(0, end - n);
+  const lines: string[] = [];
+  for (let i = start; i < end; i++) {
+    const l = buf.getLine(i);
+    if (l) lines.push(l.translateToString(true));
+  }
+  return lines;
+}
+
+// ── file:line links → open in editor (Ctrl+Click) ──────────────────────────
+
+const PATH_RE =
+  /((?:[A-Za-z]:[\\/]|\.{1,2}[\\/]|[\\/])?(?:[\w.\-@+]+[\\/])*[\w.\-@+]+\.[A-Za-z0-9]{1,10})(?::(\d+))?(?::(\d+))?/g;
+
+function registerFileLinks(e: Entry) {
+  e.term.registerLinkProvider({
+    provideLinks(y, cb) {
+      const line = e.term.buffer.active.getLine(y - 1);
+      if (!line) return cb(undefined);
+      const text = line.translateToString(true);
+      const links: ILink[] = [];
+      PATH_RE.lastIndex = 0;
+      let m: RegExpExecArray | null;
+      while ((m = PATH_RE.exec(text))) {
+        const full = m[0];
+        const file = m[1];
+        // Avoid URLs and plain version numbers like 1.2.3
+        const before = text.slice(Math.max(0, m.index - 3), m.index);
+        if (before.endsWith("://") || /^\d+(\.\d+)+$/.test(file)) continue;
+        if (!/[\\/]/.test(file) && !m[2]) continue; // bare "foo.ts" only when it has a line number
+        const lineNo = m[2] ? parseInt(m[2], 10) : undefined;
+        const colNo = m[3] ? parseInt(m[3], 10) : undefined;
+        links.push({
+          range: { start: { x: m.index + 1, y }, end: { x: m.index + full.length, y } },
+          text: full,
+          decorations: { underline: true, pointerCursor: true },
+          activate: (ev) => {
+            if (!ev.ctrlKey) return;
+            openFileLink(e.paneId, file, lineNo, colNo);
+          },
+        });
+      }
+      cb(links.length ? links : undefined);
+    },
+  });
+}
+
+async function openFileLink(paneId: string, file: string, line?: number, col?: number) {
+  const s = get();
+  const p = s.panes[paneId];
+  let path = file.replace(/\//g, "\\");
+  if (!/^[A-Za-z]:\\/.test(path)) {
+    const m = /^\\([a-zA-Z])\\(.*)$/.exec(path); // /c/Users/... from Git Bash
+    if (m) path = `${m[1].toUpperCase()}:\\${m[2]}`;
+    else if (p) path = `${p.cwd.replace(/\\$/, "")}\\${path.replace(/^\.\\/, "")}`;
+  }
+  if (!(await api.pathExists(path))) {
+    toast(`File not found — ${path}`, "error");
+    return;
+  }
+  api.openInEditor(s.settings.editor || s.profiles.editor || undefined, path, line, col).catch((err) => toast(`Couldn't open the editor — ${err}`, "error"));
+}

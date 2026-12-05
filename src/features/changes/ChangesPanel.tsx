@@ -1,0 +1,274 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AtSign, Check, Copy, ExternalLink, GitBranch, History, RefreshCw, RotateCcw, Save, Trash2, X } from "lucide-react";
+import { useStore, setUi, get, activeSpace, toast } from "@/state/store";
+import { api } from "@/lib/api";
+import * as reg from "@/terminal/registry";
+import { elapsed } from "@/lib/util";
+import type { ChangedFile, Checkpoint } from "@/types";
+import { Button, EmptyState, IconButton, Segmented } from "@/ui/primitives";
+
+const STATUS_LABEL: Record<string, string> = { M: "Modified", A: "Added", D: "Deleted", R: "Renamed", "??": "Untracked", U: "Conflict", C: "Copied" };
+/** Rendering is capped: it's one element per line, and a generated file can be 50k lines. */
+const MAX_DIFF_LINES = 3000;
+
+export function ChangesPanel() {
+  const open = useStore((s) => s.ui.changes);
+  if (!open) return null;
+  return <ChangesInner />;
+}
+
+function diffLines(diff: string): string[] {
+  const lines = diff.split("\n");
+  if (lines.length <= MAX_DIFF_LINES) return lines;
+  return [...lines.slice(0, MAX_DIFF_LINES), `… ${lines.length - MAX_DIFF_LINES} more lines. Use “Copy diff” or open the file to see the rest.`];
+}
+
+function lineClass(l: string) {
+  if (l.startsWith("+++") || l.startsWith("---") || l.startsWith("diff ") || l.startsWith("index ")) return "dl-meta";
+  if (l.startsWith("+")) return "dl-add";
+  if (l.startsWith("-")) return "dl-del";
+  if (l.startsWith("@@")) return "dl-hunk";
+  return "dl";
+}
+
+function ChangesInner() {
+  const space = useStore((s) => activeSpace(s));
+  const branch = useStore((s) => s.git[s.activeSpaceId]?.branch);
+  // git reports paths relative to the repo root, which may be above the space's folder.
+  const root = useStore((s) => s.git[s.activeSpaceId]?.root);
+  const [files, setFiles] = useState<ChangedFile[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [sel, setSel] = useState<string | null>(null);
+  const [diff, setDiff] = useState("");
+  const [spinning, setSpinning] = useState(false);
+  const [tab, setTab] = useState<"changes" | "checkpoints">("changes");
+
+  const last = useRef("");
+  const inFlight = useRef(false);
+  const load = useCallback(async () => {
+    if (!space || inFlight.current) return;
+    inFlight.current = true;
+    try {
+      const f = await api.gitChanges(space.path);
+      // Only a real change re-renders the list (and re-runs the open diff).
+      const sig = JSON.stringify(f);
+      if (sig !== last.current) {
+        last.current = sig;
+        setFiles(f);
+      }
+      setError(null);
+    } catch (e) {
+      last.current = "";
+      setError(String(e));
+      setFiles([]);
+    } finally {
+      inFlight.current = false;
+    }
+  }, [space?.path]);
+
+  useEffect(() => {
+    setSel(null);
+    last.current = "";
+    load();
+    // Polls only while Imterm is in front; coming back refreshes on the next tick.
+    const t = setInterval(() => { if (get().windowFocused) load(); }, 3000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  useEffect(() => {
+    if (!sel || !space) return setDiff("");
+    const f = files?.find((x) => x.path === sel);
+    if (!f) return;
+    api.gitDiff(space.path, sel, f.status === "??").then(setDiff).catch((e) => setDiff(String(e)));
+  }, [sel, files, space?.path]);
+
+  const refresh = async () => {
+    setSpinning(true);
+    await load();
+    setTimeout(() => setSpinning(false), 400);
+  };
+
+  if (!space) return null;
+  const totals = (files ?? []).reduce((acc, f) => ({ a: acc.a + (f.added ?? 0), r: acc.r + (f.removed ?? 0) }), { a: 0, r: 0 });
+  const notRepo = !!error?.includes("not a git repository");
+  const openFile = () => api.openInEditor(get().settings.editor || get().profiles.editor || undefined, `${(root || space.path).replace(/\\+$/, "")}\\${sel!.replace(/\//g, "\\")}`)
+    .catch((e) => toast(`Couldn't open the editor — ${e}`, "error"));
+
+  return (
+    <aside className="panel wide anim-panel" aria-label="Changes">
+      <div className="panel-head">
+        <div className="ph-titles">
+          <div className="panel-title">{tab === "changes" ? "Changes" : "Checkpoints"}</div>
+          <div className="panel-sub">
+            {space.name}
+            {branch && <span className="branch"><GitBranch size={11} />{branch}</span>}
+          </div>
+        </div>
+        {tab === "changes" && <IconButton size="sm" tip="Refresh" onClick={refresh}><RefreshCw size={14} className={spinning ? "spin" : ""} /></IconButton>}
+        <IconButton size="sm" tip="Close|Ctrl+Shift+G" onClick={() => setUi({ changes: false })}><X size={15} /></IconButton>
+      </div>
+      <div className="panel-toolbar">
+        <Segmented<"changes" | "checkpoints">
+          value={tab}
+          onChange={setTab}
+          options={[{ value: "changes", label: "Changes", count: files?.length }, { value: "checkpoints", label: "Checkpoints" }]}
+        />
+      </div>
+
+      {tab === "checkpoints" ? (
+        notRepo
+          ? <EmptyState icon={<GitBranch size={18} />} title="Not a git repository">Checkpoints need a git repo. Open one as a space to use them.</EmptyState>
+          : <Checkpoints path={space.path} />
+      ) : (
+        <>
+          {files && files.length > 0 && (
+            <div className="changes-summary">
+              <span>{files.length} file{files.length > 1 ? "s" : ""} changed</span>
+              {(totals.a > 0 || totals.r > 0) && <><span className="add">+{totals.a}</span><span className="del">−{totals.r}</span></>}
+            </div>
+          )}
+          <div className={`changes-list ${sel ? "compact" : ""}`}>
+            {files === null && <div className="skeleton-rows">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" />)}</div>}
+            {error && (
+              <EmptyState icon={<GitBranch size={18} />} title={notRepo ? "Not a git repository" : "Couldn't read changes"}>
+                {notRepo ? "Open a folder that's a git repo as a space to review what agents changed." : error}
+              </EmptyState>
+            )}
+            {files && !error && files.length === 0 && (
+              <EmptyState icon={<Check size={18} />} title="Working tree clean">There are no uncommitted changes in this space.</EmptyState>
+            )}
+            {files?.map((f) => {
+              const code = f.status === "??" ? "N" : f.status[0];
+              return (
+                <button key={f.path} className={`change-row ${sel === f.path ? "active" : ""}`} onClick={() => setSel(sel === f.path ? null : f.path)} data-tip={`${STATUS_LABEL[f.status] ?? STATUS_LABEL[f.status[0]] ?? f.status} · ${f.path}`}>
+                  <span className={`change-code c-${code}`}>{code}</span>
+                  <span className="change-path">
+                    <span className="cp-name">{f.path.split("/").pop()}</span>
+                    <span className="cp-dir">{f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/")) : ""}</span>
+                  </span>
+                  {f.added != null || f.removed != null ? (
+                    <span className="change-num"><span className="add">+{f.added ?? 0}</span><span className="del">−{f.removed ?? 0}</span></span>
+                  ) : (
+                    <span className="change-kind">{STATUS_LABEL[f.status] ?? ""}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          {sel && (
+            <div className="diff">
+              <div className="diff-head">
+                <span className="diff-file">{sel}</span>
+                <IconButton size="xs" tip="Open in editor" onClick={openFile}><ExternalLink size={14} /></IconButton>
+                <IconButton size="xs" tip="Insert path into the focused pane" onClick={() => { const id = get().focusedPaneId; if (id) { reg.pasteText(id, `${sel} `); reg.focus(id); } }}><AtSign size={14} /></IconButton>
+                <IconButton size="xs" tip="Copy diff" onClick={() => diff && api.clipboardWrite(diff).then(() => toast("Diff copied — Paste it into an agent to discuss the change", "success"))}><Copy size={14} /></IconButton>
+                <IconButton size="xs" tip="Close diff" onClick={() => setSel(null)}><X size={14} /></IconButton>
+              </div>
+              <pre className="diff-body">
+                {diffLines(diff).map((l, i) => <div key={i} className={lineClass(l)}>{l || " "}</div>)}
+              </pre>
+            </div>
+          )}
+        </>
+      )}
+    </aside>
+  );
+}
+
+function Checkpoints({ path }: { path: string }) {
+  const [list, setList] = useState<Checkpoint[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [stats, setStats] = useState<Record<string, { files: number; added: number; removed: number }>>({});
+  const [now, setNow] = useState(Date.now());
+
+  const load = useCallback(() => {
+    api.checkpointList(path).then((l) => {
+      setList(l);
+      l.slice(0, 20).forEach((c) => api.checkpointStat(path, c.sha).then((st) => setStats((s) => ({ ...s, [c.id]: st }))).catch(() => {}));
+    }).catch(() => setList([]));
+  }, [path]);
+  useEffect(() => {
+    load();
+    const t = setInterval(() => setNow(Date.now()), 20000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  const create = () =>
+    setUi({
+      prompt: {
+        title: "Create checkpoint",
+        message: "Saves the current state of every file, including untracked ones, so you can roll back later. Your branch, commits and staging area aren't touched.",
+        placeholder: "Label, e.g. Before refactor",
+        confirmLabel: "Create checkpoint",
+        onSubmit: async (label) => {
+          setBusy(true);
+          try {
+            const cp = await api.checkpointCreate(path, label || "Manual checkpoint", true);
+            if (cp) toast("Checkpoint saved", "success");
+            load();
+          } catch (e) {
+            toast(`Couldn't create checkpoint — ${e}`, "error");
+          } finally {
+            setBusy(false);
+          }
+        },
+      },
+    });
+
+  const restore = (c: Checkpoint) =>
+    setUi({
+      prompt: {
+        title: `Restore “${c.label}”?`,
+        message: "Files go back to how they were at this checkpoint. Your current state is checkpointed first, so you can undo this. Files created after the checkpoint are kept.",
+        confirmOnly: true,
+        danger: true,
+        confirmLabel: "Restore files",
+        onSubmit: async () => {
+          setBusy(true);
+          try {
+            const r = await api.checkpointRestore(path, c.sha);
+            toast(`Restored “${c.label}” — ${r.keptNewFiles.length ? `${r.keptNewFiles.length} newer file${r.keptNewFiles.length > 1 ? "s were" : " was"} kept. ` : ""}Undo with the “Before restore” checkpoint.`, "success");
+            load();
+          } catch (e) {
+            toast(`Couldn't restore — ${e}`, "error");
+          } finally {
+            setBusy(false);
+          }
+        },
+      },
+    });
+
+  return (
+    <div className="panel-body">
+      <div className="ckpt-intro">
+        <History size={16} />
+        <div>
+          <div className="ci-title">Roll back anything an agent did</div>
+          <div className="ci-desc">A checkpoint is taken before each agent starts in this repo. Make one yourself before a risky change.</div>
+        </div>
+      </div>
+      <Button variant="secondary" size="sm" className="ckpt-create" disabled={busy} onClick={create} icon={<Save size={14} />}>Create checkpoint</Button>
+      {list === null && <div className="skeleton-rows">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div>}
+      {list && list.length === 0 && <EmptyState title="No checkpoints yet">They appear here when an agent starts in this repo.</EmptyState>}
+      <div className="ckpt-list">
+        {list?.map((c) => {
+          const st = stats[c.id];
+          return (
+            <div key={c.id} className="ckpt-row">
+              <span className="ckpt-dot" />
+              <div className="ckpt-main">
+                <div className="ckpt-label">{c.label}</div>
+                <div className="ckpt-meta">
+                  {elapsed(c.at, now)} ago · <span className="mono">{c.sha.slice(0, 7)}</span>
+                  {st && (st.files ? <> · {st.files} file{st.files > 1 ? "s" : ""} differ <span className="add">+{st.added}</span> <span className="del">−{st.removed}</span></> : " · matches now")}
+                </div>
+              </div>
+              <IconButton size="xs" tip="Restore this checkpoint" onClick={() => restore(c)} disabled={busy}><RotateCcw size={14} /></IconButton>
+              <IconButton size="xs" tip="Delete checkpoint" onClick={() => api.checkpointDelete(path, c.id).then(load).catch((e) => toast(`Couldn't delete the checkpoint — ${e}`, "error"))} disabled={busy}><Trash2 size={14} /></IconButton>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
