@@ -757,3 +757,8 @@ svg.sk-box { position: absolute !important; inset: 0 !important; width: 100% !im
 [data-theme="dark"] .dl-count { background: rgb(0 0 0 / 0.14); }
 @keyframes dl-in { from { opacity: 0; transform: translateY(2px); } }
 @media (prefers-reduced-motion: reduce) { .dl-count { animation: none; } }
+
+/* "Created by" credit in the footer. */
+.foot-by { display: inline-flex; align-items: center; gap: 5px; color: var(--fg-2); text-decoration: none; transition: color 0.15s; }
+.foot-by svg { flex: none; transform: translateY(-0.5px); }
+.foot-by:hover { color: var(--accent); }
