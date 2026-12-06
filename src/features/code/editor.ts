@@ -14,9 +14,10 @@ import { tags as t } from "@lezer/highlight";
 const theme = EditorView.theme(
   {
     "&": { height: "100%", fontSize: "12.5px", backgroundColor: "var(--term-bg)", color: "var(--fg)" },
-    ".cm-scroller": { fontFamily: "var(--mono)", lineHeight: "1.6" },
+    // body sets cursor: default app-wide; the text area wants the I-beam back (gutters keep the arrow).
+    ".cm-scroller": { fontFamily: "var(--mono)", lineHeight: "1.6", cursor: "text" },
     ".cm-content": { caretColor: "var(--accent)", padding: "8px 0" },
-    ".cm-gutters": { backgroundColor: "var(--term-bg)", color: "var(--fg-4)", border: "none", paddingLeft: "6px" },
+    ".cm-gutters": { backgroundColor: "var(--term-bg)", color: "var(--fg-4)", border: "none", paddingLeft: "6px", cursor: "default" },
     ".cm-lineNumbers .cm-gutterElement": { padding: "0 10px 0 6px", minWidth: "32px" },
     ".cm-activeLine": { backgroundColor: "rgba(255,255,255,0.025)" },
     ".cm-activeLineGutter": { backgroundColor: "transparent", color: "var(--fg-2)" },

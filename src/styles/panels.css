@@ -144,6 +144,8 @@
 .cv-chev.open { transform: rotate(90deg); }
 .cv-chev-pad { flex: none; width: 12px; }
 .cv-folder { flex: none; color: var(--fg-3); }
+.cv-file-icon { flex: none; }
+.cv-tab:not(.active) .cv-file-icon { opacity: 0.65; }
 .cv-git { margin-left: auto; flex: none; font-size: 10px; font-weight: 600; font-family: var(--mono); }
 .g-m { color: #e2c08d; } .g-a { color: var(--st-done); } .g-d { color: var(--st-error); } .g-r { color: var(--st-working); }
 

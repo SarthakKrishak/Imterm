@@ -14,6 +14,7 @@ import { api } from "@/lib/api";
 import { fuzzyScore } from "@/lib/util";
 import { IconButton, Kbd } from "@/ui/primitives";
 import { createEditor, languageLabel, type Editor, type EditorState } from "./editor";
+import { FileIcon } from "./fileIcon";
 
 type Entry = { name: string; path: string; dir: boolean };
 type Tab = {
@@ -321,6 +322,7 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
             {tabs.map((t) => (
               <div key={t.path} role="tab" aria-selected={t.path === active} className={`cv-tab ${t.path === active ? "active" : ""} ${t.conflict ? "conflict" : ""}`}
                 onMouseDown={(e) => { if (e.button === 1) { e.preventDefault(); closeTab(t.path); } else if (e.button === 0) show(t.path); }}>
+                <FileIcon name={base(t.path)} size={13} />
                 <span className="truncate">{base(t.path)}</span>
                 {t.dirty ? <span className="cv-dirty" /> : null}
                 <button className="cv-tab-x" aria-label="Close" onMouseDown={(e) => e.stopPropagation()} onClick={() => closeTab(t.path)}><X size={11} /></button>
@@ -372,7 +374,7 @@ function TreeLevel({ rel, depth, tree, open, git, active, onToggle, onOpen }: {
           <div key={e.path}>
             <button className={`cv-row ${e.path === active ? "active" : ""}`} style={{ paddingLeft: 8 + depth * 12 }} onClick={() => (e.dir ? onToggle(e.path) : onOpen(e.path))}>
               {e.dir ? <ChevronRight size={12} className={`cv-chev ${open.has(e.path) ? "open" : ""}`} /> : <span className="cv-chev-pad" />}
-              {e.dir ? (open.has(e.path) ? <FolderOpen size={14} className="cv-folder" /> : <Folder size={14} className="cv-folder" />) : null}
+              {e.dir ? (open.has(e.path) ? <FolderOpen size={14} className="cv-folder" /> : <Folder size={14} className="cv-folder" />) : <FileIcon name={e.name} />}
               <span className={`truncate ${st ? `g-${STATUS_CLASS[st] ?? "m"}` : e.dir && changedUnder(e.path) ? "g-m" : ""}`}>{e.name}</span>
               {st && <span className={`cv-git g-${STATUS_CLASS[st] ?? "m"}`}>{st === "?" ? "U" : st}</span>}
             </button>
@@ -412,6 +414,7 @@ function QuickOpen({ root, onClose, onPick }: { root: string; onClose: () => voi
         {files && !results.length && <div className="palette-empty">No matching files</div>}
         {results.map((f, i) => (
           <div key={f} className={`cmd-item ${i === sel ? "sel" : ""}`} onMouseMove={() => sel !== i && setSel(i)} onMouseDown={(e) => { e.preventDefault(); onPick(f); }}>
+            <FileIcon name={base(f)} />
             <span className="ci-label">{base(f)}</span>
             <span className="ci-detail mono">{dirOf(f)}</span>
           </div>
