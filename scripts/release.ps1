@@ -15,7 +15,7 @@
   What it does: checks the bundled ConPTY and the key, writes the public key into tauri.conf.json,
   builds the installer and its signature, copies the installer to website/public/download/,
   writes website/public/updates/latest.json, and updates the version, size and SHA-256 shown on
-  the download card.
+  the download card (through website/src/installer.json).
 #>
 param(
   [string]$KeyPath = (Join-Path $env:USERPROFILE '.tauri\imterm.key'),
@@ -95,19 +95,14 @@ $manifest = [ordered]@{
 
 $size = '{0:N1} MB' -f ((Get-Item $exe).Length / 1MB)
 $sha = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
-# The Releases page shows the installer's checksum (website/vite.config.ts reads this).
-$installerInfo = [ordered]@{ version = $version; file = $name; sha256 = $sha } | ConvertTo-Json
+# The site fills in the installer's name, size and checksum from this file at build time
+# (%TERMIUM_INSTALLER%, %TERMIUM_SIZE%, %TERMIUM_SHA256% in website/vite.config.ts).
+$installerInfo = [ordered]@{ version = $version; file = $name; sha256 = $sha; size = $size } | ConvertTo-Json
 [IO.File]::WriteAllText((Join-Path $root 'website\src\installer.json'), $installerInfo + "`n", $utf8)
-foreach ($page in 'website\index.html', 'website\src\main.ts') {
-  $p = Join-Path $root $page
-  $t = Read-Text $p
-  $t = [regex]::Replace($t, '(Termium|Imterm)_[0-9.]+_x64-setup\.exe', $name)
-  if ($page -like '*index.html') {
-    $t = [regex]::Replace($t, 'x64 · v[0-9.]+ · [0-9.]+ MB', "x64 · v$version · $size")
-    $t = [regex]::Replace($t, 'SHA-256 [0-9a-f]{64}', "SHA-256 $sha")
-  }
-  [IO.File]::WriteAllText($p, $t, $utf8)
-}
+# The dev server links the installer file directly; keep that name current.
+$mainTs = Join-Path $root 'website\src\main.ts'
+$t = [regex]::Replace((Read-Text $mainTs), '(Termium|Imterm)_[0-9.]+_x64-setup\.exe', $name)
+[IO.File]::WriteAllText($mainTs, $t, $utf8)
 
 Write-Host ''
 Write-Host "Released $name ($size)" -ForegroundColor Green

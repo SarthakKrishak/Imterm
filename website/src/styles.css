@@ -752,11 +752,10 @@ svg.sk-box { position: absolute !important; inset: 0 !important; width: 100% !im
 .foot-tag a { color: var(--fg-2); text-decoration: underline; text-decoration-color: var(--line-3); text-underline-offset: 3px; }
 .foot-tag a:hover { color: var(--accent); }
 
-/* Download count beside the nav's Download button (filled in by initDownloadCount). */
-.dl-count { margin-left: 2px; padding: 2px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 500; line-height: 1.4; letter-spacing: 0; background: rgb(255 255 255 / 0.18); font-variant-numeric: tabular-nums; animation: dl-in 0.35s ease-out; }
-[data-theme="dark"] .dl-count { background: rgb(0 0 0 / 0.14); }
-@keyframes dl-in { from { opacity: 0; transform: translateY(2px); } }
-@media (prefers-reduced-motion: reduce) { .dl-count { animation: none; } }
+/* Under the hero buttons: platform, size and the download count (filled in by initDownloadCount). */
+.cta-meta { margin-top: 14px; font-size: 12px; color: var(--fg-4); animation: rise 0.9s 0.21s var(--ease) both; }
+.cta-meta b { font-weight: 600; color: var(--fg-2); font-variant-numeric: tabular-nums; }
+[data-dl-count][hidden] { display: none !important; }
 
 /* "Created by" credit in the footer. */
 .foot-by { display: inline-flex; align-items: center; gap: 5px; color: var(--fg-2); text-decoration: none; transition: color 0.15s; }
@@ -836,3 +835,36 @@ svg.sk-box { position: absolute !important; inset: 0 !important; width: 100% !im
   .cmp { overflow-x: auto; }
   .cmp table { min-width: 680px; }
 }
+
+/* ── Download: what to expect (unsigned installers get scanned and SmartScreen-checked) ── */
+.plat-meta b { font-weight: 600; color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.plat-note { margin-top: 2px; font-size: 12.5px; line-height: 1.55; color: var(--fg-4); }
+.plat-note a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+
+.dl-toast {
+  position: absolute; left: 0; top: 0; z-index: 60; width: min(420px, calc(100vw - 32px)); text-align: left;
+  padding: 20px 22px 16px; border-radius: 16px; background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line-2), var(--shadow-2), 0 30px 60px -30px rgba(17, 17, 30, 0.35);
+  opacity: 0; transform: translateY(-6px); transform-origin: var(--caret, 50%) 0; transition: opacity 0.2s var(--ease), transform 0.3s var(--spring);
+}
+.dl-toast.open { opacity: 1; transform: none; }
+.dl-toast[hidden] { display: none; }
+.dlt-x { position: absolute; top: 12px; right: 12px; width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--fg-4); cursor: pointer; transition: background-color 0.15s, color 0.15s; }
+.dlt-x:hover { background: var(--surface-2); color: var(--fg); }
+.dlt-x svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.dlt-title { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; padding-right: 28px; }
+.dlt-steps { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; counter-reset: dlt; }
+.dlt-steps li { position: relative; padding-left: 30px; font-size: 13px; line-height: 1.55; color: var(--fg-3); counter-increment: dlt; }
+.dlt-steps li::before { content: counter(dlt); position: absolute; left: 0; top: 1px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; font: 600 11px/1 var(--mono); color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.dlt-steps b { color: var(--fg); font-weight: 600; }
+.dlt-steps em { font-style: normal; color: var(--fg-2); font-weight: 500; }
+.dlt-foot { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line-2); display: flex; justify-content: space-between; gap: 12px; font-size: 11px; color: var(--fg-4); }
+.dlt-foot > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dlt-foot a { flex: none; color: var(--accent); }
+.dlt-foot a:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .dl-toast { transition: none; } }
+.dlt-caret { position: absolute; top: -6px; left: calc(var(--caret, 50%) - 6px); width: 12px; height: 12px; transform: rotate(45deg); background: var(--surface); box-shadow: -1px -1px 0 0 var(--line-2); border-radius: 2px 0 0 0; }
+.dlt-warn { margin-top: 12px; display: flex; gap: 10px; padding: 11px 13px; border-radius: 11px; background: var(--needs-soft); box-shadow: inset 0 0 0 1px var(--needs-line); }
+.dlt-warn svg { flex: none; margin-top: 2px; fill: none; stroke: var(--needs-fg); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.dlt-warn p { font-size: 13px; line-height: 1.55; color: var(--fg-2); }
+.dlt-warn b { color: var(--needs-fg); font-weight: 600; }

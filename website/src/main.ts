@@ -19,6 +19,54 @@ const DIRECT_INSTALLER = "/download/Termium_0.2.6_x64-setup.exe";
 const WINDOWS_INSTALLER: string = import.meta.env.VITE_DOWNLOAD_WINDOWS || (import.meta.env.MODE === "development" ? DIRECT_INSTALLER : "/api/download/");
 for (const a of document.querySelectorAll<HTMLAnchorElement>('[data-download="windows"]')) a.href = WINDOWS_INSTALLER;
 
+// A Download click also drops down a card under that button: the installer isn't code-signed
+// yet, so Chrome's scan and Windows SmartScreen may warn, and people who aren't told abandon it.
+// The click itself is left alone, so the download starts exactly as before. The card lives at
+// page level (sections clip their content), placed in page coordinates so it scrolls with the button.
+const dlHelp = document.querySelector<HTMLElement>("[data-dl-toast]");
+if (dlHelp) {
+  let anchor: HTMLElement | null = null;
+  const place = () => {
+    if (!anchor || dlHelp.hidden) return;
+    const b = anchor.getBoundingClientRect();
+    const w = dlHelp.offsetWidth;
+    const mid = b.left + b.width / 2;
+    const left = Math.min(Math.max(16, mid - w / 2), document.documentElement.clientWidth - w - 16);
+    dlHelp.style.left = `${left + scrollX}px`;
+    dlHelp.style.top = `${b.bottom + scrollY + 12}px`;
+    dlHelp.style.setProperty("--caret", `${mid - left}px`);
+  };
+  const close = () => {
+    if (dlHelp.hidden) return;
+    dlHelp.classList.remove("open");
+    anchor?.setAttribute("aria-expanded", "false");
+    setTimeout(() => { if (!dlHelp.classList.contains("open")) dlHelp.hidden = true; }, 200);
+  };
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('[data-download="windows"]:not([data-dl-retry])')) {
+    a.setAttribute("aria-controls", "dl-help");
+    a.setAttribute("aria-expanded", "false");
+    a.addEventListener("click", () => {
+      anchor?.setAttribute("aria-expanded", "false");
+      anchor = a;
+      a.setAttribute("aria-expanded", "true");
+      dlHelp.hidden = false;
+      place();
+      requestAnimationFrame(() => dlHelp.classList.add("open"));
+      // Near the bottom of the screen (the download section's button), bring the whole card into view.
+      const overflow = dlHelp.getBoundingClientRect().bottom + 16 - innerHeight;
+      if (overflow > 0) scrollPageTo(scrollY + overflow);
+    });
+  }
+  dlHelp.querySelector("[data-dl-close]")?.addEventListener("click", () => { close(); anchor?.focus(); });
+  addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+  addEventListener("resize", place);
+  // A click anywhere else closes it (but not the Download click that just opened it).
+  document.addEventListener("pointerdown", (e) => {
+    const t = e.target as Node;
+    if (!dlHelp.hidden && !dlHelp.contains(t) && !anchor?.contains(t)) close();
+  });
+}
+
 // Nav gets its hairline once the page has scrolled.
 const nav = document.querySelector<HTMLElement>(".nav")!;
 const onScrollNav = () => nav.classList.toggle("scrolled", scrollY > 8);

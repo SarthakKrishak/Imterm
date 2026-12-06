@@ -39,11 +39,12 @@ export function initDownloadCount() {
     .then((d: { count: number | null } | null) => {
       const n = d?.count;
       if (typeof n !== "number" || n < 1) return;
-      const text = compact(n);
+      // Each spot reads "… <b data-dl-n></b> downloads so far": only the number is filled in.
       for (const s of spots) {
-        s.textContent = text;
-        s.title = `${n.toLocaleString("en-US")} downloads`;
-        s.closest("a")?.setAttribute("aria-label", `Download, ${n.toLocaleString("en-US")} downloads so far`);
+        const num = s.querySelector<HTMLElement>("[data-dl-n]");
+        if (!num) continue;
+        num.textContent = compact(n);
+        s.title = `Termium has been downloaded ${n.toLocaleString("en-US")} times`;
         s.hidden = false;
       }
     })

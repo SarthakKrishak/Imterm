@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Termium: the terminal for coding agents</title>
-    <meta name="description" content="Termium is a free Windows terminal for coding agents. Run Claude Code, Codex, Gemini CLI, Pi and 15 more side by side, on their own accounts, OpenRouter or local Ollama models. See which one needs you, watch their edits live, and rewind anything they break." />
+    <meta name="description" content="Termium is a free Windows terminal for coding agents, with a built-in code editor. Run Claude Code, Codex, Gemini CLI, Pi and 15 more side by side, on their own accounts, OpenRouter or local Ollama models. See which one needs you, watch their edits live, and rewind anything they break." />
     <meta name="theme-color" content="#fbfbfa" />
     <meta property="og:title" content="Termium: the terminal for coding agents" />
     <meta property="og:description" content="Run every coding agent side by side. Know which one needs you. Watch their edits live. Rewind anything they break. Free, on Windows." />
@@ -46,7 +46,6 @@
         <a class="btn btn-sm btn-primary" href="#download">
           <svg class="win" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M0 0h7.5v7.5H0zM8.5 0H16v7.5H8.5zM0 8.5h7.5V16H0zM8.5 8.5H16V16H8.5z" /></svg>
           Download
-          <span class="dl-count mono" data-dl-count hidden></span>
         </a>
       </div>
     </header>
@@ -61,7 +60,7 @@
             <svg class="k-ar" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13c4-1 9-1 15-1M14 7c2 2 4 3.5 5 5-1.5 1.5-3 3-5 5" /></svg>
           </a>
           <h1>The terminal for<br /><span class="h1-em sketch-u" data-underline>coding agents.</span></h1>
-          <p class="lede">Run Claude&nbsp;Code, Codex, Gemini&nbsp;CLI, Pi and 15 more agents side by side. Termium shows which one needs you, lets you watch the code they write as they write it, and saves a checkpoint before any of them touch your files.</p>
+          <p class="lede">Run Claude&nbsp;Code, Codex, Gemini&nbsp;CLI, Pi and 15 more agents side by side. Termium shows which one needs you, opens the code they write in a built-in editor as they write it, and saves a checkpoint before any of them touch your files.</p>
           <div class="cta">
             <span class="hand-note hero-note" data-arrow>free, no sign-up</span>
             <a class="btn btn-primary btn-lg" data-download="windows" href="/api/download/">
@@ -73,11 +72,13 @@
               <svg class="btn-ar" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M4 9l4 4 4-4" /></svg>
             </a>
           </div>
+          <p class="cta-meta mono">Windows 10 &amp; 11, 64-bit · %TERMIUM_SIZE%<span data-dl-count hidden> · <b data-dl-n></b> downloads so far</span></p>
           <ul class="hero-facts mono">
             <li>Free</li>
             <li>No account</li>
             <li>No admin rights</li>
             <li>19 agents + local models</li>
+            <li>Built-in code editor</li>
             <li>Built in Rust</li>
           </ul>
         </div>
@@ -107,12 +108,11 @@
             <h2>Up and running in <span class="sketch-u" data-underline>three steps.</span></h2>
             <p class="sec-sub">Termium is a terminal built around AI coding agents: command-line tools like Claude Code or Codex that read and change your code while you watch. Here's all it takes.</p>
           </div>
-        </div>
         <div class="steps3">
           <article class="step3 rv">
             <span class="sn">1</span>
             <h3>Install Termium</h3>
-            <p>A 4 MB installer for Windows 10 and 11. No admin rights, no account. It finds your shells and the agents you already have.</p>
+            <p>A %TERMIUM_SIZE% installer for 64-bit Windows 10 and 11. No admin rights, no account. It finds your shells and the agents you already have.</p>
             <div class="sx"><span>PowerShell</span><span>Git Bash</span><span>WSL</span><span>Command Prompt</span></div>
           </article>
           <article class="step3 rv">
@@ -128,7 +128,8 @@
             <div class="sx"><span><img src="/brands/agent-claude.svg" alt="" />Claude Code</span><span><img src="/brands/agent-codex.svg" alt="" />Codex</span><span><img src="/brands/agent-gemini.svg" alt="" />Gemini</span><span>+16</span></div>
           </article>
         </div>
-        <p class="then rv"><b>Then let them work.</b> The sidebar shows every agent as Working, Needs you or Done, and a chime plays when one wants you. Open the <b>Code</b> view to see their edits land, the <b>Changes</b> panel to review the diff, and restore a checkpoint if anything goes wrong.</p>
+        <p class="then rv"><b>Then let them work.</b> The sidebar shows every agent as Working, Needs you or Done, and a chime plays when one wants you. Open the <b>Code</b> view, the built-in editor, to see their edits land, the <b>Changes</b> panel to review the diff, and restore a checkpoint if anything goes wrong.</p>
+        </div>
       </section>
 
       <!-- Agents -->
@@ -139,7 +140,6 @@
             <h2>Bring the agents <span class="sketch-u" data-underline>you already use.</span></h2>
             <p class="sec-sub">Termium knows 19 agent CLIs and Ollama. It finds the ones you have, installs the ones you don't with each vendor's own installer, knows how each one asks for input, and resumes it where it left off. Any other command can be added in Settings.</p>
           </div>
-        </div>
         <div class="marquee rv" aria-label="Supported agents">
           <ul class="mq-track">
             <li><img src="/brands/agent-claude.svg" alt="" width="24" height="24" />Claude Code</li>
@@ -163,7 +163,6 @@
             <li><img src="/brands/agent-ollama.svg" alt="" width="24" height="24" />Ollama</li>
           </ul>
         </div>
-        <div class="frame">
           <div class="shells rv">
             <p class="mono shells-label">In the shells you know</p>
             <ul>
@@ -235,8 +234,8 @@
                 </div>
               </div>
               <div class="tx">
-                <h3>Watch agents write code, live.</h3>
-                <p>The Code view puts your project's files beside the terminal. As an agent saves a file it opens there with the new lines highlighted, so you follow along without switching to an editor. Edit and save too: Termium won't overwrite a file an agent just changed.</p>
+                <h3>A code editor, built in.</h3>
+                <p>The Code view is an IDE-style editor beside the terminal: file tree, tabs, <kbd>Ctrl</kbd><kbd>P</kbd>, search, and syntax highlighting for TypeScript, Python, Rust, Go and more. As an agent saves a file it opens there with the new lines highlighted, so you follow along without leaving Termium. Edit and save too: Termium won't overwrite a file an agent just changed.</p>
               </div>
             </article>
 
@@ -377,7 +376,7 @@
             <li><span class="mono k">⎇</span>Start an agent in its own git worktree</li>
             <li><span class="mono k">300+</span>Models through OpenRouter, key kept in Credential Manager</li>
             <li><span class="mono k">LLM</span>Local models with Ollama: detected, installed, pulled and chosen in Settings</li>
-            <li><span class="mono k">CODE</span>Code view: file tree, tabs, Ctrl+P, live reload and Follow agents</li>
+            <li><span class="mono k">CODE</span>Built-in code editor: file tree, tabs, Ctrl+P, search, live reload and Follow agents</li>
             <li><span class="mono k">⧉</span>Clipboard history that never records passwords</li>
             <li><span class="mono k">→</span>"Open in Termium" from the File Explorer menu</li>
             <li><span class="mono k">✓</span>Diagnostics: one check for agents, shells, git and Windows pieces</li>
@@ -399,7 +398,6 @@
             <h2>Why not just use <span class="sketch-u" data-underline>a terminal?</span></h2>
             <p class="sec-sub">Most people run coding agents in Windows Terminal or in VS Code's terminal. Both run them well. What they don't do is keep track of the agents for you, and that's what Termium adds.</p>
           </div>
-        </div>
         <div class="cmp rv">
           <table>
             <thead>
@@ -411,6 +409,7 @@
                 <tr><td>Knows each agent's state: working, needs you, done</td><td class="us"><span class="y">Yes</span></td><td><span class="n">No notion of agents</span></td><td><span class="n">No notion of agents</span></td></tr>
                 <tr><td>Tells you when an agent needs you</td><td class="us"><span class="y">Chime, Windows notification, taskbar</span></td><td><span class="p">Only the terminal bell</span></td><td><span class="p">Only the terminal bell</span></td></tr>
                 <tr><td>One overview of every agent across projects</td><td class="us"><span class="y">Jump to the next one waiting</span></td><td><span class="n">No</span></td><td><span class="n">No</span></td></tr>
+                <tr><td>A code editor beside the terminal</td><td class="us"><span class="y">Code view: tree, tabs, Ctrl+P, edit and save</span></td><td><span class="n">No</span></td><td><span class="y">Yes, a full IDE</span></td></tr>
                 <tr><td>See the files agents edit, live</td><td class="us"><span class="y">Code view, follows the agent</span></td><td><span class="n">No</span></td><td><span class="y">The editor reloads changed files</span></td></tr>
                 <tr><td>Review every change as it lands</td><td class="us"><span class="y">Changes panel with diffs</span></td><td><span class="n">No</span></td><td><span class="y">Source Control</span></td></tr>
                 <tr><td>Snapshot your code before each agent starts</td><td class="us"><span class="y">One-click restore, never on your branches</span></td><td><span class="n">No</span></td><td><span class="n">Not for agents in the terminal</span></td></tr>
@@ -421,6 +420,27 @@
             </tbody>
           </table>
         </div>
+        <div class="bench rv" data-kind="speed">
+          <div class="bench-head mono">
+            <span>Output speed · MB/s · higher is better</span>
+            <span class="lg"><svg class="sw" viewBox="0 0 18 12" data-swatch="termium"></svg>Termium</span>
+            <span class="lg"><svg class="sw" viewBox="0 0 18 12" data-swatch="wt"></svg>Windows Terminal 1.24</span>
+            <span class="lg"><svg class="sw" viewBox="0 0 18 12" data-swatch="conhost"></svg>Console Host</span>
+          </div>
+          <div class="bench-row" data-values="14.1,68.6,3.9" data-unit="MB/s" data-seed="3">
+            <span class="bl">Plain text<small class="mono">16 MB of ASCII lines</small></span>
+            <svg class="sk" aria-hidden="true"></svg>
+          </div>
+          <div class="bench-row" data-values="10.1,18.0,1.8" data-unit="MB/s" data-seed="7">
+            <span class="bl">Coloured text<small class="mono">8 MB, a colour per word</small></span>
+            <svg class="sk" aria-hidden="true"></svg>
+          </div>
+          <div class="bench-row" data-values="15.6,56.0,4.1" data-unit="MB/s" data-seed="11">
+            <span class="bl">Unicode<small class="mono">8 MB, box drawing, CJK, accents</small></span>
+            <svg class="sk" aria-hidden="true"></svg>
+          </div>
+        </div>
+        <p class="footnote mono rv">Measured 5 December 2026 on an AMD Ryzen 5 5600H laptop with Windows 11 (build 22631): Termium 0.1 (then named Imterm), Windows Terminal 1.24.11321 and the Console Host, each at its default window size. Speed is how fast a program can write to the terminal, as with <code>cat</code>: the median of 6 runs over two interleaved rounds, after a warm-up. Termium is 3.6 to 5.6 times faster than the Console Host; Windows Terminal is 2 to 5 times faster than Termium.</p>
         <p class="cmp-note rv">Where a plain terminal wins: Windows Terminal is a native app, faster at raw output and lighter on memory. Termium's interface runs in WebView2. To stay light it hides its interface when minimised, trims memory after a minute in the background, and uses no CPU while agents wait. <a href="/bench/bench.ps1" download>Get our speed test</a> and run it on your PC.</p>
           <div class="callouts">
             <div class="callout rv">
@@ -436,6 +456,7 @@
               <p class="cl">Output is back-pressured from Rust to the screen: a runaway command slows itself down, never the window.</p>
             </div>
           </div>
+        </div>
       </section>
 
       <!-- Keyboard -->
@@ -548,6 +569,18 @@
               <p>Yes. Imterm was renamed Termium in version 0.2.5. Updating from Imterm installs Termium and removes the old app; your spaces, settings, saved keys and checkpoints carry over on the first start.</p>
             </details>
             <details>
+              <summary>Is Termium an IDE?</summary>
+              <p>Not a full one. It's a terminal first, with a built-in code editor, the Code view (Ctrl+Shift+I), for reading and touching up what agents write: a file tree, tabs, quick open with Ctrl+P, search, syntax highlighting and save. For debugging, extensions and big refactors, keep your IDE: Ctrl+Click a file in the terminal opens it there.</p>
+            </details>
+            <details>
+              <summary>Why does Chrome scan the download, or Windows warn me?</summary>
+              <p>Chrome checks every new installer for viruses before it finishes saving; that takes a few seconds. If it says the file isn't commonly downloaded, choose Keep. Then, if Windows shows "Windows protected your PC", choose More info → Run anyway. Both happen because the installer isn't code-signed yet, not because something is wrong with it. You can check the file against its SHA-256 in the <a href="/docs/#troubleshooting">troubleshooting guide</a>.</p>
+            </details>
+            <details>
+              <summary>Is there a 32-bit version?</summary>
+              <p>No. Termium needs 64-bit Windows 10 or 11, which nearly every PC from the last decade has; Windows 11 on ARM PCs runs it too. Most coding agents, including Codex and Claude Code, only come in 64-bit, so a 32-bit Termium couldn't run them. To check your PC, open Settings → System → About and look at System type.</p>
+            </details>
+            <details>
               <summary>Does it replace Windows Terminal?</summary>
               <p>It can. PowerShell, Git Bash, Command Prompt and WSL all run in Termium with GPU rendering, splits, themes and search. What it adds is everything around the agents you run in them.</p>
             </details>
@@ -603,8 +636,9 @@
                 <span class="plat-name">Windows</span>
                 <span class="plat-badge mono">Available</span>
               </div>
-              <p class="mono plat-meta">Windows 10 &amp; 11 · x64 · v0.2.6 · 4.7 MB</p>
+              <p class="mono plat-meta">Windows 10 &amp; 11 · 64-bit (x64) · v%TERMIUM_VERSION% · %TERMIUM_SIZE%<span data-dl-count hidden> · <b data-dl-n></b> downloads</span></p>
               <a class="btn btn-primary" data-download="windows" href="/api/download/">Download installer</a>
+              <p class="plat-note">Chrome checks new installers for a few seconds before saving them, and Windows may show a SmartScreen notice. Both are normal while the installer isn't code-signed. <a href="/docs/#troubleshooting">What you'll see</a></p>
             </div>
             <div class="plat">
               <div class="plat-head">
@@ -698,6 +732,26 @@
         <p class="mono">Product names and logos belong to their owners.</p>
       </div>
     </footer>
+
+    <!-- Drops down under the Download button that was clicked (the download starts at the same
+         time): the installer isn't code-signed yet, so say which warnings to expect and how to pass them. -->
+    <aside class="dl-toast" id="dl-help" data-dl-toast hidden role="dialog" aria-labelledby="dlt-title">
+      <span class="dlt-caret" aria-hidden="true"></span>
+      <button class="dlt-x" type="button" data-dl-close aria-label="Close">
+        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+      </button>
+      <p class="dlt-title" id="dlt-title">Your download has started</p>
+      <div class="dlt-warn">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3z" /><path d="M12 10v4M12 17h.01" /></svg>
+        <p><b>The installer isn't code-signed yet.</b> Until it is, Chrome and Windows don't recognise it and may show a warning. Nothing is wrong with the file, and signing is coming shortly.</p>
+      </div>
+      <ol class="dlt-steps">
+        <li><b>Chrome may scan it for a few seconds.</b> If it says the file isn't commonly downloaded, open your downloads and choose <em>Keep</em>.</li>
+        <li><b>Open %TERMIUM_INSTALLER%.</b> If Windows says "Windows protected your PC", choose <em>More info</em> → <em>Run anyway</em>.</li>
+        <li><b>Start Termium from the Start menu.</b> No admin rights needed.</li>
+      </ol>
+      <p class="dlt-foot mono"><span title="%TERMIUM_SHA256%">SHA-256 <span class="dlt-hash">%TERMIUM_SHA256%</span></span><a data-download="windows" data-dl-retry href="/api/download/">Didn't start? Try again</a></p>
+    </aside>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

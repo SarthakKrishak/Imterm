@@ -18,6 +18,7 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
  *   <!-- releases -->                          →  the Releases page's list, as plain HTML
  * and, from src/installer.json (written by scripts/release.ps1):
  *   %TERMIUM_INSTALLER% / %TERMIUM_SHA256%       →  the installer's file name and checksum
+ *   %TERMIUM_SIZE%                               →  its size, as "4.7 MB"
  */
 function releaseNotes(): Plugin {
   const list = RELEASES.map((r, i) => `
@@ -39,6 +40,7 @@ function releaseNotes(): Plugin {
         .replaceAll("%TERMIUM_VERSION%", latest.version)
         .replaceAll("%TERMIUM_INSTALLER%", esc(installer.file))
         .replaceAll("%TERMIUM_SHA256%", esc(installer.sha256))
+        .replaceAll("%TERMIUM_SIZE%", esc(installer.size))
         .replace("<!-- releases -->", list);
     },
   };

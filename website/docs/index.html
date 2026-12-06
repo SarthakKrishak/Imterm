@@ -117,7 +117,7 @@
         <section id="install">
           <h2>Install</h2>
           <ol class="steps-list">
-            <li><strong>Download the installer</strong> from the <a href="/#download">download section</a>. It's for Windows 10 and 11, x64.</li>
+            <li><strong>Download the installer</strong> from the <a href="/#download">download section</a>. It's for 64-bit Windows 10 and 11 (x64); Windows 11 on ARM PCs runs it too. There is no 32-bit version: to check your PC, open <em>Settings → System → About</em> and look at <em>System type</em>.</li>
             <li><strong>Run it.</strong> Termium installs for your user account only, so it doesn't need administrator rights.</li>
             <li><strong>If SmartScreen warns you</strong> ("Windows protected your PC"), choose <em>More info</em> → <em>Run anyway</em>. Installers aren't code-signed yet; signing is planned before the public release.</li>
           </ol>
@@ -485,6 +485,11 @@
           <details class="trouble" open>
             <summary>Windows says "Windows protected your PC"</summary>
             <p>That's SmartScreen: the installer isn't code-signed yet. Choose <em>More info</em> → <em>Run anyway</em>.</p>
+          </details>
+          <details class="trouble" open>
+            <summary>Chrome shows "Scanning" or says the file isn't commonly downloaded</summary>
+            <p>Chrome checks every new installer for viruses before it saves it, which takes a few seconds; let it finish. Because the installer is new and not yet code-signed, Chrome may then say it isn't commonly downloaded: open the downloads list and choose <em>Keep</em>.</p>
+            <p>To make sure you have the real file, compare its checksum. In PowerShell, run <code>Get-FileHash .\%TERMIUM_INSTALLER%</code> in your Downloads folder; the result should be <code>%TERMIUM_SHA256%</code> (upper or lower case).</p>
           </details>
           <details class="trouble">
             <summary>Nothing happens when I open Termium</summary>
