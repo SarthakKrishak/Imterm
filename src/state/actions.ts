@@ -15,6 +15,7 @@ import { evaluate, forgetPane, isPathLikeTitle, isWatched, markVisibleSeen, repo
 import { handleKey } from "@/app/keys";
 import { flushClips, loadClips, recordImtermCopy, startClipboardWatch } from "@/lib/clip";
 import { flushSnippets, loadSnippets } from "@/lib/snippets";
+import { startMotion } from "@/lib/motion";
 import type { LayoutNode, OpenRequest, PaneInfo, Settings, Space, Tab } from "@/types";
 
 // ── profiles ───────────────────────────────────────────────────────────────
@@ -68,6 +69,52 @@ export function selectSpace(id: string) {
   set({ activeSpaceId: id, focusedPaneId: tab?.activePaneId ?? null });
   if (tab && tab.id !== sp.activeTabId) patchSpace(id, { activeTabId: tab.id });
   afterFocusChange();
+}
+
+// Pinned spaces always come first in `spaces`, so the array is the sidebar's order and
+// Ctrl+PageUp/PageDown (cycleSpace) walks spaces the way you see them.
+const pinnedFirst = (list: Space[]) => [...list.filter((x) => x.pinned), ...list.filter((x) => !x.pinned)];
+
+/** Pin a space to the tiles at the top of the sidebar, or unpin it (to the top of the list). */
+export function togglePinSpace(id: string) {
+  const s = get();
+  const sp = s.spaces.find((x) => x.id === id);
+  if (!sp) return;
+  const rest = s.spaces.filter((x) => x.id !== id);
+  const next = { ...sp, pinned: !sp.pinned };
+  set({ spaces: [...rest.filter((x) => x.pinned), next, ...rest.filter((x) => !x.pinned)] });
+}
+
+/**
+ * Drag and drop in the sidebar: put `id` before or after `targetId` (or at the end of its group
+ * when there is no target), pinned or not.
+ */
+export function moveSpace(id: string, pinned: boolean, targetId?: string, after = false) {
+  const s = get();
+  const sp = s.spaces.find((x) => x.id === id);
+  if (!sp || id === targetId) return;
+  const moved = { ...sp, pinned };
+  const rest = s.spaces.filter((x) => x.id !== id);
+  let at = targetId ? rest.findIndex((x) => x.id === targetId) : -1;
+  if (at < 0) at = pinned ? rest.filter((x) => x.pinned).length : rest.length;
+  else if (after) at++;
+  rest.splice(at, 0, moved);
+  set({ spaces: pinnedFirst(rest) });
+}
+
+export function toggleSpaceCollapsed(id: string, collapsed?: boolean) {
+  const sp = get().spaces.find((x) => x.id === id);
+  if (sp) patchSpace(id, { collapsed: collapsed ?? !sp.collapsed });
+}
+
+/** Fold or unfold the agents of every space in the list (pinned spaces have no fold). */
+export function setAllSpacesCollapsed(collapsed: boolean) {
+  set((s) => ({ spaces: s.spaces.map((x) => (x.pinned || !!x.collapsed === collapsed ? x : { ...x, collapsed })) }));
+}
+
+export function toggleSidebarSection(key: string) {
+  const cur = get().settings.sidebarCollapsed ?? [];
+  updateSettings({ sidebarCollapsed: cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key] });
 }
 
 export function removeSpace(id: string) {
@@ -628,7 +675,7 @@ function restoreSession(sess: SessionFile): boolean {
   }
   // keep only tabs whose panes all exist
   const tabs: Tab[] = sess.tabs.filter((t) => leaves(t.root).every((id) => panes[id]));
-  const spaces = sess.spaces.map((sp) => ({ ...sp, activeTabId: tabs.some((t) => t.id === sp.activeTabId) ? sp.activeTabId : tabs.find((t) => t.spaceId === sp.id)?.id }));
+  const spaces = pinnedFirst(sess.spaces).map((sp) => ({ ...sp, activeTabId: tabs.some((t) => t.id === sp.activeTabId) ? sp.activeTabId : tabs.find((t) => t.spaceId === sp.id)?.id }));
   const activeSpaceId = spaces.some((x) => x.id === sess.activeSpaceId) ? sess.activeSpaceId : spaces[0].id;
   const asp = spaces.find((x) => x.id === activeSpaceId)!;
   const atab = tabs.find((t) => t.id === asp.activeTabId);
@@ -722,6 +769,7 @@ export async function boot() {
   else void import("@/lib/updates").then((u) => u.maybeShowWhatsNew());
   void import("@/lib/updates").then((u) => u.startUpdateChecks());
   startDetection();
+  startMotion();
   void import("@/lib/agentusage").then((m) => m.startAgentUsage());
   setInterval(pollGit, 5000);
   setInterval(saveSessionNow, 15000);
@@ -860,7 +908,7 @@ function wireEvents() {
   let prevSig = "";
   useStoreSubscribe(() => {
     const s = get();
-    const sig = `${s.activeSpaceId}|${s.spaces.map((x) => x.id + x.name + x.activeTabId).join()}|${s.tabs.map((t) => t.id + (t.name ?? "") + JSON.stringify(t.root)).join()}|${Object.values(s.panes).map((p) => p.id + p.cwd + (p.agentId ?? "")).join()}`;
+    const sig = `${s.activeSpaceId}|${s.spaces.map((x) => x.id + x.name + x.activeTabId + (x.pinned ? "^p" : "") + (x.collapsed ? "^c" : "")).join()}|${s.tabs.map((t) => t.id + (t.name ?? "") + JSON.stringify(t.root)).join()}|${Object.values(s.panes).map((p) => p.id + p.cwd + (p.agentId ?? "")).join()}`;
     if (sig !== prevSig) {
       prevSig = sig;
       saveSessionSoon();

@@ -112,7 +112,8 @@
   background: conic-gradient(var(--st-working) 0 70%, transparent 70% 100%);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
   mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
-  animation: spin 0.9s linear infinite;
+  /* Turned by one shared low-rate clock (lib/motion.ts), not an endless CSS animation. */
+  transform: rotate(calc(var(--spin, 0) * 45deg));
 }
 .st-text-working { color: var(--st-working); }
 .st-text-needs_you { color: var(--st-needs-text); }

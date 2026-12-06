@@ -12,6 +12,10 @@ export interface Space {
   path: string;
   color: number;
   activeTabId?: string;
+  /** Pinned to the tiles at the top of the sidebar. Pinned spaces come first in `spaces`. */
+  pinned?: boolean;
+  /** Its agents are folded away in the sidebar. */
+  collapsed?: boolean;
 }
 
 export interface Tab {
@@ -122,6 +126,8 @@ export interface Settings {
   restoreSession: boolean;
   confirmCloseWorking: boolean;
   sidebarWidth: number;
+  /** Sidebar sections the user folded ("spaces"). */
+  sidebarCollapsed: string[];
   webgl: boolean;
   dimInactive: boolean;
   showStatusBar: boolean;

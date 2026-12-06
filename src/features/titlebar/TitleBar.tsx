@@ -102,7 +102,7 @@ function SpaceSwitch() {
         x: r.left,
         y: r.bottom + 4,
         items: [
-          ...s.spaces.map((sp) => ({ label: sp.name, hint: sp.id === s.activeSpaceId ? "Current" : undefined, action: () => A.selectSpace(sp.id) })),
+          ...s.spaces.map((sp) => ({ label: sp.name, hint: sp.id === s.activeSpaceId ? "Current" : sp.pinned ? "Pinned" : undefined, action: () => A.selectSpace(sp.id) })),
           { separator: true, label: "" },
           { label: "Open folder as space…", hint: "Ctrl+Shift+O", action: () => A.addSpaceFromDialog() },
         ],

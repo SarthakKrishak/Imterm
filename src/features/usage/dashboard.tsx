@@ -41,7 +41,21 @@ export function imtermTheme(background: string) {
   });
 }
 
-const GROUP_LABEL = { app: "Imterm", ui: "Interface", hosts: "Console hosts" } as const;
+const GROUP_LABEL = { app: "Imterm", ui: "Interface (WebView2)", hosts: "Console hosts" } as const;
+
+/**
+ * Imterm itself (the app, its interface and console hosts) apart from what runs in its panes
+ * (shells and agents): an agent such as Claude Code often uses more memory than Imterm, and one
+ * total for both made that look like Imterm's own cost.
+ */
+function split(u: Usage) {
+  let ownCpu = 0, ownMem = 0, paneCpu = 0, paneMem = 0;
+  for (const g of u.groups) {
+    if (g.kind === "pane") { paneCpu += g.cpu; paneMem += g.mem; }
+    else { ownCpu += g.cpu; ownMem += g.mem; }
+  }
+  return { ownCpu, ownMem, paneCpu, paneMem };
+}
 
 type Row = {
   name: string;
@@ -72,6 +86,7 @@ function Dashboard({ samples, labels, theme, rows }: { samples: Usage[]; labels:
     value: Math.round(g.mem / MB),
     tone: (g.kind === "pane" ? "accent" : "info") as Tone,
   }));
+  const parts = split(u);
   const memShare = u.systemMemTotal ? (u.imtermMem / u.systemMemTotal) * 100 : 0;
   const sysMem = u.systemMemTotal ? (u.systemMemUsed / u.systemMemTotal) * 100 : 0;
   const clock = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -90,18 +105,18 @@ function Dashboard({ samples, labels, theme, rows }: { samples: Usage[]; labels:
         right={[{ text: `live · ${clock}`, priority: 1 }]}
       />
       <Columns count={{ xs: 1, sm: 2, lg: 4 }} gap={1}>
-        <Panel title="Imterm CPU" subtitle={fmtPct(u.imtermCpu)} tone={u.imtermCpu >= 40 ? "danger" : undefined}>
-          <Sparkline data={series((s) => s.imtermCpu)} gradient />
+        <Panel title="Imterm itself" subtitle={`${fmtBytes(parts.ownMem)} · ${fmtPct(parts.ownCpu)} CPU`} tone={parts.ownCpu >= 40 ? "danger" : undefined}>
+          <Sparkline data={series((s) => split(s).ownCpu)} gradient />
         </Panel>
-        <Panel title="Imterm memory" subtitle={fmtBytes(u.imtermMem)}>
-          <Sparkline data={series((s) => s.imtermMem / MB)} gradient />
+        <Panel title="Agents and shells" subtitle={`${fmtBytes(parts.paneMem)} · ${fmtPct(parts.paneCpu)} CPU`}>
+          <Sparkline data={series((s) => split(s).paneMem / MB)} gradient />
         </Panel>
         <Panel title="Laptop CPU" subtitle={fmtPct(u.systemCpu)}>
           <Sparkline data={series((s) => s.systemCpu)} tone="info" />
         </Panel>
         <Panel title="Laptop memory" subtitle={`${fmtBytes(u.systemMemUsed)} / ${fmtBytes(u.systemMemTotal)}`}>
           <ProgressBar value={sysMem / 100} variant="meter" gradient showPercent />
-          <ProgressBar value={memShare / 100} variant="thin" tone="accent" label="Imterm" detail={fmtPct(memShare)} />
+          <ProgressBar value={memShare / 100} variant="thin" tone="accent" label="Imterm + agents" detail={fmtPct(memShare)} />
         </Panel>
       </Columns>
       <Columns count={{ xs: 1, md: 2 }} gap={1}>

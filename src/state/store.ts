@@ -23,6 +23,7 @@ export const DEFAULT_SETTINGS: Settings = {
   restoreSession: true,
   confirmCloseWorking: true,
   sidebarWidth: 248,
+  sidebarCollapsed: [],
   webgl: true,
   dimInactive: true,
   showStatusBar: true,
