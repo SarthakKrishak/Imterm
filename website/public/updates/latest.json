@@ -1,11 +1,11 @@
 {
-    "version":  "0.2.3",
-    "notes":  "- A clearer sidebar\n- Easier to get back to work\n- Quieter",
-    "pub_date":  "2026-12-05T15:57:27Z",
+    "version":  "0.2.4",
+    "notes":  "- Pin your favourite spaces\n- Fold the sidebar\n- Much lighter while agents work\n- Clearer memory use",
+    "pub_date":  "2026-12-06T07:55:25Z",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRa2h5aU5EUTQ4RE9NbmNFay81YnZqZUE1V0RjYkd3dmdOSElhc0luRjB5dWUvUS9pVy85VSs5enp0MWd0dUhhRzVOZ0Y4bnFqTUwxVTdmR1BTT1hSK1N5dUtpcmlzOEFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDg2MjQ3CWZpbGU6SW10ZXJtXzAuMi4zX3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjIuMwp1UjdHOHFiWlJoaEw0WVFYZ2h4THRmT2FLdE00QW14M1FoZUlxbmdZRWlZNVR1RnBNWGhWTGx2SkdINjdoM0xITEdXSnlpTmsydEVyQU45bE1lRTdEdz09Cg==",
-                                             "url":  "https://imterm.vercel.app/download/Imterm_0.2.3_x64-setup.exe"
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRa2h5aU5EUTQ4REZMN1BOSTdSbjBrZXlkNTZ2aCtIZ21wK3M4V2xNOFJtMmdISFpWTXF6aW4zUTQrc1NRSG53VHEybDhMbE9UL0ZjdllrMVR1R2oxWCtyUXdpZ2ZUOEFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTQzNzI1CWZpbGU6SW10ZXJtXzAuMi40X3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjIuNAprd0lrT21nSjFTM0lmVk14UW9PSkpGTWxPLzlRbnR3RnI2MTYvbnBxenlyVHlob1prZFUzaUI2TFB4bytpMnBraktmZVA5ZTEyV2lNSHYyUUQxWDREUT09Cg==",
+                                             "url":  "https://imterm.vercel.app/download/Imterm_0.2.4_x64-setup.exe"
                                          }
                   }
 }

@@ -1,5 +1,27 @@
 [
   {
+    "version": "0.2.4",
+    "date": "December 2026",
+    "items": [
+      {
+        "title": "Pin your favourite spaces",
+        "text": "Drag a space to the top of the sidebar, or click its pin, and it becomes a tile you can reach in one click, with a badge when an agent there needs you. Drag spaces to put them in any order."
+      },
+      {
+        "title": "Fold the sidebar",
+        "text": "Fold a space to hide its agents, fold them all at once, or fold the whole Spaces list. Imterm remembers what you folded."
+      },
+      {
+        "title": "Much lighter while agents work",
+        "text": "Imterm uses far less CPU while agents run or wait for you, almost none when minimised, and frees graphics memory while it's minimised."
+      },
+      {
+        "title": "Clearer memory use",
+        "text": "Usage now shows Imterm's own memory separately from your agents and shells, so you can see what's using it."
+      }
+    ]
+  },
+  {
     "version": "0.2.3",
     "date": "December 2026",
     "items": [
