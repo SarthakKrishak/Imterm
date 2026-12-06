@@ -4,6 +4,7 @@ import { useStore, setUi, get } from "@/state/store";
 import { api } from "@/lib/api";
 import * as reg from "@/terminal/registry";
 import { IconButton } from "@/ui/primitives";
+import { GlyphCredit } from "@/ui/GlyphCredit";
 import type { DiagnosticCheck, DiagnosticsView } from "./view";
 
 type Check = DiagnosticCheck;
@@ -59,7 +60,7 @@ async function runChecks(report: (c: Check[]) => void) {
   set("conpty", { status: "running" });
   set("conpty", diag?.conptyBundled
     ? { status: "pass", detail: "bundled ConPTY (fast output)" }
-    : { status: "warn", detail: "Windows' built-in ConPTY (slower output)", fix: "Reinstall Imterm to restore conpty.dll and OpenConsole.exe" });
+    : { status: "warn", detail: "Windows' built-in ConPTY (slower output)", fix: "Reinstall Termium to restore conpty.dll and OpenConsole.exe" });
   await step();
 
   set("webview", { status: "running" });
@@ -79,7 +80,7 @@ async function runChecks(report: (c: Check[]) => void) {
     ? { status: "pass", detail: "off (optional)" }
     : explorer.exeMatches
       ? { status: "pass", detail: "on" }
-      : { status: "warn", detail: "points to another Imterm build", fix: "Settings → Integrations: turn the menu off and on" });
+      : { status: "warn", detail: "points to another Termium build", fix: "Settings → Integrations: turn the menu off and on" });
   await step();
 
   set("openrouter", { status: "running" });
@@ -140,8 +141,9 @@ function DiagnosticsInner() {
           <Stethoscope size={16} />
           <div className="uh-titles">
             <div className="uh-title">Diagnostics</div>
-            <div className="uh-sub">Agents, shells, git and the Windows pieces Imterm relies on</div>
+            <div className="uh-sub">Agents, shells, git and the Windows pieces Termium relies on</div>
           </div>
+          <GlyphCredit />
           <IconButton size="sm" tip="Close|Esc" onClick={close}><X size={15} /></IconButton>
         </div>
         <div className="usage-body">

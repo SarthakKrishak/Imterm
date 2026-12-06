@@ -7,7 +7,7 @@ import { GlyphProvider } from "@glyph/core";
 import { Diagnostics, KeyHints, type DiagnosticCheck } from "@glyph/ui";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
-import { imtermTheme } from "@/features/usage/dashboard";
+import { termiumTheme } from "@/features/usage/dashboard";
 
 export type { DiagnosticCheck };
 
@@ -21,7 +21,7 @@ export interface DiagnosticsView {
 /** Mount into `el`. Esc runs `onClose`; R runs `onRerun`. */
 export function mountDiagnostics(el: HTMLElement, onClose: () => void, onRerun: () => void): DiagnosticsView {
   const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg-elev").trim() || "#111215";
-  const theme = imtermTheme(bg);
+  const theme = termiumTheme(bg);
   const term = new Terminal({
     fontFamily: '"JetBrains Mono Variable", "Cascadia Code", Consolas, monospace',
     fontSize: 12.5,
@@ -49,7 +49,7 @@ export function mountDiagnostics(el: HTMLElement, onClose: () => void, onRerun: 
     const tree = (
       <GlyphProvider theme={theme}>
         <Box flexDirection="column" paddingX={1} paddingY={1}>
-          <Diagnostics checks={checks} title="Imterm setup" />
+          <Diagnostics checks={checks} title="Termium setup" />
           <Box marginTop={1}>
             <KeyHints hints={[{ keys: "r", label: "run again" }, { keys: "esc", label: "close" }]} />
           </Box>

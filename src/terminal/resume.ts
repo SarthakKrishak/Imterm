@@ -1,5 +1,5 @@
 // Resume after a usage limit. Claude Code continues by itself when its limit resets; Codex
-// doesn't, so Imterm types "continue" into it a minute after the time Codex gave — only if
+// doesn't, so Termium types "continue" into it a minute after the time Codex gave — only if
 // nobody has typed in that pane since the limit hit and the limit message is still showing.
 
 import { agentName, get, toast } from "@/state/store";
@@ -24,7 +24,7 @@ export function onLimit(paneId: string, lim: LimitInfo) {
   const hitAt = performance.now();
   const timer = window.setTimeout(() => fire(paneId, hitAt), Math.max(0, wait));
   scheduled.set(paneId, { resetAt: lim.resetAt, timer, hitAt });
-  toast(`${agentName(s, p)} hit its usage limit — Imterm will continue it at ${lim.label}. Turn this off in Settings → Agents.`, "info");
+  toast(`${agentName(s, p)} hit its usage limit — Termium will continue it at ${lim.label}. Turn this off in Settings → Agents.`, "info");
 }
 
 function fire(paneId: string, hitAt: number) {

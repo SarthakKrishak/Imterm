@@ -1,13 +1,13 @@
 <#
-  "Open in Imterm" in the Windows 11 right-click menu (not only under "Show more options").
+  "Open in Termium" in the Windows 11 right-click menu (not only under "Show more options").
 
   Windows 11 lists only packaged IExplorerCommand handlers in its main menu, so this
-  builds a tiny sparse package around imterm_shell.dll, signs it and registers it with
-  Imterm's install folder as the external location. The submenu shows exactly what Imterm's
+  builds a tiny sparse package around termium_shell.dll, signs it and registers it with
+  Termium's install folder as the external location. The submenu shows exactly what Termium's
   Settings → Integrations switch writes, so that switch keeps controlling both menus.
 
-  Production (with the code-signing certificate Imterm ships with):
-    scripts\explorer-menu.ps1 -Install -InstallDir "C:\...\Imterm" -Pfx sign.pfx -PfxPassword (Read-Host -AsSecureString)
+  Production (with the code-signing certificate Termium ships with):
+    scripts\explorer-menu.ps1 -Install -InstallDir "C:\...\Termium" -Pfx sign.pfx -PfxPassword (Read-Host -AsSecureString)
 
   Development on this PC (creates a local signing certificate the first time; that step
   needs an elevated PowerShell, because Windows only installs packages whose signer the
@@ -30,8 +30,8 @@ param(
   [Parameter(ParameterSetName = 'Status')] [switch]$Status
 )
 $ErrorActionPreference = 'Stop'
-$PackageName = 'Imterm.ExplorerMenu'
-$DevSubject = 'CN=Imterm Dev (Local)'
+$PackageName = 'Termium.ExplorerMenu'
+$DevSubject = 'CN=Termium Dev (Local)'
 $root = Split-Path -Parent $PSScriptRoot
 
 function Get-SdkTool([string]$name) {
@@ -71,15 +71,15 @@ if ($Uninstall) {
 
 # ── Install ──
 $InstallDir = (Resolve-Path $InstallDir).Path
-foreach ($f in 'imterm.exe', 'imterm_shell.dll') {
-  if (-not (Test-Path (Join-Path $InstallDir $f))) { throw "$f not found in $InstallDir. Build it first: pnpm tauri build --no-bundle, then cargo build --release -p imterm-shell-ext (in src-tauri)." }
+foreach ($f in 'termium.exe', 'termium_shell.dll') {
+  if (-not (Test-Path (Join-Path $InstallDir $f))) { throw "$f not found in $InstallDir. Build it first: pnpm tauri build --no-bundle, then cargo build --release -p termium-shell-ext (in src-tauri)." }
 }
 if (-not $Pfx -and -not $DevCert) { throw 'Choose how to sign: -Pfx <certificate.pfx> for releases, or -DevCert on a development PC.' }
 
 if ($DevCert) {
   $cert = Get-DevCert
   if (-not $cert) {
-    $cert = New-SelfSignedCertificate -Type Custom -Subject $DevSubject -KeyUsage DigitalSignature -FriendlyName 'Imterm Explorer menu (local development)' `
+    $cert = New-SelfSignedCertificate -Type Custom -Subject $DevSubject -KeyUsage DigitalSignature -FriendlyName 'Termium Explorer menu (local development)' `
       -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddYears(2) `
       -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
     "Created a local signing certificate: $($cert.Thumbprint)"
@@ -88,7 +88,7 @@ if ($DevCert) {
   if (-not $trusted) {
     $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     if (-not $isAdmin) { throw 'Trusting the local certificate needs an elevated PowerShell (once). Re-run this command as administrator.' }
-    $cer = Join-Path $env:TEMP 'imterm-dev-signing.cer'
+    $cer = Join-Path $env:TEMP 'termium-dev-signing.cer'
     Export-Certificate -Cert $cert -FilePath $cer | Out-Null
     Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
     Remove-Item $cer
@@ -103,7 +103,7 @@ if ($DevCert) {
 $conf = Get-Content (Join-Path $root 'src-tauri\tauri.conf.json') -Raw | ConvertFrom-Json
 $version = "$($conf.version).0"
 
-$stage = Join-Path $env:TEMP "imterm-explorer-menu-$(Get-Random)"
+$stage = Join-Path $env:TEMP "termium-explorer-menu-$(Get-Random)"
 New-Item -ItemType Directory -Force (Join-Path $stage 'Assets') | Out-Null
 $manifest = Get-Content (Join-Path $root 'src-tauri\windows\explorer-menu\AppxManifest.xml') -Raw
 $manifest = $manifest.Replace('__PUBLISHER__', [Security.SecurityElement]::Escape($publisher)).Replace('__VERSION__', $version)
@@ -112,7 +112,7 @@ foreach ($a in 'StoreLogo.png', 'Square150x150Logo.png', 'Square44x44Logo.png') 
   Copy-Item (Join-Path $root "src-tauri\icons\$a") (Join-Path $stage "Assets\$a")
 }
 
-$msix = Join-Path $env:TEMP 'Imterm.ExplorerMenu.msix'
+$msix = Join-Path $env:TEMP 'Termium.ExplorerMenu.msix'
 $out = & (Get-SdkTool 'makeappx.exe') pack /d $stage /p $msix /nv /o 2>&1
 if ($LASTEXITCODE) { throw "makeappx failed:`n$(($out | Select-String 'error') -join "`n")" }
 if ($DevCert) {
@@ -127,5 +127,5 @@ Get-AppxPackage -Name $PackageName -ErrorAction SilentlyContinue | Remove-AppxPa
 Add-AppxPackage -Path $msix -ExternalLocation $InstallDir
 Remove-Item $stage -Recurse -Force
 Remove-Item $msix -Force
-"Installed. Right-click a folder (or inside one) in Explorer: 'Open in Imterm' is in the main menu."
+"Installed. Right-click a folder (or inside one) in Explorer: 'Open in Termium' is in the main menu."
 'If an Explorer window was already open, open a new one to see it.'

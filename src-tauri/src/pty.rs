@@ -234,7 +234,7 @@ impl PtyState {
             cmd.cwd(c);
         }
         // Fresh environment from the registry, minus markers inherited from whatever
-        // launched Imterm (see winenv.rs). This is what keeps colours on in agents.
+        // launched Termium (see winenv.rs). This is what keeps colours on in agents.
         let (fresh, inherited_junk) = crate::winenv::fresh_env();
         for k in &inherited_junk {
             cmd.env_remove(k);
@@ -244,10 +244,10 @@ impl PtyState {
         }
         cmd.env("TERM", "xterm-256color");
         cmd.env("COLORTERM", "truecolor");
-        cmd.env("TERM_PROGRAM", "Imterm");
+        cmd.env("TERM_PROGRAM", "Termium");
         cmd.env("TERM_PROGRAM_VERSION", env!("CARGO_PKG_VERSION"));
-        cmd.env("IMTERM", "1");
-        cmd.env("IMTERM_PANE_ID", id.to_string());
+        cmd.env("TERMIUM", "1");
+        cmd.env("TERMIUM_PANE_ID", id.to_string());
         for (k, v) in &a.env {
             cmd.env(k, v);
         }

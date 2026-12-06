@@ -72,7 +72,7 @@ function ChangesInner() {
     setSel(null);
     last.current = "";
     load();
-    // Polls only while Imterm is in front; coming back refreshes on the next tick.
+    // Polls only while Termium is in front; coming back refreshes on the next tick.
     const t = setInterval(() => { if (get().windowFocused) load(); }, 3000);
     return () => clearInterval(t);
   }, [load]);

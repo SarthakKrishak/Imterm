@@ -30,7 +30,7 @@ async function redis(command: (string | number)[]): Promise<unknown> {
   return ((await res.json()) as { result: unknown }).result;
 }
 
-// Link previews, crawlers, scripts and uptime checks aren't people downloading Imterm.
+// Link previews, crawlers, scripts and uptime checks aren't people downloading Termium.
 const NOT_A_PERSON = /bot|crawl|spider|slurp|preview|facebookexternalhit|embed|curl|wget|python|go-http|java\/|okhttp|axios|node-fetch|undici|headless|lighthouse|monitor|uptime|scan/i;
 
 export function isPerson(userAgent: string | null): boolean {

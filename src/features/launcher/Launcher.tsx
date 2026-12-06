@@ -3,6 +3,8 @@ import { ChevronDown, FolderPlus, GitBranch } from "lucide-react";
 import { useStore, setUi, activeSpace } from "@/state/store";
 import * as A from "@/state/actions";
 import { api } from "@/lib/api";
+import { LocalModelChip } from "@/features/models/LocalModels";
+import type { Provider } from "@/types";
 import { AgentGlyph, ShellGlyph } from "@/ui/icons";
 import { Kbd, Segmented, Switch } from "@/ui/primitives";
 
@@ -21,15 +23,18 @@ function LauncherInner({ x, y }: { x: number; y: number }) {
   const isRepo = useStore((s) => !!s.git[s.activeSpaceId]?.isRepo);
   const spaceName = useStore((s) => activeSpace(s)?.name);
   const defaultProvider = useStore((s) => s.settings.defaultProvider);
-  const model = useStore((s) => s.settings.openrouterModel);
+  const orModel = useStore((s) => s.settings.openrouterModel);
+  const localModel = useStore((s) => s.settings.ollamaModel);
   const [worktree, setWorktree] = useState(false);
   const [sel, setSel] = useState(0);
   const [showMore, setShowMore] = useState(false);
-  const [provider, setProvider] = useState<"account" | "openrouter">(defaultProvider);
+  const [provider, setProvider] = useState<Provider>(defaultProvider);
   const [orReady, setOrReady] = useState<boolean | null>(null);
   useEffect(() => { api.openrouterStatus().then((st) => setOrReady(st.configured)).catch(() => setOrReady(false)); }, []);
   const onOR = provider === "openrouter";
-  const blocked = (id: string) => onOR && !A.OPENROUTER_AGENTS.includes(id);
+  const onLocal = provider === "ollama";
+  const model = onLocal ? localModel : orModel;
+  const blocked = (id: string) => (onOR && !A.OPENROUTER_AGENTS.includes(id)) || (onLocal && !A.LOCAL_AGENTS.includes(id));
 
   const items = useMemo<Item[]>(() => {
     const installed = agents.filter((a) => a.installed);
@@ -40,7 +45,7 @@ function LauncherInner({ x, y }: { x: number; y: number }) {
       section: "Agents",
       run: () => {
         if (blocked(a.id)) return;
-        const opts = { provider, model: onOR ? model : undefined } as const;
+        const opts = { provider, model: provider === "account" ? undefined : model };
         if (worktree && isRepo) A.newWorktreeAgent(a.id, undefined, opts);
         else A.launchAgent(a.id, opts);
       },
@@ -49,7 +54,7 @@ function LauncherInner({ x, y }: { x: number; y: number }) {
           <AgentGlyph id={a.id} size={18} />
           <span className="mi-main">
             <span className="mi-title">{a.name}</span>
-            <span className="mi-sub">{!a.installed ? "Not installed · click to install" : blocked(a.id) ? "Not available on OpenRouter" : onOR ? `on ${model || "OpenRouter"}` : a.command}</span>
+            <span className="mi-sub">{!a.installed ? "Not installed · click to install" : blocked(a.id) ? (onLocal ? "Can't run on local models" : "Not available on OpenRouter") : provider !== "account" ? `on ${model || (onLocal ? "a local model" : "OpenRouter")}` : a.command}</span>
           </span>
         </>
       ),
@@ -113,7 +118,7 @@ function LauncherInner({ x, y }: { x: number; y: number }) {
         })}
         <div className="launcher-run">
           <span className="lr-label">Run on</span>
-          <Segmented<"account" | "openrouter">
+          <Segmented<Provider>
             value={provider}
             onChange={(v) => {
               if (v === "openrouter" && orReady === false) {
@@ -122,17 +127,18 @@ function LauncherInner({ x, y }: { x: number; y: number }) {
               }
               setProvider(v);
             }}
-            options={[{ value: "account", label: "Your account" }, { value: "openrouter", label: "OpenRouter" }]}
+            options={[{ value: "account", label: "Account" }, { value: "openrouter", label: "OpenRouter" }, { value: "ollama", label: "Local" }]}
           />
           {onOR && (
-            <button className="model-chip" onClick={() => setUi({ modelPicker: true })} data-tip="Change model">
+            <button className="model-chip" onClick={() => setUi({ modelPicker: true })}>
               <span>{model || "Choose model"}</span> <ChevronDown size={12} />
             </button>
           )}
+          {onLocal && <LocalModelChip />}
         </div>
         <div className="launcher-foot">
           <span className="lf-where">Starts in <b>{spaceName}</b></span>
-          <label className={isRepo ? "" : "disabled"} data-tip={isRepo ? "Each agent gets its own branch and folder" : "This space isn't a git repository"}>
+          <label className={isRepo ? "" : "disabled"} data-tip={isRepo ? undefined : "This space isn't a git repository"}>
             <GitBranch size={14} />
             <span>Worktree</span>
             <Switch on={worktree && isRepo} disabled={!isRepo} onChange={setWorktree} label="Start in a new git worktree" />

@@ -29,7 +29,7 @@ export function PromptDialog() {
   };
   return (
     <>
-      <div className="scrim dim" onMouseDown={close} />
+      <div className="scrim dim stacked" onMouseDown={close} />
       <div className="dialog anim-pop" role="dialog" aria-modal aria-label={req.title} onKeyDown={(e) => e.key === "Escape" && close()}>
         <div className="dialog-title">{req.title}</div>
         {req.message && <div className="dialog-desc">{req.message}</div>}
@@ -56,8 +56,8 @@ export function ContextMenu() {
   const style = { left: Math.min(menu.x, window.innerWidth - W - 8), top: Math.min(menu.y, window.innerHeight - h - 8), width: W };
   return (
     <>
-      <div className="scrim" onMouseDown={() => setUi({ menu: null })} onContextMenu={(e) => { e.preventDefault(); setUi({ menu: null }); }} />
-      <div className="menu anim-menu" style={style} role="menu">
+      <div className="scrim ctx" onMouseDown={() => setUi({ menu: null })} onContextMenu={(e) => { e.preventDefault(); setUi({ menu: null }); }} />
+      <div className="menu ctx anim-menu" style={style} role="menu">
         {menu.items.map((it, i) =>
           it.separator ? <div key={i} className="menu-sep" /> : (
             <button key={i} role="menuitem" className={`menu-item ${it.danger ? "danger" : ""}`} disabled={it.disabled}

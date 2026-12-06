@@ -14,16 +14,16 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 /**
  * Release notes come from the app (src/lib/releases.ts, synced to src/releases.json by
  * scripts/sync-releases.mjs), so the site can't drift from what the app says:
- *   %IMTERM_VERSION% / %IMTERM_VERSION_SHORT%  →  "0.2.0" / "0.2"
+ *   %TERMIUM_VERSION% / %TERMIUM_VERSION_SHORT%  →  "0.2.0" / "0.2"
  *   <!-- releases -->                          →  the Releases page's list, as plain HTML
  * and, from src/installer.json (written by scripts/release.ps1):
- *   %IMTERM_INSTALLER% / %IMTERM_SHA256%       →  the installer's file name and checksum
+ *   %TERMIUM_INSTALLER% / %TERMIUM_SHA256%       →  the installer's file name and checksum
  */
 function releaseNotes(): Plugin {
   const list = RELEASES.map((r, i) => `
           <article class="rel" id="v${esc(r.version)}">
             <header class="rel-head">
-              <h2><a href="#v${esc(r.version)}">Imterm ${esc(r.version)}</a></h2>
+              <h2><a href="#v${esc(r.version)}">Termium ${esc(r.version)}</a></h2>
               ${i === 0 ? '<span class="rel-badge mono">Latest</span>' : ""}
               <span class="rel-date mono">${esc(r.date)}</span>
             </header>
@@ -32,13 +32,13 @@ function releaseNotes(): Plugin {
             </ul>
           </article>`).join("\n");
   return {
-    name: "imterm-release-notes",
+    name: "termium-release-notes",
     transformIndexHtml(html) {
       return html
-        .replaceAll("%IMTERM_VERSION_SHORT%", latest.version.split(".").slice(0, 2).join("."))
-        .replaceAll("%IMTERM_VERSION%", latest.version)
-        .replaceAll("%IMTERM_INSTALLER%", esc(installer.file))
-        .replaceAll("%IMTERM_SHA256%", esc(installer.sha256))
+        .replaceAll("%TERMIUM_VERSION_SHORT%", latest.version.split(".").slice(0, 2).join("."))
+        .replaceAll("%TERMIUM_VERSION%", latest.version)
+        .replaceAll("%TERMIUM_INSTALLER%", esc(installer.file))
+        .replaceAll("%TERMIUM_SHA256%", esc(installer.sha256))
         .replace("<!-- releases -->", list);
     },
   };

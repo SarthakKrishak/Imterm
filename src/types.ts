@@ -54,7 +54,7 @@ export interface PaneInfo {
   usage?: { tokens: number; output: number; planPercent?: number; planResetsAt?: number };
   /** true once the agent has worked at least once: only then is there a conversation to resume */
   used?: boolean;
-  /** Set while this pane runs Imterm's installer for that agent (not saved in the session). */
+  /** Set while this pane runs Termium's installer for that agent (not saved in the session). */
   installAgent?: string;
 }
 
@@ -126,6 +126,10 @@ export interface Settings {
   restoreSession: boolean;
   confirmCloseWorking: boolean;
   sidebarWidth: number;
+  /** Width of the Code view in pixels. */
+  codeWidth: number;
+  /** The Code view opens each file as an agent edits it. */
+  codeFollow: boolean;
   /** Sidebar sections the user folded ("spaces"). */
   sidebarCollapsed: string[];
   webgl: boolean;
@@ -133,14 +137,16 @@ export interface Settings {
   showStatusBar: boolean;
   settingsVersion?: number;
   onboarded: boolean;
-  /** The Imterm version whose "What's new" the user has seen ("" before the first one). */
+  /** The Termium version whose "What's new" the user has seen ("" before the first one). */
   lastSeenVersion: string;
   explorerMenu: boolean;
   clipboardHistory: boolean;
   clipboardMax: number;
   autoCheckpoint: boolean;
   openrouterModel: string;
-  defaultProvider: "account" | "openrouter";
+  defaultProvider: Provider;
+  /** Local model (Ollama) agents start on when the provider is "ollama". */
+  ollamaModel: string;
   customAgents: CustomAgent[];
 }
 
@@ -159,7 +165,7 @@ export interface ClipItem {
   id: string;
   text: string;
   at: number;
-  source: "imterm" | "windows";
+  source: "termium" | "windows";
   pinned?: boolean;
 }
 
@@ -187,6 +193,25 @@ export interface KeyStatus {
   error?: string | null;
 }
 
+/** Where an agent's model runs: its own login, OpenRouter, or a local model through Ollama. */
+export type Provider = "account" | "openrouter" | "ollama";
+
+export interface LocalModel {
+  name: string;
+  size: number;
+  family?: string | null;
+  params?: string | null;
+  quant?: string | null;
+  modified?: string | null;
+}
+export interface OllamaStatus {
+  installed: boolean;
+  path?: string | null;
+  running: boolean;
+  version?: string | null;
+  models: LocalModel[];
+}
+
 export interface OrModel {
   id: string;
   name: string;
@@ -195,7 +220,7 @@ export interface OrModel {
   completionPrice?: number | null;
 }
 
-/** Imterm's resource usage (backend: src-tauri/src/usage.rs). CPU is % of the whole machine. */
+/** Termium's resource usage (backend: src-tauri/src/usage.rs). CPU is % of the whole machine. */
 export interface UsageProc {
   pid: number;
   name: string;
@@ -218,8 +243,8 @@ export interface Usage {
   systemCpu: number;
   systemMemUsed: number;
   systemMemTotal: number;
-  imtermCpu: number;
-  imtermMem: number;
+  termiumCpu: number;
+  termiumMem: number;
   procs: number;
   threads: number;
   groups: UsageGroup[];

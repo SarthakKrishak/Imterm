@@ -1,11 +1,11 @@
-//! "Open in Imterm" in the Windows 11 right-click menu.
+//! "Open in Termium" in the Windows 11 right-click menu.
 //!
 //! Windows 11 shows only packaged `IExplorerCommand` handlers in its main context menu;
 //! classic registry verbs land under "Show more options". This DLL is that handler. It's
 //! registered through a sparse package (see `windows/explorer-menu/`), runs in a COM
 //! surrogate process (never inside Explorer), and has no list of its own: it shows exactly
-//! the entries Imterm writes for the classic menu under
-//! `HKCU\Software\Classes\Directory\shell\Imterm`, so the Settings switch controls both.
+//! the entries Termium writes for the classic menu under
+//! `HKCU\Software\Classes\Directory\shell\Termium`, so the Settings switch controls both.
 
 #![allow(non_snake_case)]
 
@@ -22,18 +22,18 @@ use winreg::enums::HKEY_CURRENT_USER;
 use winreg::RegKey;
 
 /// Must match the Clsid in `windows/explorer-menu/AppxManifest.xml`.
-pub const CLSID_OPEN_IN_IMTERM: GUID = GUID::from_u128(0xb0def46b_e189_4a1f_a3c4_8b1d078e2fab);
+pub const CLSID_OPEN_IN_TERMIUM: GUID = GUID::from_u128(0xb0def46b_e189_4a1f_a3c4_8b1d078e2fab);
 
-const MENU_KEY: &str = r"Software\Classes\Directory\shell\Imterm";
+const MENU_KEY: &str = r"Software\Classes\Directory\shell\Termium";
 
-/// One entry of Imterm's menu: label and the exact command the classic menu runs.
+/// One entry of Termium's menu: label and the exact command the classic menu runs.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MenuEntry {
     pub label: String,
     pub command: String,
 }
 
-/// The entries Imterm wrote, in its order (agents first, then "Terminal").
+/// The entries Termium wrote, in its order (agents first, then "Terminal").
 pub fn read_entries() -> Vec<MenuEntry> {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     let Ok(shell) = hkcu.open_subkey(format!(r"{MENU_KEY}\shell")) else { return vec![] };
@@ -49,14 +49,14 @@ pub fn read_entries() -> Vec<MenuEntry> {
         .collect()
 }
 
-/// Imterm's icon as `path,index` (the registry stores it quoted).
+/// Termium's icon as `path,index` (the registry stores it quoted).
 fn read_icon() -> Option<String> {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     let v: String = hkcu.open_subkey(MENU_KEY).ok()?.get_value("Icon").ok()?;
     Some(v.replace('"', ""))
 }
 
-/// Split `"C:\…\imterm.exe" --open "%V\." --agent x` into the program and the rest, with
+/// Split `"C:\…\termium.exe" --open "%V\." --agent x` into the program and the rest, with
 /// `%V` replaced by the folder.
 pub fn build_command(command: &str, folder: &str) -> Option<(String, String)> {
     if folder.contains('"') {
@@ -88,14 +88,14 @@ fn folder_of(items: Ref<IShellItemArray>) -> Option<String> {
     }
 }
 
-// ── "Open in Imterm ▸" ──────────────────────────────────────────────────────
+// ── "Open in Termium ▸" ──────────────────────────────────────────────────────
 
 #[implement(IExplorerCommand)]
 struct RootCommand;
 
 impl IExplorerCommand_Impl for RootCommand_Impl {
     fn GetTitle(&self, _: Ref<IShellItemArray>) -> windows_core::Result<PWSTR> {
-        dup("Open in Imterm")
+        dup("Open in Termium")
     }
     fn GetIcon(&self, _: Ref<IShellItemArray>) -> windows_core::Result<PWSTR> {
         read_icon().map(|i| dup(&i)).unwrap_or_else(|| Err(E_NOTIMPL.into()))
@@ -104,10 +104,10 @@ impl IExplorerCommand_Impl for RootCommand_Impl {
         Err(E_NOTIMPL.into())
     }
     fn GetCanonicalName(&self) -> windows_core::Result<GUID> {
-        Ok(CLSID_OPEN_IN_IMTERM)
+        Ok(CLSID_OPEN_IN_TERMIUM)
     }
     fn GetState(&self, _: Ref<IShellItemArray>, _: BOOL) -> windows_core::Result<u32> {
-        // Hidden when the menu is turned off in Imterm's settings (no entries written).
+        // Hidden when the menu is turned off in Termium's settings (no entries written).
         Ok(if read_entries().is_empty() { ECS_HIDDEN.0 as u32 } else { ECS_ENABLED.0 as u32 })
     }
     fn Invoke(&self, _: Ref<IShellItemArray>, _: Ref<IBindCtx>) -> windows_core::Result<()> {
@@ -236,7 +236,7 @@ pub unsafe extern "system" fn DllGetClassObject(clsid: *const GUID, riid: *const
         return E_POINTER;
     }
     *ppv = std::ptr::null_mut();
-    if *clsid != CLSID_OPEN_IN_IMTERM {
+    if *clsid != CLSID_OPEN_IN_TERMIUM {
         return CLASS_E_CLASSNOTAVAILABLE;
     }
     let factory: IClassFactory = Factory.into();
@@ -255,12 +255,12 @@ mod tests {
 
     #[test]
     fn command_substitution() {
-        let c = r#""C:\Apps\Imterm\imterm.exe" --open "%V\." --agent claude"#;
+        let c = r#""C:\Apps\Termium\termium.exe" --open "%V\." --agent claude"#;
         let (exe, args) = build_command(c, r"E:\code\web").unwrap();
-        assert_eq!(exe, r"C:\Apps\Imterm\imterm.exe");
+        assert_eq!(exe, r"C:\Apps\Termium\termium.exe");
         assert_eq!(args, r#"--open "E:\code\web\." --agent claude"#);
         assert!(build_command(c, r#"E:\bad"name"#).is_none());
-        assert!(build_command("imterm.exe --open x", "E:\\x").is_none());
+        assert!(build_command("termium.exe --open x", "E:\\x").is_none());
     }
 
     #[test]
@@ -268,14 +268,14 @@ mod tests {
         // SAFETY: plain COM activation through our own exports.
         unsafe {
             let mut f: *mut c_void = std::ptr::null_mut();
-            assert_eq!(DllGetClassObject(&CLSID_OPEN_IN_IMTERM, &IClassFactory::IID, &mut f), S_OK);
+            assert_eq!(DllGetClassObject(&CLSID_OPEN_IN_TERMIUM, &IClassFactory::IID, &mut f), S_OK);
             let factory = IClassFactory::from_raw(f);
             let cmd: IExplorerCommand = factory.CreateInstance(None).unwrap();
             assert_eq!(cmd.GetFlags().unwrap(), ECF_HASSUBCOMMANDS.0 as u32);
             let title = cmd.GetTitle(None).unwrap();
-            assert_eq!(title.to_string().unwrap(), "Open in Imterm");
+            assert_eq!(title.to_string().unwrap(), "Open in Termium");
             CoTaskMemFree(Some(title.0 as *const c_void));
-            // The submenu lists whatever Imterm wrote to the registry, in order.
+            // The submenu lists whatever Termium wrote to the registry, in order.
             let n = read_entries().len();
             let e = cmd.EnumSubCommands().unwrap();
             let mut got = 0;

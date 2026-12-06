@@ -1,0 +1,422 @@
+// The Code view: the active space's files beside its terminals, updating live as agents edit.
+//
+// Loaded on demand (React.lazy in App), so CodeMirror costs nothing until it's opened. While
+// open, the backend watches only this space with Windows change notifications (code.rs); closing
+// the view stops the watcher. Files an agent changes reload in place with the changed lines
+// highlighted; with Follow on, the view opens each file as it's edited.
+
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { ChevronRight, CircleDot, FileCode2, FilePlus2, Folder, FolderOpen, Maximize2, Minimize2, Search, X, Radio } from "lucide-react";
+import { useStore, setUi, get, toast, activeSpace } from "@/state/store";
+import * as A from "@/state/actions";
+import { api } from "@/lib/api";
+import { fuzzyScore } from "@/lib/util";
+import { IconButton, Kbd } from "@/ui/primitives";
+import { createEditor, languageLabel, type Editor, type EditorState } from "./editor";
+
+type Entry = { name: string; path: string; dir: boolean };
+type Tab = {
+  path: string;
+  state: EditorState | null;
+  /** On-disk write time when last read or saved: a save checks it. */
+  mtime: number;
+  dirty: boolean;
+  /** Changed on disk while you had unsaved edits. */
+  conflict: boolean;
+  note?: string; // binary or too large
+};
+type Edit = { path: string; kind: string; at: number; count: number };
+
+const base = (p: string) => p.slice(p.lastIndexOf("/") + 1);
+const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
+const ago = (t: number, now: number) => {
+  const s = Math.max(0, Math.round((now - t) / 1000));
+  return s < 5 ? "now" : s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m` : `${Math.floor(s / 3600)}h`;
+};
+const STATUS_CLASS: Record<string, string> = { M: "m", A: "a", "?": "a", D: "d", R: "r" };
+
+export default function CodeView() {
+  const space = useStore((s) => activeSpace(s));
+  if (!space) return null;
+  // A new space starts a fresh view (its own watcher, tree and tabs).
+  return <CodeViewInner key={space.path} root={space.path} name={space.name} />;
+}
+
+function CodeViewInner({ root, name }: { root: string; name: string }) {
+  const width = useStore((s) => s.settings.codeWidth);
+  const follow = useStore((s) => s.settings.codeFollow);
+  const [max, setMax] = useState(false);
+  const [tabs, setTabs] = useState<Tab[]>([]);
+  const [active, setActive] = useState<string | null>(null);
+  const [edits, setEdits] = useState<Edit[]>([]);
+  const [tree, setTree] = useState<Record<string, Entry[]>>({});
+  const [open, setOpen] = useState<Set<string>>(() => new Set([""]));
+  const openRef = useRef(open);
+  openRef.current = open;
+  const [git, setGit] = useState<Record<string, string>>({});
+  const [quick, setQuick] = useState(false);
+  const [now, setNow] = useState(Date.now());
+  const [cursor, setCursor] = useState("");
+  const hostRef = useRef<HTMLDivElement>(null);
+  const edRef = useRef<Editor | null>(null);
+  const tabsRef = useRef(tabs);
+  tabsRef.current = tabs;
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const ownSaves = useRef(new Map<string, number>());
+
+  const patchTab = (path: string, p: Partial<Tab>) => setTabs((ts) => ts.map((t) => (t.path === path ? { ...t, ...p } : t)));
+
+  // ── Tree ──
+  const loadDir = useCallback((rel: string) => {
+    api.codeListDir(root, rel).then((list) => setTree((t) => ({ ...t, [rel]: list }))).catch(() => {});
+  }, [root]);
+  useEffect(() => { loadDir(""); }, [loadDir]);
+  const refreshGit = useCallback(() => {
+    api.gitChanges(root).then((c) => setGit(Object.fromEntries(c.map((f) => [f.path.replace(/\\/g, "/"), f.status.trim()[0] ?? "M"])))).catch(() => setGit({}));
+  }, [root]);
+  useEffect(() => { refreshGit(); }, [refreshGit]);
+
+  // ── Editor ──
+  useEffect(() => {
+    if (!hostRef.current) return;
+    const ed = createEditor(hostRef.current, {
+      onSave: () => void save(),
+      onChange: () => { const p = activeRef.current; if (p) patchTab(p, { dirty: true }); },
+    });
+    edRef.current = ed;
+    const pos = () => {
+      const st = ed.view.state;
+      const line = st.doc.lineAt(st.selection.main.head);
+      setCursor(`Ln ${line.number}, Col ${st.selection.main.head - line.from + 1}`);
+    };
+    ed.view.dom.addEventListener("keyup", pos);
+    ed.view.dom.addEventListener("mouseup", pos);
+    return () => { ed.destroy(); edRef.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** Show a tab's state in the editor, keeping the outgoing tab's state (undo, cursor). */
+  const show = (path: string | null) => {
+    const ed = edRef.current;
+    if (!ed) return;
+    const cur = activeRef.current;
+    if (cur && cur !== path) patchTab(cur, { state: ed.view.state });
+    const t = tabsRef.current.find((x) => x.path === path);
+    if (t?.state) ed.view.setState(t.state);
+    setActive(path);
+  };
+
+  const openFile = async (path: string, opts: { line?: number; quiet?: boolean } = {}) => {
+    const ed = edRef.current;
+    if (!ed) return;
+    const existing = tabsRef.current.find((t) => t.path === path);
+    if (existing) {
+      if (activeRef.current !== path) show(path);
+      if (opts.line) reveal(opts.line);
+      return;
+    }
+    try {
+      const f = await api.codeRead(root, path);
+      const note = f.binary ? "Binary file" : f.text == null ? `Too large to open (${(f.size / 1024 / 1024).toFixed(1)} MB)` : undefined;
+      const state = f.text != null ? await ed.createState(base(path), f.text) : await ed.createState("", "");
+      const cur = activeRef.current;
+      if (cur) patchTab(cur, { state: ed.view.state });
+      const tab: Tab = { path, state, mtime: f.mtime, dirty: false, conflict: false, note };
+      setTabs((ts) => [...ts, tab]);
+      tabsRef.current = [...tabsRef.current, tab];
+      ed.view.setState(state);
+      setActive(path);
+      if (opts.line) reveal(opts.line);
+    } catch (e) {
+      if (!opts.quiet) toast(String(e), "error");
+    }
+  };
+
+  const reveal = (line: number) => {
+    const v = edRef.current?.view;
+    if (!v) return;
+    const l = v.state.doc.line(Math.min(Math.max(1, line), v.state.doc.lines));
+    v.dispatch({ selection: { anchor: l.from }, scrollIntoView: true });
+  };
+
+  const closeTab = (path: string, force = false) => {
+    const t = tabsRef.current.find((x) => x.path === path);
+    if (t?.dirty && !force) {
+      setUi({ prompt: { title: `Close ${base(path)}?`, message: "Your unsaved changes to this file will be lost.", confirmOnly: true, danger: true, confirmLabel: "Close without saving", onSubmit: () => closeTab(path, true) } });
+      return;
+    }
+    const rest = tabsRef.current.filter((x) => x.path !== path);
+    setTabs(rest);
+    tabsRef.current = rest;
+    if (activeRef.current === path) {
+      const next = rest[rest.length - 1]?.path ?? null;
+      setActive(null);
+      activeRef.current = null;
+      if (next) show(next);
+      else edRef.current?.view.setState(edRef.current.view.state.update({ changes: { from: 0, to: edRef.current.view.state.doc.length, insert: "" } }).state);
+    }
+  };
+
+  async function save(force = false) {
+    const ed = edRef.current;
+    const path = activeRef.current;
+    const t = tabsRef.current.find((x) => x.path === path);
+    if (!ed || !path || !t || t.note) return;
+    try {
+      ownSaves.current.set(path, Date.now());
+      const mtime = await api.codeWrite(root, path, ed.view.state.doc.toString(), force ? null : t.mtime);
+      patchTab(path, { mtime, dirty: false, conflict: false, state: ed.view.state });
+    } catch (e) {
+      ownSaves.current.delete(path);
+      if (String(e).includes("changed-on-disk")) {
+        patchTab(path, { conflict: true });
+        setUi({
+          prompt: {
+            title: `${base(path)} changed on disk`,
+            message: "An agent (or another program) saved this file after you opened it. Overwrite their version with yours?",
+            confirmOnly: true, danger: true, confirmLabel: "Overwrite",
+            onSubmit: () => void save(true),
+          },
+        });
+      } else toast(String(e), "error");
+    }
+  }
+
+  // ── Live changes ──
+  useEffect(() => {
+    void api.codeWatch(root).catch((e) => toast(String(e), "error"));
+    let gitTimer = 0;
+    const un = listen<{ root: string; changes: { path: string; kind: string }[] }>("code-changed", async ({ payload }) => {
+      if (payload.root !== root) return;
+      const at = Date.now();
+      const mine = (p: string) => at - (ownSaves.current.get(p) ?? 0) < 1500;
+      const changes = payload.changes.filter((c) => !mine(c.path));
+      if (!changes.length) return;
+      setEdits((list) => {
+        const out = [...list];
+        for (const c of changes) {
+          const i = out.findIndex((e) => e.path === c.path);
+          const prev = i >= 0 ? out.splice(i, 1)[0] : null;
+          out.unshift({ path: c.path, kind: prev?.kind === "create" && c.kind === "write" ? "create" : c.kind, at, count: (prev?.count ?? 0) + 1 });
+        }
+        return out.slice(0, 60);
+      });
+      // New or removed files: refresh the folders that are showing them.
+      const dirs = new Set(changes.filter((c) => c.kind !== "write").map((c) => dirOf(c.path)));
+      for (const d of dirs) if (openRef.current.has(d)) loadDir(d);
+      clearTimeout(gitTimer);
+      gitTimer = window.setTimeout(refreshGit, 800);
+
+      const ed = edRef.current;
+      for (const c of changes) {
+        const t = tabsRef.current.find((x) => x.path === c.path);
+        if (!t || !ed) continue;
+        if (c.kind === "remove") { patchTab(c.path, { note: "Deleted on disk" }); continue; }
+        if (t.dirty) { patchTab(c.path, { conflict: true }); continue; }
+        try {
+          const f = await api.codeRead(root, c.path);
+          if (f.text == null) continue;
+          const st = activeRef.current === c.path ? ed.view.state : t.state;
+          if (!st) continue;
+          const r = ed.applyExternal(st, f.text);
+          patchTab(c.path, { state: r?.state ?? st, mtime: f.mtime, conflict: false });
+        } catch { /* gone again */ }
+      }
+      // Follow: open the most recent edited text file, at the change.
+      if (get().settings.codeFollow) {
+        const latest = changes.find((c) => c.kind !== "remove");
+        if (latest) {
+          const isOpen = tabsRef.current.some((t) => t.path === latest.path);
+          if (!isOpen) await openFile(latest.path, { quiet: true });
+          else if (activeRef.current !== latest.path) show(latest.path);
+        }
+      }
+    });
+    const tick = window.setInterval(() => setNow(Date.now()), 5000);
+    return () => {
+      un.then((f) => f());
+      clearInterval(tick);
+      clearTimeout(gitTimer);
+      void api.codeUnwatch();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [root]);
+
+  // ── Resize ──
+  const startResize = (e: RPointerEvent) => {
+    e.preventDefault();
+    const x0 = e.clientX;
+    const w0 = width;
+    document.body.classList.add("resizing-col");
+    const move = (ev: PointerEvent) => A.updateSettings({ codeWidth: Math.round(Math.min(window.innerWidth - 420, Math.max(380, w0 + (x0 - ev.clientX)))) });
+    const up = () => {
+      document.body.classList.remove("resizing-col");
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "p") { e.preventDefault(); setQuick(true); }
+    else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "w" && activeRef.current) { e.preventDefault(); closeTab(activeRef.current); }
+    else if (e.key === "Escape" && !(e.target as HTMLElement).closest(".cm-panels")) {
+      if (quick) setQuick(false);
+      else setUi({ code: false });
+    }
+  };
+
+  const tab = tabs.find((t) => t.path === active);
+  const toggleDir = (p: string) => {
+    setOpen((s) => {
+      const n = new Set(s);
+      if (n.has(p)) n.delete(p);
+      else { n.add(p); if (!tree[p]) loadDir(p); }
+      return n;
+    });
+  };
+
+  return (
+    <aside className={`code-view anim-panel ${max ? "max" : ""}`} style={max ? undefined : { width }} onKeyDown={onKey} aria-label="Code">
+      {!max && <div className="cv-resize" onPointerDown={startResize} />}
+      <header className="cv-head">
+        <FileCode2 size={15} className="cv-icon" />
+        <span className="cv-title">Code</span>
+        <span className="cv-space truncate">{name}</span>
+        <span className="grow" />
+        <button className={`cv-follow ${follow ? "on" : ""}`} onClick={() => A.updateSettings({ codeFollow: !follow })} aria-pressed={follow}>
+          <Radio size={13} />
+          Follow agents
+        </button>
+        <IconButton size="sm" tip="Go to file|Ctrl+P" onClick={() => setQuick(true)}><Search size={15} /></IconButton>
+        <IconButton size="sm" tip={max ? "Restore" : "Maximise"} onClick={() => setMax(!max)}>{max ? <Minimize2 size={14} /> : <Maximize2 size={14} />}</IconButton>
+        <IconButton size="sm" tip="Close|Ctrl+Shift+I" onClick={() => setUi({ code: false })}><X size={15} /></IconButton>
+      </header>
+      <div className="cv-body">
+        <nav className="cv-side">
+          <div className="cv-section">
+            <div className="cv-section-head">Edited <span className="count">{edits.length || ""}</span></div>
+            {!edits.length && <div className="cv-empty">Files agents change show up here as they're written.</div>}
+            {edits.slice(0, 12).map((e) => (
+              <button key={e.path} className={`cv-edit ${e.path === active ? "active" : ""}`} onClick={() => void openFile(e.path)}>
+                {e.kind === "create" ? <FilePlus2 size={13} className="k-a" /> : e.kind === "remove" ? <X size={13} className="k-d" /> : <CircleDot size={13} className="k-m" />}
+                <span className="cv-edit-name truncate">{base(e.path)}</span>
+                <span className="cv-edit-dir truncate">{dirOf(e.path)}</span>
+                <span className="cv-edit-time">{ago(e.at, now)}</span>
+              </button>
+            ))}
+          </div>
+          <div className="cv-section grow-section">
+            <div className="cv-section-head">Files</div>
+            <div className="cv-tree">
+              <TreeLevel rel="" depth={0} tree={tree} open={open} git={git} active={active} onToggle={toggleDir} onOpen={(p) => void openFile(p)} />
+            </div>
+          </div>
+        </nav>
+        <main className="cv-main">
+          <div className="cv-tabs" role="tablist">
+            {tabs.map((t) => (
+              <div key={t.path} role="tab" aria-selected={t.path === active} className={`cv-tab ${t.path === active ? "active" : ""} ${t.conflict ? "conflict" : ""}`}
+                onMouseDown={(e) => { if (e.button === 1) { e.preventDefault(); closeTab(t.path); } else if (e.button === 0) show(t.path); }}>
+                <span className="truncate">{base(t.path)}</span>
+                {t.dirty ? <span className="cv-dirty" /> : null}
+                <button className="cv-tab-x" aria-label="Close" onMouseDown={(e) => e.stopPropagation()} onClick={() => closeTab(t.path)}><X size={11} /></button>
+              </div>
+            ))}
+          </div>
+          <div className="cv-editor-wrap">
+            <div className="cv-editor" ref={hostRef} style={{ visibility: tab && !tab.note ? "visible" : "hidden" }} />
+            {!tab && (
+              <div className="cv-placeholder">
+                <FileCode2 size={28} />
+                <div className="cv-ph-title">Watch agents work</div>
+                <div className="cv-ph-desc">Open a file from the tree, or press <Kbd keys="Ctrl+P" />. With <b>Follow agents</b> on, each file opens here the moment an agent writes it, with the new lines highlighted.</div>
+              </div>
+            )}
+            {tab?.note && <div className="cv-placeholder"><div className="cv-ph-title">{tab.note}</div></div>}
+          </div>
+          <footer className="cv-status">
+            {tab ? (
+              <>
+                <span className="truncate mono">{tab.path}</span>
+                {tab.conflict && <span className="cv-warn">Changed on disk</span>}
+                <span className="grow" />
+                <span>{cursor}</span>
+                <span>{languageLabel(base(tab.path))}</span>
+                <span>{tab.dirty ? "Unsaved · Ctrl+S" : "Saved"}</span>
+              </>
+            ) : <span className="muted">{root}</span>}
+          </footer>
+        </main>
+      </div>
+      {quick && <QuickOpen root={root} onClose={() => setQuick(false)} onPick={(p) => { setQuick(false); void openFile(p); }} />}
+    </aside>
+  );
+}
+
+function TreeLevel({ rel, depth, tree, open, git, active, onToggle, onOpen }: {
+  rel: string; depth: number; tree: Record<string, Entry[]>; open: Set<string>; git: Record<string, string>; active: string | null;
+  onToggle: (p: string) => void; onOpen: (p: string) => void;
+}) {
+  const list = tree[rel];
+  if (!list) return <div className="cv-row muted" style={{ paddingLeft: 10 + depth * 12 }}>Loading…</div>;
+  const changedUnder = (p: string) => Object.keys(git).some((g) => g.startsWith(p + "/"));
+  return (
+    <>
+      {list.map((e) => {
+        const st = git[e.path];
+        return (
+          <div key={e.path}>
+            <button className={`cv-row ${e.path === active ? "active" : ""}`} style={{ paddingLeft: 8 + depth * 12 }} onClick={() => (e.dir ? onToggle(e.path) : onOpen(e.path))}>
+              {e.dir ? <ChevronRight size={12} className={`cv-chev ${open.has(e.path) ? "open" : ""}`} /> : <span className="cv-chev-pad" />}
+              {e.dir ? (open.has(e.path) ? <FolderOpen size={14} className="cv-folder" /> : <Folder size={14} className="cv-folder" />) : null}
+              <span className={`truncate ${st ? `g-${STATUS_CLASS[st] ?? "m"}` : e.dir && changedUnder(e.path) ? "g-m" : ""}`}>{e.name}</span>
+              {st && <span className={`cv-git g-${STATUS_CLASS[st] ?? "m"}`}>{st === "?" ? "U" : st}</span>}
+            </button>
+            {e.dir && open.has(e.path) && <TreeLevel rel={e.path} depth={depth + 1} tree={tree} open={open} git={git} active={active} onToggle={onToggle} onOpen={onOpen} />}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+function QuickOpen({ root, onClose, onPick }: { root: string; onClose: () => void; onPick: (p: string) => void }) {
+  const [files, setFiles] = useState<string[] | null>(null);
+  const [q, setQ] = useState("");
+  const [sel, setSel] = useState(0);
+  useEffect(() => { api.codeListFiles(root).then(setFiles).catch(() => setFiles([])); }, [root]);
+  const results = useMemo(() => {
+    if (!files) return [];
+    if (!q) return files.slice(0, 60);
+    return files.map((f) => ({ f, s: fuzzyScore(q, f) })).filter((x) => x.s >= 0).sort((a, b) => b.s - a.s).slice(0, 60).map((x) => x.f);
+  }, [files, q]);
+  return (
+    <div className="cv-quick anim-pop" role="dialog" aria-label="Go to file">
+      <div className="palette-input">
+        <Search size={16} />
+        <input autoFocus placeholder="Go to file…" value={q} spellCheck={false}
+          onChange={(e) => { setQ(e.target.value); setSel(0); }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown") { e.preventDefault(); setSel((v) => Math.min(results.length - 1, v + 1)); }
+            if (e.key === "ArrowUp") { e.preventDefault(); setSel((v) => Math.max(0, v - 1)); }
+            if (e.key === "Enter" && results[sel]) onPick(results[sel]);
+            if (e.key === "Escape") { e.stopPropagation(); onClose(); }
+          }} />
+      </div>
+      <div className="palette-list">
+        {!files && <div className="palette-empty">Listing files…</div>}
+        {files && !results.length && <div className="palette-empty">No matching files</div>}
+        {results.map((f, i) => (
+          <div key={f} className={`cmd-item ${i === sel ? "sel" : ""}`} onMouseMove={() => sel !== i && setSel(i)} onMouseDown={(e) => { e.preventDefault(); onPick(f); }}>
+            <span className="ci-label">{base(f)}</span>
+            <span className="ci-detail mono">{dirOf(f)}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

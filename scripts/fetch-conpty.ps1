@@ -1,6 +1,6 @@
 <#
   Downloads Microsoft's official ConPTY package (Microsoft.Windows.Console.ConPTY on nuget.org)
-  and copies conpty.dll + OpenConsole.exe next to Imterm's exe.
+  and copies conpty.dll + OpenConsole.exe next to Termium's exe.
 
   portable-pty loads a conpty.dll found next to the exe instead of the one built into Windows.
   The newer one passes through OSC sequences (cwd, prompt marks, progress), reflows correctly
@@ -11,7 +11,7 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $vendor = Join-Path $root 'src-tauri\vendor\conpty'
-$tmp = Join-Path $env:TEMP "imterm-conpty-$(Get-Random)"
+$tmp = Join-Path $env:TEMP "termium-conpty-$(Get-Random)"
 New-Item -ItemType Directory -Force $vendor, $tmp | Out-Null
 
 $index = Invoke-RestMethod 'https://api.nuget.org/v3-flatcontainer/microsoft.windows.console.conpty/index.json'
@@ -31,4 +31,4 @@ foreach ($dir in 'debug', 'release') {
   if (Test-Path $t) { Copy-Item (Join-Path $vendor '*') $t -Force; Write-Host "  -> $t" }
 }
 Remove-Item $tmp -Recurse -Force
-Write-Host "Done. Files are in $vendor. Restart Imterm to use them."
+Write-Host "Done. Files are in $vendor. Restart Termium to use them."

@@ -1,6 +1,6 @@
-# Imterm agent installer. Runs in a visible Imterm tab so every step and prompt is seen.
+# Termium agent installer. Runs in a visible Termium tab so every step and prompt is seen.
 # The recipe variables above this line ($Name, $Bin, $Method, $Source, $Package, $NodeMin, $Dirs,
-# $Docs, $Note) are written by Imterm (src-tauri/src/install.rs) from a fixed list of agents.
+# $Docs, $Note) are written by Termium (src-tauri/src/install.rs) from a fixed list of agents.
 # Exit code 0 only when the agent's command was found afterwards and answered --version.
 
 $ProgressPreference = 'SilentlyContinue'
@@ -77,7 +77,7 @@ switch ($Method) {
     } else {
       if ($major -gt 0) { Say "   Node.js $major is too old for $Name." 'Yellow' } else { Say "   Node.js isn't installed." 'Yellow' }
       if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-        Fail "Imterm installs Node.js with winget, which isn't on this PC. Install Node.js LTS from https://nodejs.org, then click Install again."
+        Fail "Termium installs Node.js with winget, which isn't on this PC. Install Node.js LTS from https://nodejs.org, then click Install again."
       }
       Say '   Installing Node.js LTS with winget (Microsoft''s package manager).'
       Say '   winget may ask you to accept its terms (type Y), and Windows may ask for permission.' 'DarkGray'
@@ -117,7 +117,7 @@ $path = Find-Bin
 if (-not $path) { Fail "The installer finished, but the '$Bin' command can't be found." }
 
 # Some official installers put the command in place without adding its folder to PATH: add it,
-# so every terminal (not only Imterm) finds it.
+# so every terminal (not only Termium) finds it.
 $dir = Split-Path $path -Parent
 $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
 $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')

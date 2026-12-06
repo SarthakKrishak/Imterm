@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState, type MouseEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Bell, ChevronDown, GitBranch, GitCompareArrows, LayoutGrid, PanelLeft, Plus, Search, X } from "lucide-react";
+import { Bell, ChevronDown, FileCode2, GitBranch, GitCompareArrows, LayoutGrid, PanelLeft, Plus, Search, X } from "lucide-react";
 import { useStore, setUi, get, agentName, STATE_RANK } from "@/state/store";
 import * as A from "@/state/actions";
 import { leaves } from "@/lib/layout";
@@ -157,13 +157,14 @@ export function TitleBar() {
   const changesOpen = useStore((s) => s.ui.changes);
   const inboxOpen = useStore((s) => s.ui.inbox);
   const overviewOpen = useStore((s) => s.ui.overview);
+  const codeOpen = useStore((s) => s.ui.code);
   const needs = useStore((s) => { let n = 0; for (const id in s.panes) if (s.panes[id].state === "needs_you") n++; return n; });
 
   return (
     <header className="titlebar" data-tauri-drag-region>
       <div className={`tb-brand ${sidebar ? "" : "collapsed"}`} style={{ width: sidebar ? sidebarWidth : undefined }} data-tauri-drag-region>
         <Logo size={18} />
-        {sidebar && <span className="tb-wordmark" data-tauri-drag-region>Imterm</span>}
+        {sidebar && <span className="tb-wordmark" data-tauri-drag-region>Termium</span>}
         {sidebar && profile && <span className="tb-profile" data-tip="Isolated profile used for automated tests">{profile}</span>}
         {sidebar && <span className="tb-fill" data-tauri-drag-region />}
         <IconButton size="sm" tip={`${sidebar ? "Hide" : "Show"} sidebar|Ctrl+Shift+B`} onClick={() => setUi({ sidebar: !sidebar })}>
@@ -191,7 +192,7 @@ export function TitleBar() {
       <div className="tb-right">
         <button className="tb-search" onClick={() => setUi({ palette: true })}>
           <Search size={14} />
-          <span>Search</span>
+          <span>Search or run…</span>
           <Kbd keys="Ctrl+Shift+P" />
         </button>
         {/* The sidebar already has these; the title bar offers them only when it's hidden. */}
@@ -200,13 +201,16 @@ export function TitleBar() {
             <IconButton size="sm" tip="Overview|Ctrl+Shift+M" active={overviewOpen} onClick={() => setUi({ overview: !overviewOpen })}>
               <LayoutGrid size={16} />
             </IconButton>
-            <IconButton size="sm" tip="Changes|Ctrl+Shift+G" active={changesOpen} onClick={() => setUi({ changes: !changesOpen, inbox: false, clipboard: false })}>
+            <IconButton size="sm" tip="Code|Ctrl+Shift+I" active={codeOpen} onClick={() => setUi({ code: !codeOpen, changes: false, inbox: false, clipboard: false })}>
+              <FileCode2 size={16} />
+            </IconButton>
+            <IconButton size="sm" tip="Changes|Ctrl+Shift+G" active={changesOpen} onClick={() => setUi({ changes: !changesOpen, inbox: false, clipboard: false, code: false })}>
               <GitCompareArrows size={16} />
               <Badge n={changed} />
             </IconButton>
           </>
         )}
-        <IconButton size="sm" tip="Inbox|Ctrl+Shift+A" active={inboxOpen} onClick={() => setUi({ inbox: !inboxOpen, changes: false, clipboard: false })}>
+        <IconButton size="sm" tip="Inbox|Ctrl+Shift+A" active={inboxOpen} onClick={() => setUi({ inbox: !inboxOpen, changes: false, clipboard: false, code: false })}>
           <Bell size={16} />
           <Badge n={needs} tone="attention" />
         </IconButton>

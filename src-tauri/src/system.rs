@@ -33,7 +33,7 @@ pub fn clipboard_read() -> Result<ClipboardContent, String> {
         }
     }
     if let Ok(img) = cb.get_image() {
-        let dir = std::env::temp_dir().join("imterm");
+        let dir = std::env::temp_dir().join("termium");
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         prune_old_pastes(&dir);
         let path = dir.join(format!("paste-{}.png", now_ms()));
@@ -68,9 +68,9 @@ pub fn clipboard_write(text: &str) -> Result<(), String> {
 
 // ── Git ────────────────────────────────────────────────────────────────────
 
-/// Base command for every git call Imterm makes on its own.
+/// Base command for every git call Termium makes on its own.
 /// * `--no-optional-locks`: background polling must never hold `index.lock` while an agent commits.
-/// * `core.fsmonitor=false`: a repo's own config must not make Imterm start a program just
+/// * `core.fsmonitor=false`: a repo's own config must not make Termium start a program just
 ///   because the folder was opened as a space (a known attack on tools that poll `git status`).
 fn git_cmd(dir: &str) -> Command {
     let mut c = Command::new("git");
@@ -256,7 +256,7 @@ pub fn git_worktree_add(repo: &str, branch: &str) -> Result<String, String> {
 // ── Checkpoints ────────────────────────────────────────────────────────────
 // A checkpoint is a commit of the whole working tree (tracked + untracked, honouring
 // .gitignore) built with a temporary index, so your staging area is never touched,
-// stored under refs/imterm/checkpoints/<ms>. It doesn't appear in `git log` or on any branch.
+// stored under refs/termium/checkpoints/<ms>. It doesn't appear in `git log` or on any branch.
 
 fn git_env(dir: &str, args: &[&str], env: &[(&str, &str)]) -> Result<String, String> {
     let mut c = git_cmd(dir);
@@ -298,7 +298,7 @@ pub fn checkpoint_create(path: &str, label: &str, force: bool) -> Result<Option<
     // Unique per call: two checkpoints in the same millisecond must not share an index file.
     static SEQ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let index = std::env::temp_dir().join(format!("imterm-ckpt-{}-{ms}-{seq}.idx", std::process::id()));
+    let index = std::env::temp_dir().join(format!("termium-ckpt-{}-{ms}-{seq}.idx", std::process::id()));
     let index_s = index.to_string_lossy().into_owned();
     let env = [("GIT_INDEX_FILE", index_s.as_str())];
     let result = (|| {
@@ -308,7 +308,7 @@ pub fn checkpoint_create(path: &str, label: &str, force: bool) -> Result<Option<
         git_env(&root, &["add", "-A", "--", "."], &env)?;
         let tree = git_env(&root, &["write-tree"], &env)?;
         if !force {
-            let base = git(&root, &["for-each-ref", "--sort=-refname", "--count=1", "--format=%(objectname)", "refs/imterm/checkpoints"])
+            let base = git(&root, &["for-each-ref", "--sort=-refname", "--count=1", "--format=%(objectname)", "refs/termium/checkpoints", "refs/imterm/checkpoints"])
                 .ok()
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty())
@@ -319,12 +319,12 @@ pub fn checkpoint_create(path: &str, label: &str, force: bool) -> Result<Option<
                 }
             }
         }
-        let msg = format!("Imterm checkpoint: {}", if label.trim().is_empty() { "Manual" } else { label.trim() });
+        let msg = format!("Termium checkpoint: {}", if label.trim().is_empty() { "Manual" } else { label.trim() });
         let ident = [
-            ("GIT_AUTHOR_NAME", "Imterm"),
-            ("GIT_AUTHOR_EMAIL", "checkpoints@imterm.local"),
-            ("GIT_COMMITTER_NAME", "Imterm"),
-            ("GIT_COMMITTER_EMAIL", "checkpoints@imterm.local"),
+            ("GIT_AUTHOR_NAME", "Termium"),
+            ("GIT_AUTHOR_EMAIL", "checkpoints@termium.local"),
+            ("GIT_COMMITTER_NAME", "Termium"),
+            ("GIT_COMMITTER_EMAIL", "checkpoints@termium.local"),
         ];
         let mut args: Vec<&str> = vec!["commit-tree", &tree, "-m", &msg];
         if let Some(h) = &head {
@@ -332,23 +332,23 @@ pub fn checkpoint_create(path: &str, label: &str, force: bool) -> Result<Option<
             args.push(h);
         }
         let sha = git_env(&root, &args, &ident)?;
-        let id = format!("refs/imterm/checkpoints/{ms}");
+        let id = format!("refs/termium/checkpoints/{ms}");
         git(&root, &["update-ref", &id, &sha])?;
-        Ok(Some(Checkpoint { id, sha, label: msg.trim_start_matches("Imterm checkpoint: ").to_string(), at: ms as u64 }))
+        Ok(Some(Checkpoint { id, sha, label: msg.trim_start_matches("Termium checkpoint: ").to_string(), at: ms as u64 }))
     })();
     let _ = std::fs::remove_file(&index);
     result
 }
 
 pub fn checkpoint_list(path: &str) -> Result<Vec<Checkpoint>, String> {
-    let out = git(path, &["for-each-ref", "--sort=-refname", "--format=%(refname)%09%(objectname)%09%(contents:subject)", "refs/imterm/checkpoints"])?;
+    let out = git(path, &["for-each-ref", "--sort=-refname", "--format=%(refname)%09%(objectname)%09%(contents:subject)", "refs/termium/checkpoints", "refs/imterm/checkpoints"])?;
     Ok(out
         .lines()
         .filter_map(|l| {
             let mut it = l.split('\t');
             let id = it.next()?.to_string();
             let sha = it.next()?.to_string();
-            let label = it.next().unwrap_or("").trim_start_matches("Imterm checkpoint: ").to_string();
+            let label = it.next().unwrap_or("").trim_start_matches("Termium checkpoint: ").trim_start_matches("Imterm checkpoint: ").to_string();
             let at = id.rsplit('/').next()?.parse().ok()?;
             Some(Checkpoint { id, sha, label, at })
         })
@@ -380,8 +380,10 @@ pub fn checkpoint_restore(path: &str, sha: &str) -> Result<RestoreResult, String
 }
 
 pub fn checkpoint_delete(path: &str, id: &str) -> Result<(), String> {
+    // refs/imterm/…: checkpoints made before the rename to Termium.
     let ok = id
-        .strip_prefix("refs/imterm/checkpoints/")
+        .strip_prefix("refs/termium/checkpoints/")
+        .or_else(|| id.strip_prefix("refs/imterm/checkpoints/"))
         .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
     if !ok {
         return Err("invalid checkpoint".into());
@@ -480,7 +482,7 @@ pub fn secret_scan(path: &str) -> Result<Vec<crate::secretscan::Finding>, String
 pub struct Diagnostics {
     /// `git --version` without the prefix, e.g. "2.47.1.windows.1"; None when git isn't on PATH.
     pub git: Option<String>,
-    /// The newer ConPTY (conpty.dll + OpenConsole.exe) ships next to imterm.exe.
+    /// The newer ConPTY (conpty.dll + OpenConsole.exe) ships next to termium.exe.
     pub conpty_bundled: bool,
     pub webview: Option<String>,
     pub config_dir: String,
@@ -509,19 +511,56 @@ pub fn diagnostics() -> Diagnostics {
 
 // ── Settings / session storage ─────────────────────────────────────────────
 
-/// `IMTERM_PROFILE=<name>` runs an isolated instance (own settings/session, no single-instance lock).
+/// `TERMIUM_PROFILE=<name>` runs an isolated instance (own settings/session, no single-instance lock).
 /// Used for automated UI tests so they never touch your real window or data.
 pub fn profile() -> Option<String> {
-    std::env::var("IMTERM_PROFILE").ok().filter(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+    std::env::var("TERMIUM_PROFILE").ok().filter(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+}
+
+/// Window size and position live under the app identifier, which changed with the rename
+/// (dev.imterm.app → dev.termium.app): bring the saved state over once, before the plugin reads it.
+pub fn migrate_window_state() {
+    let Some(base) = dirs::config_dir() else { return };
+    let file = ".window-state.json";
+    let new = base.join("dev.termium.app");
+    let old = base.join("dev.imterm.app").join(file);
+    if old.is_file() && !new.join(file).exists() {
+        let _ = std::fs::create_dir_all(&new);
+        let _ = std::fs::copy(&old, new.join(file));
+    }
+}
+
+fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for e in std::fs::read_dir(from)?.flatten() {
+        let p = e.path();
+        let dest = to.join(e.file_name());
+        if p.is_dir() {
+            // WebView2's own caches are rebuilt; everything else is copied.
+            if e.file_name() != "WebView2" {
+                copy_dir(&p, &dest)?;
+            }
+        } else {
+            std::fs::copy(&p, &dest)?;
+        }
+    }
+    Ok(())
 }
 
 pub fn config_dir() -> PathBuf {
     static DIR: LazyLock<PathBuf> = LazyLock::new(|| {
         let name = match profile() {
-            Some(p) => format!("Imterm-{p}"),
-            None => "Imterm".to_string(),
+            Some(p) => format!("Termium-{p}"),
+            None => "Termium".to_string(),
         };
-        let d = dirs::config_dir().unwrap_or_else(std::env::temp_dir).join(name);
+        let base = dirs::config_dir().unwrap_or_else(std::env::temp_dir);
+        let d = base.join(&name);
+        // Termium was called Imterm: the first start after the rename brings settings, spaces,
+        // the session and clipboard history over (copied, so an old copy still works).
+        let old = base.join(name.replacen("Termium", "Imterm", 1));
+        if !d.exists() && old.is_dir() {
+            let _ = copy_dir(&old, &d);
+        }
         let _ = std::fs::create_dir_all(&d);
         d
     });
@@ -646,7 +685,7 @@ mod tests {
     #[test]
     fn checkpoints_list_and_delete() {
         // A repo with two checkpoints.
-        let dir = std::env::temp_dir().join(format!("imterm-ckpt-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("termium-ckpt-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.to_str().unwrap();
@@ -657,19 +696,19 @@ mod tests {
         run(&["init", "-q"]);
         std::fs::write(dir.join("a.txt"), "a").unwrap();
         run(&["add", "."]);
-        run(&["commit", "-q", "-m", "Imterm checkpoint: Before Codex"]);
-        run(&["update-ref", "refs/imterm/checkpoints/1000", "HEAD"]);
-        run(&["update-ref", "refs/imterm/checkpoints/2000", "HEAD"]);
+        run(&["commit", "-q", "-m", "Termium checkpoint: Before Codex"]);
+        run(&["update-ref", "refs/termium/checkpoints/1000", "HEAD"]);
+        run(&["update-ref", "refs/termium/checkpoints/2000", "HEAD"]);
 
         let list = checkpoint_list(p).unwrap();
-        assert_eq!(list.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["refs/imterm/checkpoints/2000", "refs/imterm/checkpoints/1000"]);
+        assert_eq!(list.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["refs/termium/checkpoints/2000", "refs/termium/checkpoints/1000"]);
         assert_eq!(list[1].label, "Before Codex");
-        checkpoint_delete(p, "refs/imterm/checkpoints/1000").unwrap();
+        checkpoint_delete(p, "refs/termium/checkpoints/1000").unwrap();
         assert_eq!(checkpoint_list(p).unwrap().len(), 1);
 
         // Anything else is still refused.
         assert!(checkpoint_delete(p, "refs/heads/main").is_err());
-        assert!(checkpoint_delete(p, "refs/imterm/checkpoints/abc").is_err());
+        assert!(checkpoint_delete(p, "refs/termium/checkpoints/abc").is_err());
         assert!(checkpoint_delete(p, "refs/other/checkpoints/1000").is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -704,7 +743,7 @@ mod tests {
         assert!(repo_relative("\\\\server\\share\\x").is_err());
         assert!(repo_relative("").is_err());
         assert!(checkpoint_delete(".", "refs/heads/main").is_err());
-        assert!(checkpoint_delete(".", "refs/imterm/checkpoints/../../heads/main").is_err());
+        assert!(checkpoint_delete(".", "refs/termium/checkpoints/../../heads/main").is_err());
         assert!(open_in_editor(None, "--install-extension=evil", None, None).is_err());
     }
 

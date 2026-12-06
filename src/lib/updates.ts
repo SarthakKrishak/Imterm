@@ -2,7 +2,7 @@
 // tauri.conf.json) a little after launch and every 6 hours. An update is offered, never forced:
 // the status bar shows "Update to x.y" and the user decides when. Installing downloads and
 // verifies the signed installer first; only then are sessions saved and ended, and the installer
-// runs (it closes Imterm and starts the new version, where agents resume).
+// runs (it closes Termium and starts the new version, where agents resume).
 //
 // After an update, the first launch shows What's new for the versions the user hasn't seen.
 
@@ -36,14 +36,14 @@ async function checkNow(manual = false) {
   try {
     const u = await check();
     if (!u) {
-      if (manual) toast("Imterm is up to date", "success");
+      if (manual) toast("Termium is up to date", "success");
       return;
     }
     const known = get().ui.update?.version === u.version;
     pending = u;
     if (!known) {
       set((s) => ({ ui: { ...s.ui, update: { version: u.version, notes: u.body ?? "", state: "available" } } }));
-      toast(`Imterm ${u.version} is available — Click "Update" in the status bar when it suits you.`, "info");
+      toast(`Termium ${u.version} is available — Click "Update" in the status bar when it suits you.`, "info");
     }
   } catch (e) {
     if (manual) toast(`Couldn't check for updates — ${String(e)}`, "error");
@@ -69,7 +69,7 @@ export function requestInstall() {
   setUi({
     prompt: {
       title: `Update now? ${agents.length} agent${agents.length > 1 ? "s are" : " is"} still working`,
-      message: "Imterm restarts to update, which stops them. Your layout comes back and Claude Code, Codex and OpenCode pick up their last conversation.",
+      message: "Termium restarts to update, which stops them. Your layout comes back and Claude Code, Codex and OpenCode pick up their last conversation.",
       confirmOnly: true,
       confirmLabel: "Update and restart",
       onSubmit: () => void install(),
@@ -96,7 +96,7 @@ async function install() {
     const { saveSessionNow } = await import("@/state/actions");
     await saveSessionNow().catch(() => {});
     await api.prepareForUpdate().catch(() => {});
-    await u.install(); // the installer closes Imterm and opens the new version
+    await u.install(); // the installer closes Termium and opens the new version
     await relaunch();
   } catch (e) {
     patch({ state: "error", error: String(e) });
@@ -104,7 +104,7 @@ async function install() {
   }
 }
 
-/** On launch: show What's new once if Imterm was updated since the user last saw it. */
+/** On launch: show What's new once if Termium was updated since the user last saw it. */
 export async function maybeShowWhatsNew() {
   const s = get().settings;
   const info = await api.appInfo().catch(() => null);

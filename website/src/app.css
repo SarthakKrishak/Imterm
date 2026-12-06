@@ -1,4 +1,4 @@
-/* The Imterm window replica used in the tour. Sizes match the app at 1180×720.
+/* The Termium window replica used in the tour. Sizes match the app at 1180×720.
    The app is dark, so the replica keeps its own dark colours in both site themes. */
 .app-scale {
   --fg: #ededf0; --fg-2: #a3a3ad; --fg-3: #85858f; --fg-4: #6c6c76;

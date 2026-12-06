@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Imterm",
-  "version": "0.2.4",
-  "identifier": "dev.imterm.app",
+  "productName": "Termium",
+  "version": "0.2.5",
+  "identifier": "dev.termium.app",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
@@ -15,7 +15,7 @@
       {
         "label": "main",
         "create": false,
-        "title": "Imterm",
+        "title": "Termium",
         "width": 1320,
         "height": 840,
         "minWidth": 640,
@@ -55,12 +55,12 @@
         "installerIcon": "./icons/icon.ico",
         "sidebarImage": "./windows/installer-sidebar.bmp",
         "headerImage": "./windows/installer-header.bmp",
-        "startMenuFolder": "Imterm"
+        "startMenuFolder": "Termium"
       }
     },
-    "publisher": "Imterm",
-    "copyright": "© 2026 Imterm",
-    "longDescription": "Imterm runs Claude Code, Codex, Gemini CLI and every other coding agent side by side, shows which one needs you, and checkpoints your code before they touch it.",
+    "publisher": "Termium",
+    "copyright": "© 2026 Termium",
+    "longDescription": "Termium runs Claude Code, Codex, Gemini CLI and every other coding agent side by side, shows which one needs you, and checkpoints your code before they touch it.",
     "resources": {
       "vendor/conpty/conpty.dll": "conpty.dll",
       "vendor/conpty/OpenConsole.exe": "OpenConsole.exe"

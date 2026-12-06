@@ -3,7 +3,7 @@
 
 import { scrollPageTo, smoothScrolling } from "./smooth";
 
-const KEY = "imterm-theme";
+const KEY = "termium-theme";
 
 /** Links to "#top" (the brand, "Back to top") always bring the page to the very top. */
 export function initTopLinks() {

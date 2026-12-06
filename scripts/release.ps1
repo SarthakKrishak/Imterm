@@ -1,5 +1,5 @@
 ﻿<#
-  Builds a signed Imterm release and puts it on the website, so installed copies offer it.
+  Builds a signed Termium release and puts it on the website, so installed copies offer it.
 
   Before the first release, create the update signing key (once; keep it and its password safe,
   never commit them):
@@ -32,7 +32,7 @@ function Read-Text([string]$path) { [IO.File]::ReadAllText((Resolve-Path $path).
 # -- Checks -----------------------------------------------------------------------------
 $conf = Read-Text 'src-tauri\tauri.conf.json' | ConvertFrom-Json
 $version = $conf.version
-Write-Host "Imterm $version" -ForegroundColor Cyan
+Write-Host "Termium $version" -ForegroundColor Cyan
 foreach ($f in 'src-tauri\vendor\conpty\conpty.dll', 'src-tauri\vendor\conpty\OpenConsole.exe') {
   if (-not (Test-Path $f)) { throw "$f is missing. Run: powershell -ExecutionPolicy Bypass -File scripts\fetch-conpty.ps1" }
 }
@@ -68,7 +68,7 @@ try {
 } finally {
   Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY -ErrorAction SilentlyContinue
 }
-$name = "Imterm_${version}_x64-setup.exe"
+$name = "Termium_${version}_x64-setup.exe"
 $exe = Join-Path $root "src-tauri\target\release\bundle\nsis\$name"
 $sig = "$exe.sig"
 if (-not (Test-Path $exe) -or -not (Test-Path $sig)) { throw "Expected $exe and its .sig after the build." }
@@ -76,7 +76,8 @@ if (-not (Test-Path $exe) -or -not (Test-Path $sig)) { throw "Expected $exe and 
 # -- Website ------------------------------------------------------------------------------
 $download = Join-Path $root 'website\public\download'
 New-Item -ItemType Directory -Force $download | Out-Null
-Get-ChildItem $download -Filter 'Imterm_*_x64-setup.exe' | Where-Object Name -ne $name | Remove-Item
+# Imterm_*: installers from before the rename to Termium.
+Get-ChildItem -Path (Join-Path $download '*') -Include 'Termium_*_x64-setup.exe', 'Imterm_*_x64-setup.exe' | Where-Object Name -ne $name | Remove-Item
 Copy-Item $exe $download -Force
 
 $updates = Join-Path $root 'website\public\updates'
@@ -100,7 +101,7 @@ $installerInfo = [ordered]@{ version = $version; file = $name; sha256 = $sha } |
 foreach ($page in 'website\index.html', 'website\src\main.ts') {
   $p = Join-Path $root $page
   $t = Read-Text $p
-  $t = [regex]::Replace($t, 'Imterm_[0-9.]+_x64-setup\.exe', $name)
+  $t = [regex]::Replace($t, '(Termium|Imterm)_[0-9.]+_x64-setup\.exe', $name)
   if ($page -like '*index.html') {
     $t = [regex]::Replace($t, 'x64 · v[0-9.]+ · [0-9.]+ MB', "x64 · v$version · $size")
     $t = [regex]::Replace($t, 'SHA-256 [0-9a-f]{64}', "SHA-256 $sha")

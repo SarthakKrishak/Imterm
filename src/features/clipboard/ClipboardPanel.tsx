@@ -25,8 +25,8 @@ function filterClips(items: ClipItem[], q: string) {
 }
 
 const SourceIcon = ({ s }: { s: ClipItem["source"] }) =>
-  s === "imterm"
-    ? <span className="clip-src" data-tip="Copied in Imterm"><Logo size={12} /></span>
+  s === "termium"
+    ? <span className="clip-src" data-tip="Copied in Termium"><Logo size={12} /></span>
     : <span className="clip-src" data-tip="Copied in another app"><Monitor size={13} /></span>;
 
 const confirmClear = () =>
@@ -69,7 +69,7 @@ function PanelInner() {
         {!enabled && <div className="panel-note">Clipboard history is off. Turn it on in Settings → Clipboard.</div>}
         {!list.length && (
           <EmptyState icon={<ClipboardList size={18} />} title={clips.length ? "No matches" : "Nothing copied yet"}>
-            {clips.length ? "Try a different search." : "Text you copy in Imterm or any other app shows up here. Press Ctrl+Shift+H in a terminal to paste any of it."}
+            {clips.length ? "Try a different search." : "Text you copy in Termium or any other app shows up here. Press Ctrl+Shift+H in a terminal to paste any of it."}
           </EmptyState>
         )}
         {list.map((c) => (

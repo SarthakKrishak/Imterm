@@ -1,5 +1,5 @@
-// Copies the Glyph pieces Imterm uses into vendor/glyph/, the way `glyph add` copies
-// components into a project. Imterm then builds on its own, without the Glyph repo.
+// Copies the Glyph pieces Termium uses into vendor/glyph/, the way `glyph add` copies
+// components into a project. Termium then builds on its own, without the Glyph repo.
 //
 //   node scripts/sync-glyph.mjs [path-to-glyph]      (default: ../Glyph)
 //
@@ -13,7 +13,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const glyph = resolve(process.argv[2] ?? join(root, "..", "Glyph"));
 const out = join(root, "vendor", "glyph");
 
-/** Components Imterm uses: the usage dashboard, and the diagnostics check (with its spinner). */
+/** Components Termium uses: the usage dashboard, and the diagnostics check (with its spinner). */
 const COMPONENTS = [
   "panel", "sparkline", "progress-bar", "table", "bar-chart", "status-bar", "columns", "key-value", "key-hints",
   "shimmer-text", "spinner", "diagnostics",
@@ -27,7 +27,7 @@ if (!existsSync(join(glyph, "packages", "core", "src", "index.ts"))) {
 const banner = (from) =>
   `// Vendored from Glyph (${from}) by scripts/sync-glyph.mjs. Edit it in Glyph, then re-sync.\n` +
   // Type-checked in the Glyph repo with its own settings (Node types, classic React
-  // imports); its exported types still flow into Imterm.
+  // imports); its exported types still flow into Termium.
   `// @ts-nocheck\n`;
 const copy = (from, to) => {
   mkdirSync(dirname(to), { recursive: true });

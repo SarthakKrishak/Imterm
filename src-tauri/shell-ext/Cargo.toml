@@ -1,12 +1,12 @@
 [package]
-name = "imterm-shell-ext"
+name = "termium-shell-ext"
 version = "0.1.0"
-description = "Windows 11 Explorer context menu for Imterm (IExplorerCommand)"
+description = "Windows 11 Explorer context menu for Termium (IExplorerCommand)"
 edition = "2021"
 publish = false
 
 [lib]
-name = "imterm_shell"
+name = "termium_shell"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]

@@ -1,4 +1,4 @@
-// Reusable prompts for the composer. Stored in %APPDATA%\Imterm\snippets.json.
+// Reusable prompts for the composer. Stored in %APPDATA%\Termium\snippets.json.
 
 import { api } from "@/lib/api";
 import { uid } from "@/lib/util";

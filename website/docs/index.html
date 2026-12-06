@@ -3,15 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Docs · Imterm</title>
-    <meta name="description" content="How to install and use Imterm: agents and their status, sounds, checkpoints, the Changes panel, spaces and splits, shells, and every keyboard shortcut." />
+    <title>Docs · Termium</title>
+    <meta name="description" content="How to install and use Termium: agents and their status, sounds, checkpoints, the Changes panel, spaces and splits, shells, and every keyboard shortcut." />
     <meta name="theme-color" content="#fbfbfa" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/src/fonts.css" />
     <link rel="stylesheet" href="/src/styles.css" />
     <link rel="stylesheet" href="/src/docs.css" />
     <script>
-      try { document.documentElement.dataset.theme = localStorage.getItem("imterm-theme") === "dark" ? "dark" : "light"; } catch { document.documentElement.dataset.theme = "light"; }
+      try { document.documentElement.dataset.theme = localStorage.getItem("termium-theme") === "dark" ? "dark" : "light"; } catch { document.documentElement.dataset.theme = "light"; }
     </script>
   </head>
   <body class="docs-page">
@@ -21,9 +21,9 @@
 
     <header class="nav scrolled">
       <div class="nav-in">
-        <a class="brand" href="/" aria-label="Imterm home">
+        <a class="brand" href="/" aria-label="Termium home">
           <img src="/favicon.svg" width="24" height="24" alt="" />
-          <span class="brand-name">Imterm</span>
+          <span class="brand-name">Termium</span>
           <span class="brand-sec mono">Docs</span>
         </a>
         <nav class="nav-links" aria-label="Site">
@@ -72,6 +72,7 @@
             <a href="#resume">Resume</a>
             <a href="#custom-agents">Custom agents</a>
             <a href="#openrouter">OpenRouter</a>
+            <a href="#local-models">Local models</a>
             <a href="#tokens">Tokens and usage limits</a>
             <a href="#collisions">Collision warnings</a>
             <p class="side-h mono">Workspace</p>
@@ -79,6 +80,7 @@
             <a href="#splits">Tabs and splits</a>
             <a href="#shells">Shells</a>
             <a href="#terminal">The terminal</a>
+            <a href="#code-view">Code view</a>
             <p class="side-h mono">Git</p>
             <a href="#changes">Changes panel</a>
             <a href="#checkpoints">Checkpoints</a>
@@ -102,8 +104,8 @@
         <!-- Getting started -->
         <section id="introduction">
           <p class="doc-eyebrow mono">Getting started</p>
-          <h1>Imterm <span class="sketch-u" data-underline>docs</span></h1>
-          <p class="doc-lede">Imterm is a native Windows terminal built for AI coding agents. It runs your shells like any good terminal, and adds what agents need around them: live status, a sound when one needs you, a checkpoint before they change your code, and a panel that follows every change.</p>
+          <h1>Termium <span class="sketch-u" data-underline>docs</span></h1>
+          <p class="doc-lede">Termium is a native Windows terminal built for AI coding agents. It runs your shells like any good terminal, and adds what agents need around them: live status, a sound when one needs you, a checkpoint before they change your code, and a panel that follows every change.</p>
           <div class="doc-quick">
             <a href="#install"><strong>Install</strong><span>Two minutes, no admin rights</span></a>
             <a href="#status"><strong>Live status</strong><span>What each state means</span></a>
@@ -116,7 +118,7 @@
           <h2>Install</h2>
           <ol class="steps-list">
             <li><strong>Download the installer</strong> from the <a href="/#download">download section</a>. It's for Windows 10 and 11, x64.</li>
-            <li><strong>Run it.</strong> Imterm installs for your user account only, so it doesn't need administrator rights.</li>
+            <li><strong>Run it.</strong> Termium installs for your user account only, so it doesn't need administrator rights.</li>
             <li><strong>If SmartScreen warns you</strong> ("Windows protected your PC"), choose <em>More info</em> → <em>Run anyway</em>. Installers aren't code-signed yet; signing is planned before the public release.</li>
           </ol>
           <div class="callout-doc"><strong>Uninstalling</strong> removes the File Explorer menu entries as well.</div>
@@ -131,15 +133,16 @@
             <li>sets up the Windows integrations, such as the File Explorer menu,</li>
             <li>and optionally connects OpenRouter.</li>
           </ul>
-          <p>After that, Imterm remembers your layout. Close it with three agents in two spaces and they come back the next time you open it.</p>
+          <p>After that, Termium remembers your layout. Close it with three agents in two spaces and they come back the next time you open it.</p>
         </section>
 
         <section id="updates">
           <h2>Updates</h2>
-          <p>Imterm checks for a new version in the background, a little after it starts and every few hours. When one is out, an <em>Update to …</em> button appears in the status bar. Nothing installs until you click it.</p>
+          <p>Termium checks for a new version in the background, a little after it starts and every few hours. When one is out, an <em>Update to …</em> button appears in the status bar. Nothing installs until you click it.</p>
           <ul class="dl">
-            <li>The update downloads and its signature is checked first; Imterm refuses updates that aren't signed.</li>
-            <li>If agents are still working, Imterm asks before restarting. Your layout comes back, and Claude Code, Codex and OpenCode pick up their last conversation.</li>
+            <li>The update downloads and its signature is checked first; Termium refuses updates that aren't signed.</li>
+            <li>If agents are still working, Termium asks before restarting. Your layout comes back, and Claude Code, Codex, OpenCode and Pi pick up their last conversation.</li>
+            <li>Termium used to be called Imterm. The update from Imterm installs Termium, removes the old app, and brings your spaces, settings, saved keys and checkpoints along on the first start.</li>
             <li>On the first launch after an update, <em>What's new</em> lists what changed. It only appears once.</li>
           </ul>
           <p>To check by hand: <em>Settings → About → Check for updates</em>.</p>
@@ -149,7 +152,7 @@
         <section id="agents">
           <p class="doc-eyebrow mono">Agents</p>
           <h2>Supported agents</h2>
-          <p>These are found automatically on your <code>PATH</code>:</p>
+          <p>These are found automatically, on your <code>PATH</code> or in the folder their installer uses:</p>
           <div class="agent-grid">
             <span><img src="/brands/agent-claude.svg" alt="" />Claude Code</span>
             <span><img src="/brands/agent-codex.svg" alt="" />Codex</span>
@@ -159,8 +162,19 @@
             <span><img src="/brands/agent-opencode.svg" alt="" />OpenCode</span>
             <span><img src="/brands/agent-qwen.svg" alt="" />Qwen Code</span>
             <span><img src="/brands/agent-antigravity.svg" alt="" />Antigravity</span>
+            <span><img src="/brands/agent-pi.svg" alt="" />Pi</span>
+            <span><img src="/brands/agent-amp.svg" alt="" />Amp</span>
+            <span><img src="/brands/agent-droid.svg" alt="" />Droid</span>
+            <span><img src="/brands/agent-kimi.svg" alt="" />Kimi Code</span>
+            <span><img src="/brands/agent-kiro.svg" alt="" />Kiro CLI</span>
+            <span><img src="/brands/agent-cline.svg" alt="" />Cline</span>
+            <span><img src="/brands/agent-kilo.svg" alt="" />Kilo Code</span>
+            <span><img src="/brands/agent-auggie.svg" alt="" />Auggie</span>
+            <span><img src="/brands/agent-crush.svg" alt="" />Crush</span>
+            <span><img src="/brands/agent-aider.svg" alt="" />Aider</span>
+            <span><img src="/brands/agent-ollama.svg" alt="" />Ollama (local models)</span>
           </div>
-          <p>If an agent isn't installed, choosing it (or <b>Install</b> in Settings → Agents) runs its official installer in a new tab, where you can watch every step. Imterm installs Node.js first if the agent needs it, checks the agent actually runs afterwards, then lets you press Enter to start it. If anything fails, the tab says why and Enter tries again. Agents you start yourself, by typing <code>claude</code> in a shell for example, are recognised from their banner.</p>
+          <p>If an agent isn't installed, choosing it (or <b>Install</b> in Settings → Agents) runs its official installer in a new tab, where you can watch every step. Termium installs Node.js first if the agent needs it, checks the agent actually runs afterwards, then lets you press Enter to start it. If anything fails, the tab says why and Enter tries again. Agents you start yourself, by typing <code>claude</code> in a shell for example, are recognised from their banner.</p>
         </section>
 
         <section id="status">
@@ -181,13 +195,13 @@
 
         <section id="notifications">
           <h2>Sounds and notifications</h2>
-          <p>When you're not looking (another tab, another app, or Imterm minimised), Imterm plays a sound:</p>
+          <p>When you're not looking (another tab, another app, or Termium minimised), Termium plays a sound:</p>
           <ul class="dl">
             <li>a rising two-note chime when an agent needs you,</li>
             <li>a soft chord when it finishes.</li>
           </ul>
           <p>Windows notifications and a taskbar flash can come with it. Notifications are silent, so you never hear two sounds. Set the volume and preview the sounds in <em>Settings → Notifications</em>.</p>
-          <p>Detection keeps full pace while Imterm is minimised, so you can leave it in the background. The taskbar button follows your agents too: a moving bar while any is working, and yellow when one needs you.</p>
+          <p>Detection keeps full pace while Termium is minimised, so you can leave it in the background. The taskbar button follows your agents too: a moving bar while any is working, and yellow when one needs you.</p>
         </section>
 
         <section id="overview">
@@ -211,6 +225,7 @@
               <tr><td>Claude Code</td><td><code>claude --continue</code></td></tr>
               <tr><td>Codex</td><td><code>codex resume --last</code></td></tr>
               <tr><td>OpenCode</td><td><code>opencode --continue</code></td></tr>
+              <tr><td>Pi</td><td><code>pi --continue</code></td></tr>
             </tbody>
           </table>
         </section>
@@ -226,16 +241,27 @@
           <p>The key is stored in Windows Credential Manager, never in a file. <em>Settings → Models</em> shows whether it works and how much credit you've used.</p>
         </section>
 
+        <section id="local-models">
+          <h2>Local models (Ollama)</h2>
+          <p>Run Claude Code, Codex or OpenCode on a model on your own PC, with no API key and nothing leaving the machine. Everything is in <em>Settings → Models → Local models</em>:</p>
+          <ul class="dl">
+            <li>If Ollama isn't installed, <b>Install Ollama</b> runs its official installer in a tab. If it's installed but not running, <b>Start Ollama</b> starts it.</li>
+            <li>Your models are listed with their size. <b>Pull</b> downloads a new one in a tab; suggestions include <code>qwen3-coder:30b</code> and <code>gpt-oss:20b</code>.</li>
+            <li><b>Use for agents</b> picks the model; <b>Chat</b> opens <code>ollama run</code> with it.</li>
+          </ul>
+          <p>Then choose <em>New session → Run on → Local</em>. Coding agents need a large context window and a capable GPU; small models may struggle with tool calls. Ollama also appears as an agent of its own, which opens <code>ollama launch</code> to pick a tool and model there.</p>
+        </section>
+
         <section id="tokens">
           <h2>Tokens and usage limits</h2>
-          <p>Next to each Claude Code and Codex agent in the sidebar, Imterm shows how many tokens its conversation has used, read from the logs those agents keep on your PC. Hover it for the split between what the agent wrote and what it read, and, for Codex, how much of your plan is used and when it resets.</p>
+          <p>Next to each Claude Code and Codex agent in the sidebar, Termium shows how many tokens its conversation has used, read from the logs those agents keep on your PC. Hover it for the split between what the agent wrote and what it read, and, for Codex, how much of your plan is used and when it resets.</p>
           <p>If two panes run the same agent in the same folder, the logs can't tell them apart, so neither shows a number rather than a wrong one.</p>
-          <p>When an agent hits its usage limit, its sidebar line says so, with the reset time it gave. Claude Code continues by itself when the limit resets. Codex doesn't, so Imterm types <code>continue</code> for it a minute after the reset, unless you've typed in that pane since. Turn this off in <em>Settings → Agents</em>.</p>
+          <p>When an agent hits its usage limit, its sidebar line says so, with the reset time it gave. Claude Code continues by itself when the limit resets. Codex doesn't, so Termium types <code>continue</code> for it a minute after the reset, unless you've typed in that pane since. Turn this off in <em>Settings → Agents</em>.</p>
         </section>
 
         <section id="collisions">
           <h2>Collision warnings</h2>
-          <p>Two agents editing the same file in the same folder will overwrite each other's work. Imterm reads the files each agent says it's changing (Claude Code's <code>Update(src/app.ts)</code>, Codex's <code>Edited src/app.ts</code>) and warns you when two of them touch the same file within ten minutes.</p>
+          <p>Two agents editing the same file in the same folder will overwrite each other's work. Termium reads the files each agent says it's changing (Claude Code's <code>Update(src/app.ts)</code>, Codex's <code>Edited src/app.ts</code>) and warns you when two of them touch the same file within ten minutes.</p>
           <p>To keep agents apart, start one in its own <a href="#worktrees">git worktree</a>: agents in different folders never collide.</p>
         </section>
 
@@ -243,7 +269,12 @@
         <section id="spaces">
           <p class="doc-eyebrow mono">Workspace</p>
           <h2>Spaces</h2>
-          <p>A space is a folder you work in. Open one with <b>Open folder</b>, next to <b>New session</b> at the top of the sidebar. Each space is a card in the sidebar with its own colour and current branch, and its agents run in a lane underneath it.</p>
+          <p>A space is a folder you work in. Open one with <b>Open folder</b>, next to <b>New session</b> at the top of the sidebar. Each space has its own colour, shows its current branch, and lists its agents underneath it.</p>
+          <ul class="dl">
+            <li><b>Pin</b> a space (hover it and click the pin, or drag it to the top) and it becomes a tile at the top of the sidebar, with a badge when an agent in it needs you.</li>
+            <li><b>Fold</b> a space to hide its agents, fold them all at once, or fold the whole list. Termium remembers.</li>
+            <li><b>Drag</b> spaces and tiles to reorder them; <kbd>Ctrl</kbd><kbd>PgDn</kbd> follows that order.</li>
+          </ul>
           <table>
             <tbody>
               <tr><td>Open a folder as a space</td><td><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>O</kbd></td></tr>
@@ -265,7 +296,7 @@
         <section id="shells">
           <h2>Shells</h2>
           <p>PowerShell 7, Windows PowerShell, Git Bash, Command Prompt and every WSL distro are detected automatically.</p>
-          <p>Every new tab reads a fresh environment from the registry, the way Windows Terminal does. A CLI you install while Imterm is open is on <code>PATH</code> in your next tab, no restart needed.</p>
+          <p>Every new tab reads a fresh environment from the registry, the way Windows Terminal does. A CLI you install while Termium is open is on <code>PATH</code> in your next tab, no restart needed.</p>
           <p>PowerShell panes are switched to UTF-8, so box drawing, spinners and non-English text show correctly instead of turning into <code>?</code>.</p>
         </section>
 
@@ -278,11 +309,22 @@
             <dt>Drag and drop</dt><dd>Dropping files pastes their quoted paths, converted to <code>/c/…</code> for Git Bash and WSL.</dd>
             <dt>Find and zoom</dt><dd><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>F</kbd> finds with match counts. <kbd>Ctrl</kbd><kbd>=</kbd>, <kbd>Ctrl</kbd><kbd>-</kbd> and <kbd>Ctrl</kbd><kbd>0</kbd> change the font size.</dd>
             <dt>Themes</dt><dd>18 themes; the whole app takes on each dark theme's tint.</dd>
-            <dt>Clean exits</dt><dd>Closing a pane, a tab or Imterm ends the whole process tree: agents, and the MCP and dev servers they started.</dd>
+            <dt>Clean exits</dt><dd>Closing a pane, a tab or Termium ends the whole process tree: agents, and the MCP and dev servers they started.</dd>
           </dl>
         </section>
 
         <!-- Git -->
+        <section id="code-view">
+          <h2>Code view</h2>
+          <p>Open it with <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>I</kbd> or <b>Code</b> in the sidebar. The current space's files open beside its terminals, so you can watch an agent and its edits side by side.</p>
+          <ul class="dl">
+            <li><b>Follow agents</b> (on by default) opens each file the moment an agent saves it. Files you have open reload in place, with the changed lines highlighted for a few seconds.</li>
+            <li><b>Edited</b> lists every file agents touched, newest first. The tree hides what <code>.gitignore</code> ignores and marks changed files with their git status.</li>
+            <li><kbd>Ctrl</kbd><kbd>P</kbd> jumps to any file, <kbd>Ctrl</kbd><kbd>F</kbd> searches inside one, <kbd>Ctrl</kbd><kbd>S</kbd> saves. If an agent changed the file after you started editing, Termium asks before overwriting it.</li>
+          </ul>
+          <p>It only watches while it's open, and only the space you're looking at, using Windows' own change notifications, so it adds no load when nothing changes.</p>
+        </section>
+
         <section id="changes">
           <p class="doc-eyebrow mono">Git</p>
           <h2>Changes panel</h2>
@@ -296,7 +338,7 @@
 
         <section id="checkpoints">
           <h2>Checkpoints</h2>
-          <p>In a git repository, Imterm saves a checkpoint of your working tree, untracked files included, <strong>before each agent starts</strong>. You can also make one any time.</p>
+          <p>In a git repository, Termium saves a checkpoint of your working tree, untracked files included, <strong>before each agent starts</strong>. You can also make one any time.</p>
           <ol class="steps-list">
             <li>Open the Changes panel (<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>G</kbd>) and switch to <em>Checkpoints</em>.</li>
             <li>Pick the checkpoint, for example "Before Codex".</li>
@@ -322,7 +364,7 @@
           <h2>Usage dashboard</h2>
           <p>Open it from the <em>Usage</em> button at the right of the status bar, or with <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>U</kbd>. It shows, live:</p>
           <ul class="dl">
-            <li>Imterm's CPU and memory, with sparklines,</li>
+            <li>Termium's CPU and memory, with sparklines,</li>
             <li>your computer's CPU and memory,</li>
             <li>the busiest processes, and which pane or agent each belongs to,</li>
             <li>memory by part: the interface, console hosts, each agent and shell.</li>
@@ -332,29 +374,29 @@
 
         <section id="clipboard">
           <h2>Clipboard history</h2>
-          <p>Everything you copy, in Imterm or any other app, searchable and pinnable. <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>H</kbd> pastes an earlier item; <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Y</kbd> opens the panel.</p>
+          <p>Everything you copy, in Termium or any other app, searchable and pinnable. <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>H</kbd> pastes an earlier item; <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Y</kbd> opens the panel.</p>
           <p>Passwords, tokens and API keys are detected and never recorded, and neither is anything a password manager marks as private.</p>
         </section>
 
         <section id="explorer">
           <h2>File Explorer menu</h2>
-          <p>Right-click a folder, or empty space inside one, and choose <em>Open in Imterm</em> → an agent or a terminal. It opens as a new tab in the window you already have.</p>
+          <p>Right-click a folder, or empty space inside one, and choose <em>Open in Termium</em> → an agent or a terminal. It opens as a new tab in the window you already have.</p>
           <p>On Windows 11 the entry sits in the main right-click menu once its menu package is registered; otherwise it's under <em>Show more options</em>. It's per user, and removed again when you uninstall.</p>
         </section>
 
         <section id="diagnostics">
           <h2>Diagnostics</h2>
-          <p>One check of everything Imterm relies on. Open it from <em>Settings → About → Run diagnostics</em>, or type "diagnostics" in the command palette (<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>P</kbd>). Press <kbd>R</kbd> to run it again and <kbd>Esc</kbd> to close.</p>
+          <p>One check of everything Termium relies on. Open it from <em>Settings → About → Run diagnostics</em>, or type "diagnostics" in the command palette (<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>P</kbd>). Press <kbd>R</kbd> to run it again and <kbd>Esc</kbd> to close.</p>
           <table>
             <thead><tr><th>Check</th><th>What it looks at</th></tr></thead>
             <tbody>
-              <tr><td>Shells</td><td>The shells Imterm found: PowerShell, Git Bash, Command Prompt, WSL.</td></tr>
+              <tr><td>Shells</td><td>The shells Termium found: PowerShell, Git Bash, Command Prompt, WSL.</td></tr>
               <tr><td>Coding agents</td><td>Which agent CLIs are on your <code>PATH</code>.</td></tr>
               <tr><td>Git</td><td>Whether git is installed; the Changes panel and checkpoints need it.</td></tr>
-              <tr><td>Console layer</td><td>Whether the bundled ConPTY ships next to Imterm (fast output).</td></tr>
-              <tr><td>WebView2</td><td>The version of the runtime Imterm's interface runs in.</td></tr>
-              <tr><td>Settings folder</td><td>That Imterm can save your settings and session.</td></tr>
-              <tr><td>Explorer menu</td><td>Whether "Open in Imterm" is on, and points to this copy of Imterm.</td></tr>
+              <tr><td>Console layer</td><td>Whether the bundled ConPTY ships next to Termium (fast output).</td></tr>
+              <tr><td>WebView2</td><td>The version of the runtime Termium's interface runs in.</td></tr>
+              <tr><td>Settings folder</td><td>That Termium can save your settings and session.</td></tr>
+              <tr><td>Explorer menu</td><td>Whether "Open in Termium" is on, and points to this copy of Termium.</td></tr>
               <tr><td>OpenRouter</td><td>If you've added a key: whether it works.</td></tr>
             </tbody>
           </table>
@@ -403,6 +445,7 @@
           <table class="keys">
             <tbody>
               <tr><td>Changes</td><td><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>G</kbd></td></tr>
+              <tr><td>Code view</td><td><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>I</kbd></td></tr>
               <tr><td>Clipboard panel</td><td><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Y</kbd></td></tr>
               <tr><td>Paste from clipboard history</td><td><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>H</kbd></td></tr>
               <tr><td>Usage dashboard</td><td><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>U</kbd></td></tr>
@@ -425,7 +468,7 @@
 
         <section id="security">
           <h2>Privacy and security</h2>
-          <p>Imterm is a desktop app, not a service. There's no account, and your code, prompts and keys stay on your machine.</p>
+          <p>Termium is a desktop app, not a service. There's no account, and your code, prompts and keys stay on your machine.</p>
           <dl class="defs">
             <dt>Keys</dt><dd>API keys live in Windows Credential Manager, per user. They're never written to a file, and the interface only ever sees the last four characters.</dd>
             <dt>Clipboard</dt><dd>Text that looks like a secret is never recorded, and copies a password manager marks private are skipped.</dd>
@@ -444,25 +487,25 @@
             <p>That's SmartScreen: the installer isn't code-signed yet. Choose <em>More info</em> → <em>Run anyway</em>.</p>
           </details>
           <details class="trouble">
-            <summary>Nothing happens when I open Imterm</summary>
-            <p><b>The file in Downloads is the installer, not Imterm.</b> After installing, open Imterm from the Start menu or its desktop shortcut. Opening the installer again only offers to reinstall or remove it.</p>
-            <p>If Imterm itself doesn't open, check the Windows Security notifications: antivirus sometimes blocks new apps that aren't code-signed. Restore the file and allow Imterm. Imterm also needs the <a href="https://go.microsoft.com/fwlink/p/?LinkId=2124703">Microsoft Edge WebView2 Runtime</a>, which most PCs already have. From version 0.2.2, Imterm shows a message when it can't start and saves the reason in <code>%APPDATA%Imtermstartup-error.log</code>.</p>
+            <summary>Nothing happens when I open Termium</summary>
+            <p><b>The file in Downloads is the installer, not Termium.</b> After installing, open Termium from the Start menu or its desktop shortcut. Opening the installer again only offers to reinstall or remove it.</p>
+            <p>If Termium itself doesn't open, check the Windows Security notifications: antivirus sometimes blocks new apps that aren't code-signed. Restore the file and allow Termium. Termium also needs the <a href="https://go.microsoft.com/fwlink/p/?LinkId=2124703">Microsoft Edge WebView2 Runtime</a>, which most PCs already have. From version 0.2.2, Termium shows a message when it can't start and saves the reason in <code>%APPDATA%Termiumstartup-error.log</code>.</p>
           </details>
           <details class="trouble">
             <summary>An agent I installed doesn't show up</summary>
-            <p>Imterm looks for agents on your <code>PATH</code>. Open a new tab after installing: each new tab reads a fresh environment, so the new CLI is found without restarting. Tools that aren't on <code>PATH</code> can be added in <em>Settings → Agents</em>.</p>
+            <p>Termium looks for agents on your <code>PATH</code>. Open a new tab after installing: each new tab reads a fresh environment, so the new CLI is found without restarting. Tools that aren't on <code>PATH</code> can be added in <em>Settings → Agents</em>.</p>
           </details>
           <details class="trouble">
-            <summary>"Open in Imterm" isn't in the Windows 11 right-click menu</summary>
-            <p>The main Windows 11 menu needs Imterm's menu package to be registered. Until then the entry is under <em>Show more options</em> (or <kbd>Shift</kbd>+right-click).</p>
+            <summary>"Open in Termium" isn't in the Windows 11 right-click menu</summary>
+            <p>The main Windows 11 menu needs Termium's menu package to be registered. Until then the entry is under <em>Show more options</em> (or <kbd>Shift</kbd>+right-click).</p>
           </details>
           <details class="trouble">
-            <summary><kbd>Ctrl</kbd><kbd>T</kbd> or <kbd>Ctrl</kbd><kbd>R</kbd> does nothing in Imterm</summary>
-            <p>On purpose: agents use those keys themselves, so Imterm passes them through. A new tab is <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>T</kbd>.</p>
+            <summary><kbd>Ctrl</kbd><kbd>T</kbd> or <kbd>Ctrl</kbd><kbd>R</kbd> does nothing in Termium</summary>
+            <p>On purpose: agents use those keys themselves, so Termium passes them through. A new tab is <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>T</kbd>.</p>
           </details>
           <details class="trouble">
             <summary>I didn't hear a sound when an agent finished</summary>
-            <p>Sounds play only when you're not looking at that agent: in another tab, another app, or with Imterm minimised. Check the volume in <em>Settings → Notifications</em>, where you can preview each sound.</p>
+            <p>Sounds play only when you're not looking at that agent: in another tab, another app, or with Termium minimised. Check the volume in <em>Settings → Notifications</em>, where you can preview each sound.</p>
           </details>
         </section>
 
@@ -475,7 +518,7 @@
 
     <footer class="foot">
       <div class="frame foot-base">
-        <p class="mono">© 2026 Imterm · Created by <a class="foot-by" href="https://github.com/Sarthakkrishak" target="_blank" rel="noopener"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>Sarthak Krishak</a></p>
+        <p class="mono">© 2026 Termium · Created by <a class="foot-by" href="https://github.com/Sarthakkrishak" target="_blank" rel="noopener"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>Sarthak Krishak</a></p>
         <p class="mono">Product names and logos belong to their owners.</p>
       </div>
     </footer>

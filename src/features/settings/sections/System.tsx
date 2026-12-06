@@ -16,12 +16,12 @@ export function ClipboardSettings() {
     <>
       <Header title="Clipboard" desc="A searchable history of what you copy. Paste any earlier item with Ctrl+Shift+H." />
       <Group footer="Text that looks like a password, token or API key is never recorded, and neither is anything a password manager marks as private.">
-        <Row label="Keep clipboard history" desc="Records text copied in Imterm and in other apps"><Toggle k="clipboardHistory" label="Clipboard history" /></Row>
+        <Row label="Keep clipboard history" desc="Records text copied in Termium and in other apps"><Toggle k="clipboardHistory" label="Clipboard history" /></Row>
         <Row label="Items to keep" desc="Pinned items are always kept"><NumberField k="clipboardMax" min={20} max={1000} step={10} /></Row>
         <Row label="Copy on select" desc="Selecting text in a terminal copies it"><Toggle k="copyOnSelect" label="Copy on select" /></Row>
       </Group>
       <Group title="Stored history">
-        <Row label={`${count} item${count === 1 ? "" : "s"}`} desc="Saved on this PC in your Imterm settings folder">
+        <Row label={`${count} item${count === 1 ? "" : "s"}`} desc="Saved on this PC in your Termium settings folder">
           <Button size="sm" onClick={() => setUi({ settings: false, clipboard: true, inbox: false, changes: false })}>Open</Button>
           <Button size="sm" variant="danger" disabled={!count} onClick={() => setUi({ prompt: { title: "Clear clipboard history?", message: "Pinned items are kept. This can't be undone.", confirmOnly: true, danger: true, confirmLabel: "Clear history", onSubmit: () => clearClips(true) } })}>Clear…</Button>
         </Row>
@@ -42,7 +42,7 @@ export function Integrations() {
       A.updateSettings({ explorerMenu: on });
       await A.syncExplorerMenu(true);
       setSt(await api.explorerStatus());
-      toast(on ? "Added to Explorer — Right-click a folder → Open in Imterm" : "Removed from the Explorer menu", "success");
+      toast(on ? "Added to Explorer — Right-click a folder → Open in Termium" : "Removed from the Explorer menu", "success");
     } catch (e) {
       toast(`Couldn't update the Explorer menu — ${e}`, "error");
     } finally {
@@ -51,12 +51,12 @@ export function Integrations() {
   };
   return (
     <>
-      <Header title="Integrations" desc="Connect Imterm to the rest of Windows." />
+      <Header title="Integrations" desc="Connect Termium to the rest of Windows." />
       <Group
         title="Windows Explorer"
-        footer={<>Right-click a folder, or empty space inside one, and choose <b>Open in Imterm</b>. You get a terminal plus {installed.map((a) => a.name).join(", ") || "each installed agent"}. On Windows 11 it's under <b>Show more options</b>. It's added for your user only and needs no admin rights.</>}
+        footer={<>Right-click a folder, or empty space inside one, and choose <b>Open in Termium</b>. You get a terminal plus {installed.map((a) => a.name).join(", ") || "each installed agent"}. On Windows 11 it's under <b>Show more options</b>. It's added for your user only and needs no admin rights.</>}
       >
-        <Row label="Open in Imterm context menu" desc={st?.installed && !st.exeMatches ? "Points to a different Imterm build. Toggle off and on to use this one." : "Start a shell or agent in any folder from Explorer"}>
+        <Row label="Open in Termium context menu" desc={st?.installed && !st.exeMatches ? "Points to a different Termium build. Toggle off and on to use this one." : "Start a shell or agent in any folder from Explorer"}>
           <Switch label="Explorer context menu" on={!!st?.installed} disabled={busy || !st} onChange={apply} />
         </Row>
         {st?.installed && (
@@ -68,12 +68,12 @@ export function Integrations() {
       <Group title="Command line">
         <div className="set-row column">
           <div className="set-desc">Open a folder, optionally with an agent, from any script or shortcut:</div>
-          <code className="code-block">imterm.exe --open "C:\code\my-app" --agent claude</code>
+          <code className="code-block">termium.exe --open "C:\code\my-app" --agent claude</code>
         </div>
       </Group>
       <Group title="Agent status protocol">
         <div className="set-row column">
-          <div className="set-desc">Any tool can report its status to Imterm's sidebar and notifications with OSC 7501:</div>
+          <div className="set-desc">Any tool can report its status to Termium's sidebar and notifications with OSC 7501:</div>
           <code className="code-block">printf '\e]7501;state=blocked:app=my-agent\e\\'</code>
         </div>
       </Group>
@@ -124,9 +124,9 @@ export function About() {
   useEffect(() => { api.appInfo().then(setInfo).catch(() => {}); }, []);
   return (
     <>
-      <Header title="About Imterm" desc="A Windows-native terminal for running AI coding agents." />
+      <Header title="About Termium" desc="A Windows-native terminal for running AI coding agents." />
       <Group>
-        <Row label="Version" desc="Imterm checks for updates in the background and asks before installing.">
+        <Row label="Version" desc="Termium checks for updates in the background and asks before installing.">
           <span className="mono">{info?.version ?? "…"}</span>
           <Button size="sm" onClick={() => void import("@/lib/updates").then((u) => u.checkForUpdatesNow())}>Check for updates</Button>
         </Row>

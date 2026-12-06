@@ -1,5 +1,5 @@
 //! A tiny, allocation-light scanner that watches the PTY byte stream for the
-//! escape sequences Imterm cares about: titles, cwd, notifications, progress,
+//! escape sequences Termium cares about: titles, cwd, notifications, progress,
 //! prompt marks, agent status and BEL. It never modifies the stream. xterm.js
 //! still receives every byte.
 

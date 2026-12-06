@@ -3,7 +3,7 @@ import { memo, useEffect, useRef, useState, type MouseEvent, type PointerEvent a
 import { useShallow } from "zustand/react/shallow";
 import {
   Bell, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardList, Folder, FolderGit2, FolderPlus, GitCompareArrows, Keyboard,
-  LayoutGrid, MessageSquareText, Pin, Plus, Settings as SettingsIcon, X,
+  LayoutGrid, MessageSquareText, Pin, Plus, Settings as SettingsIcon, X, FileCode2,
 } from "lucide-react";
 import { useStore, setUi, get, agentName } from "@/state/store";
 import * as A from "@/state/actions";
@@ -27,9 +27,10 @@ function useNow(ms = 15_000) {
   return now;
 }
 
-function NavItem({ icon, label, active, onClick, trail, tip }: { icon: ReactNode; label: string; active?: boolean; onClick: () => void; trail?: ReactNode; tip?: string }) {
+// No tooltips on rows that already show their name: hover labels are for icon-only buttons.
+function NavItem({ icon, label, active, onClick, trail, kbd }: { icon: ReactNode; label: string; active?: boolean; onClick: () => void; trail?: ReactNode; kbd?: string }) {
   return (
-    <button className={`nav-row ${active ? "active" : ""}`} onClick={onClick} aria-pressed={active} data-tip={tip}>
+    <button className={`nav-row ${active ? "active" : ""}`} onClick={onClick} aria-pressed={active} aria-keyshortcuts={kbd}>
       {icon}
       <span className="nav-label">{label}</span>
       <span className="nav-trail">{trail}</span>
@@ -87,8 +88,8 @@ function useSpaceSummary(spaceId: string): Summary {
 function SpaceTrail({ sum }: { sum: Summary }) {
   if (sum.needs) return <Badge n={sum.needs} tone="attention" />;
   if (sum.working) return <span className="sp-working"><Status state="working" size={7} />{sum.working > 1 && <span className="count">{sum.working}</span>}</span>;
-  if (sum.agents) return <span className="count" data-tip={`${sum.agents} agent${sum.agents > 1 ? "s" : ""}`}>{sum.agents}</span>;
-  if (sum.shells) return <span className="count" data-tip={`${sum.shells} terminal${sum.shells > 1 ? "s" : ""}`}>{sum.shells}</span>;
+  if (sum.agents) return <span className="count">{sum.agents}</span>;
+  if (sum.shells) return <span className="count">{sum.shells}</span>;
   return null;
 }
 
@@ -357,11 +358,11 @@ export function Sidebar() {
     return { agents, needs };
   }));
   const changed = useStore((s) => s.git[s.activeSpaceId]?.changed ?? 0);
-  const ui = useStore(useShallow((s) => ({ changes: s.ui.changes, inbox: s.ui.inbox, clipboard: s.ui.clipboard, overview: s.ui.overview, composer: s.ui.composer })));
+  const ui = useStore(useShallow((s) => ({ changes: s.ui.changes, inbox: s.ui.inbox, clipboard: s.ui.clipboard, overview: s.ui.overview, composer: s.ui.composer, code: s.ui.code })));
   const clipCount = useStore((s) => s.clips.length);
   const now = useNow();
   const { drag, start } = useSpaceDrag();
-  const panel = (k: "changes" | "inbox" | "clipboard") => setUi({ changes: false, inbox: false, clipboard: false, [k]: !ui[k] });
+  const panel = (k: "changes" | "inbox" | "clipboard") => setUi({ changes: false, inbox: false, clipboard: false, code: false, [k]: !ui[k] });
 
   const pinned = spaces.filter((x) => x.pinned);
   const others = spaces.filter((x) => !x.pinned);
@@ -385,20 +386,21 @@ export function Sidebar() {
   return (
     <aside className={`sidebar ${drag ? "is-dragging" : ""}`} style={{ width }}>
       <div className="sb-top">
-        <button className="sb-new" onClick={(e) => openLauncher(e)} data-tip="New session|Ctrl+Shift+Space">
+        <button className="sb-new" onClick={(e) => openLauncher(e)} aria-keyshortcuts="Control+Shift+Space">
           <Plus size={15} strokeWidth={2.2} />
           <span>New session</span>
         </button>
-        <button className="sb-open" onClick={() => A.addSpaceFromDialog()} data-tip="Open a folder as a space|Ctrl+Shift+O">
+        <button className="sb-open" onClick={() => A.addSpaceFromDialog()} aria-keyshortcuts="Control+Shift+O">
           <FolderPlus size={15} />
           <span>Open folder</span>
         </button>
       </div>
 
       <nav className="sb-tools" aria-label="Tools">
-        <NavItem icon={<LayoutGrid size={15} />} label="Overview" active={ui.overview} onClick={() => setUi({ overview: !ui.overview })} trail={counts.agents ? <span className="count">{counts.agents}</span> : null} tip="All agents at a glance|Ctrl+Shift+M" />
-        <NavItem icon={<Bell size={15} />} label="Inbox" active={ui.inbox} onClick={() => panel("inbox")} trail={<Badge n={counts.needs} tone="attention" />} tip="Inbox|Ctrl+Shift+A" />
-        <NavItem icon={<GitCompareArrows size={15} />} label="Changes" active={ui.changes} onClick={() => panel("changes")} trail={changed ? <span className="count">{changed}</span> : null} tip="Changes|Ctrl+Shift+G" />
+        <NavItem icon={<LayoutGrid size={15} />} label="Overview" active={ui.overview} onClick={() => setUi({ overview: !ui.overview })} trail={counts.agents ? <span className="count">{counts.agents}</span> : null} kbd="Ctrl+Shift+M" />
+        <NavItem icon={<Bell size={15} />} label="Inbox" active={ui.inbox} onClick={() => panel("inbox")} trail={<Badge n={counts.needs} tone="attention" />} kbd="Ctrl+Shift+A" />
+        <NavItem icon={<GitCompareArrows size={15} />} label="Changes" active={ui.changes} onClick={() => panel("changes")} trail={changed ? <span className="count">{changed}</span> : null} kbd="Ctrl+Shift+G" />
+        <NavItem icon={<FileCode2 size={15} />} label="Code" active={ui.code} onClick={() => setUi({ code: !ui.code, changes: false, inbox: false, clipboard: false })} kbd="Ctrl+Shift+I" />
         <NavItem icon={<ClipboardList size={15} />} label="Clipboard" active={ui.clipboard} onClick={() => panel("clipboard")} trail={clipCount ? <span className="count">{clipCount}</span> : null} />
         <NavItem icon={<MessageSquareText size={15} />} label="Composer" active={ui.composer} onClick={() => setUi({ composer: !ui.composer })} />
       </nav>
@@ -451,7 +453,7 @@ export function Sidebar() {
       </div>
 
       <div className="sb-foot">
-        <NavItem icon={<SettingsIcon size={15} />} label="Settings" onClick={() => setUi({ settings: true })} tip="Settings|Ctrl+," />
+        <NavItem icon={<SettingsIcon size={15} />} label="Settings" onClick={() => setUi({ settings: true })} kbd="Ctrl+," />
         <IconButton size="sm" tip="Keyboard shortcuts" onClick={() => setUi({ settings: true, settingsSection: "shortcuts" })}><Keyboard size={15} /></IconButton>
       </div>
     </aside>

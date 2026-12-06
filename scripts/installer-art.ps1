@@ -1,5 +1,5 @@
 <#
-  Draws the installer artwork in the website's style: indigo, the Imterm logo, and hand-drawn
+  Draws the installer artwork in the website's style: indigo, the Termium logo, and hand-drawn
   (sketch) strokes. Rendered at 2x so it stays sharp on high-DPI screens (NSIS scales it down).
     powershell -ExecutionPolicy Bypass -File scripts\installer-art.ps1
   Writes src-tauri/windows/installer-sidebar.bmp (Welcome/Finish pages) and installer-header.bmp.
@@ -34,8 +34,10 @@ function Logo($g, [float]$x, [float]$y, [float]$s, $tile, $ink) {
   $pen = New-Object System.Drawing.Pen($ink, (6 * $k)); $pen.StartCap = 'Round'; $pen.EndCap = 'Round'; $pen.LineJoin = 'Round'
   $g.DrawLines($pen, [System.Drawing.PointF[]]@((New-Object System.Drawing.PointF(($x + 16.5 * $k), ($y + 21.5 * $k))), (New-Object System.Drawing.PointF(($x + 28 * $k), ($y + 32 * $k))), (New-Object System.Drawing.PointF(($x + 16.5 * $k), ($y + 42.5 * $k)))))
   $b = New-Object System.Drawing.SolidBrush $ink
-  $g.FillEllipse($b, ($x + 38.8 * $k), ($y + 15.8 * $k), (7.4 * $k), (7.4 * $k))
-  $g.FillPath($b, (RoundRect ($x + 38.8 * $k) ($y + 27 * $k) (7.4 * $k) (18 * $k) (2 * $k)))
+  # the "t": stem, crossbar and foot, as in src-tauri/icons/source.svg
+  $g.FillPath($b, (RoundRect ($x + 38.8 * $k) ($y + 14 * $k) (7.4 * $k) (31 * $k) (2 * $k)))
+  $g.FillPath($b, (RoundRect ($x + 33 * $k) ($y + 22.4 * $k) (19 * $k) (6.4 * $k) (2 * $k)))
+  $g.FillPath($b, (RoundRect ($x + 38.8 * $k) ($y + 38.6 * $k) (13.4 * $k) (6.4 * $k) (2 * $k)))
 }
 function Save($bmp, $name) {
   $out = New-Object System.Drawing.Bitmap($bmp.Width, $bmp.Height, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
@@ -59,7 +61,7 @@ for ($y = 0; $y -le $H; $y += 32) { $g.DrawLine($grid, 0, $y, $W, $y) }
 Logo $g 44 64 104 $white (& $C 255 63 72 224)
 $title = New-Object System.Drawing.Font('Segoe UI Semibold', 40, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
 $body = New-Object System.Drawing.Font('Segoe UI', 21, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
-$g.DrawString('Imterm', $title, (New-Object System.Drawing.SolidBrush $white), 38, 196)
+$g.DrawString('Termium', $title, (New-Object System.Drawing.SolidBrush $white), 38, 196)
 # hand-drawn underline under the name
 $pencil = New-Object System.Drawing.Pen((& $C 235 255 255 255), 3.2); $pencil.StartCap = 'Round'; $pencil.EndCap = 'Round'
 Sketch $g $pencil 44 254 196 250 2.2
@@ -80,7 +82,7 @@ $small = New-Object System.Drawing.Font('Segoe UI', 18, [System.Drawing.FontStyl
 $g.DrawString('Windows 10 & 11', $small, (New-Object System.Drawing.SolidBrush (& $C 160 255 255 255)), 42, 580)
 $g.Dispose()
 Save $bmp 'installer-sidebar.bmp'
-$bmp.Save((Join-Path $env:TEMP 'imterm-installer-sidebar-preview.png'))
+$bmp.Save((Join-Path $env:TEMP 'termium-installer-sidebar-preview.png'))
 
 # ── Header (Install folder, Start menu, Installing), 2x of 150x57 ──────────────────────
 $W = 300; $H = 114
@@ -89,10 +91,10 @@ $g = [System.Drawing.Graphics]::FromImage($bmp); $g.SmoothingMode = 'AntiAlias';
 $g.Clear($white)
 Logo $g 26 25 64 (& $C 255 79 90 242) $white
 $name = New-Object System.Drawing.Font('Segoe UI Semibold', 30, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
-$g.DrawString('Imterm', $name, (New-Object System.Drawing.SolidBrush (& $C 255 17 17 20)), 104, 30)
+$g.DrawString('Termium', $name, (New-Object System.Drawing.SolidBrush (& $C 255 17 17 20)), 104, 30)
 $under = New-Object System.Drawing.Pen((& $C 255 74 85 240), 2.6); $under.StartCap = 'Round'; $under.EndCap = 'Round'
 Sketch $g $under 110 80 214 77 1.6
 $g.Dispose()
 Save $bmp 'installer-header.bmp'
-$bmp.Save((Join-Path $env:TEMP 'imterm-installer-header-preview.png'))
+$bmp.Save((Join-Path $env:TEMP 'termium-installer-header-preview.png'))
 'installer artwork written to ' + $OutDir

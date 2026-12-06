@@ -4,7 +4,7 @@
 //                "… or try again at 3:05 PM on 6 Dec 2026." / "… try again in 2 hours 14 minutes."
 //   Claude Code: "Claude usage limit reached. Your limit will reset at 7pm (Asia/Kolkata)."
 //                "5-hour limit reached ∙ resets 3am", "usage limit; resets 3pm"
-// Claude Code continues by itself when its limit resets; Codex doesn't, so Imterm can.
+// Claude Code continues by itself when its limit resets; Codex doesn't, so Termium can.
 
 export interface LimitInfo {
   /** When the limit resets (ms since epoch), when the agent says. */

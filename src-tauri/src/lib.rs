@@ -4,6 +4,8 @@ mod explorer;
 mod fatal;
 mod install;
 mod memory;
+mod code;
+mod ollama;
 mod openrouter;
 mod osc;
 mod proctree;
@@ -18,7 +20,7 @@ mod winenv;
 use parking_lot::Mutex;
 use tauri::Emitter;
 
-/// `imterm.exe --open <dir> [--agent <id>]` from the first launch, consumed by the UI once.
+/// `termium.exe --open <dir> [--agent <id>]` from the first launch, consumed by the UI once.
 #[derive(Default)]
 struct LaunchRequest(Mutex<Option<explorer::OpenRequest>>);
 
@@ -47,7 +49,7 @@ fn app_info() -> AppInfo {
 }
 
 /// Called after an update has downloaded and right before it installs (the installer exits
-/// Imterm abruptly): save what's pending and end every session and console host cleanly, as a
+/// Termium abruptly): save what's pending and end every session and console host cleanly, as a
 /// normal quit would.
 #[tauri::command]
 fn prepare_for_update(ptys: State<'_, pty::PtyState>) {
@@ -133,7 +135,7 @@ struct SpawnRequest {
     resume: Option<bool>,
     cols: u16,
     rows: u16,
-    /// "openrouter" to route the agent through OpenRouter with `model`
+    /// "openrouter" to route the agent through OpenRouter with `model`, "ollama" for a local model
     provider: Option<String>,
     model: Option<String>,
     /// Run the installer for this agent instead of a shell (see install.rs).
@@ -167,6 +169,14 @@ async fn pty_spawn(
             match blocking(move || openrouter::launch_overrides(&aid, &model)).await?? {
                 Some(o) => o,
                 None => return Err("This agent can't run on OpenRouter. Claude Code, Codex and OpenCode can.".into()),
+            }
+        }
+        (Some("ollama"), Some(aid)) => {
+            let model = req.model.clone().unwrap_or_default();
+            let aid = aid.to_string();
+            match blocking(move || ollama::launch_overrides(&aid, &model)).await?? {
+                Some(o) => o,
+                None => return Err("This agent can't run on local models. Claude Code, Codex and OpenCode can.".into()),
             }
         }
         _ => (vec![], String::new()),
@@ -280,6 +290,50 @@ async fn os_build() -> Result<u32, String> {
     blocking(system::os_build).await
 }
 
+// ── Code view ──
+
+#[tauri::command]
+async fn code_list_dir(root: String, rel: String) -> Result<Vec<code::DirEntry>, String> {
+    blocking(move || code::list_dir(&root, &rel)).await?
+}
+
+#[tauri::command]
+async fn code_list_files(root: String) -> Result<Vec<String>, String> {
+    blocking(move || code::list_files(&root)).await
+}
+
+#[tauri::command]
+async fn code_read(root: String, rel: String) -> Result<code::FileText, String> {
+    blocking(move || code::read(&root, &rel)).await?
+}
+
+#[tauri::command]
+async fn code_write(root: String, rel: String, text: String, expected: Option<u64>) -> Result<u64, String> {
+    blocking(move || code::write(&root, &rel, &text, expected)).await?
+}
+
+#[tauri::command]
+async fn code_watch(app: AppHandle, root: String) -> Result<(), String> {
+    blocking(move || code::watch(app, root)).await?
+}
+
+#[tauri::command]
+fn code_unwatch() {
+    code::unwatch();
+}
+
+// ── Local models (Ollama) ──
+
+#[tauri::command]
+async fn ollama_status() -> Result<ollama::Status, String> {
+    blocking(ollama::status).await
+}
+
+#[tauri::command]
+async fn ollama_start() -> Result<(), String> {
+    blocking(ollama::start).await?
+}
+
 // ── OpenRouter ──
 
 #[tauri::command]
@@ -326,7 +380,7 @@ async fn pty_reset(ptys: State<'_, pty::PtyState>) -> Result<usize, String> {
 
 // ── Usage dashboard ──
 
-/// Imterm's CPU and memory, broken down by app, UI, console hosts and pane. Polled about
+/// Termium's CPU and memory, broken down by app, UI, console hosts and pane. Polled about
 /// once a second while the dashboard is open, never otherwise.
 #[tauri::command]
 async fn usage_snapshot(ptys: State<'_, pty::PtyState>) -> Result<usage::Usage, String> {
@@ -377,6 +431,9 @@ async fn checkpoint_stat(path: String, sha: String) -> Result<system::Checkpoint
 pub fn run() {
     fatal::install_panic_hook();
     fatal::reset_if_asked();
+    if system::profile().is_none() {
+        system::migrate_window_state();
+    }
     use tauri_plugin_window_state::StateFlags;
 
     let mut builder = tauri::Builder::default();
@@ -387,7 +444,7 @@ pub fn run() {
                 let _ = w.show();
                 let _ = w.set_focus();
             }
-            // Explorer "Open in Imterm" while Imterm is already running → new tab in this window.
+            // Explorer "Open in Termium" while Termium is already running → new tab in this window.
             if let Some(req) = explorer::parse_args(&args, Some(cwd)) {
                 let _ = app.emit("open-request", req);
             }
@@ -419,9 +476,9 @@ pub fn run() {
                 .cloned()
                 .ok_or("missing main window config")?;
             if let Some(p) = system::profile() {
-                wc.title = format!("Imterm — {p} profile");
+                wc.title = format!("Termium — {p} profile");
             }
-            // Imterm watches agents while it's minimized or behind other windows, so the
+            // Termium watches agents while it's minimized or behind other windows, so the
             // webview must not throttle its timers (Chromium slows hidden pages to one
             // wake-up a minute) and must be able to play the attention chime without a
             // fresh click. The first three features are WebView2's defaults, kept.
@@ -433,10 +490,15 @@ pub fn run() {
             );
             #[cfg(debug_assertions)]
             if system::profile().is_some() {
-                if let Ok(port) = std::env::var("IMTERM_DEVTOOLS_PORT") {
+                if let Ok(port) = std::env::var("TERMIUM_DEVTOOLS_PORT") {
                     if port.chars().all(|c| c.is_ascii_digit()) {
                         args.push_str(&format!(" --remote-debugging-port={port}"));
                     }
+                }
+                // Debug test instances only: try WebView2 flags without rebuilding.
+                if let Ok(extra) = std::env::var("TERMIUM_EXTRA_BROWSER_ARGS") {
+                    args.push(' ');
+                    args.push_str(&extra);
                 }
             }
             wc.additional_browser_args = Some(args);
@@ -445,13 +507,13 @@ pub fn run() {
             if system::profile().is_some() {
                 // Its own WebView2 folder: WebView2 refuses to share one between instances
                 // started with different options, so a test instance (which adds a debug
-                // port) would otherwise stop the real Imterm from opening at all.
+                // port) would otherwise stop the real Termium from opening at all.
                 window = window.data_directory(system::config_dir().join("WebView2"));
             }
             let window = window.build()?;
             // The page shows the window after its first paint (no white flash). If the page
             // never runs (a broken WebView2, a blocked file), show it from here: a window that
-            // never appears looks like Imterm didn't start at all.
+            // never appears looks like Termium didn't start at all.
             {
                 let w = window.clone();
                 std::thread::spawn(move || {
@@ -468,6 +530,7 @@ pub fn run() {
                 });
             }
             memory::watch(&window);
+            memory::dark_border(&window);
             clipwatch::start(app.handle().clone());
             Ok(())
         })
@@ -500,6 +563,14 @@ pub fn run() {
             os_build,
             take_launch_request,
             app_info,
+            code_list_dir,
+            code_list_files,
+            code_read,
+            code_write,
+            code_watch,
+            code_unwatch,
+            ollama_status,
+            ollama_start,
             openrouter_set_key,
             openrouter_clear_key,
             openrouter_status,

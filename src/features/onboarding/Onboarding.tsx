@@ -12,7 +12,7 @@ import { Button, Switch } from "@/ui/primitives";
 import { ThemeCard } from "@/features/settings/ThemePreview";
 
 const STEPS = ["Welcome", "Look", "Connect"] as const;
-const FEATURED = ["imterm-ink", "tokyo-night", "catppuccin-mocha", "dracula", "github-dark", "rose-pine", "kanagawa", "gruvbox-dark", "catppuccin-latte"];
+const FEATURED = ["termium-ink", "tokyo-night", "catppuccin-mocha", "dracula", "github-dark", "rose-pine", "kanagawa", "gruvbox-dark", "catppuccin-latte"];
 
 /** First-run setup: what's installed, how it looks, how it plugs into Windows. */
 export function Onboarding() {
@@ -68,7 +68,7 @@ function OnboardingInner() {
   return (
     <>
       <div className="scrim dim" />
-      <div className="onboarding" role="dialog" aria-label="Welcome to Imterm">
+      <div className="onboarding" role="dialog" aria-label="Welcome to Termium">
         <div className="ob-progress">{STEPS.map((l, i) => <i key={l} className={i <= step ? "on" : ""} />)}</div>
         <div className="ob-top">
           <span>Step {step + 1} of {STEPS.length} · {STEPS[step]}</span>
@@ -78,7 +78,7 @@ function OnboardingInner() {
         {step === 0 && (
           <div className="ob-body">
             <Logo size={36} />
-            <h1 style={{ marginTop: 18 }}>Welcome to <Underline>Imterm</Underline></h1>
+            <h1 style={{ marginTop: 18 }}>Welcome to <Underline>Termium</Underline></h1>
             <p className="ob-lead">The terminal for running coding agents on Windows. Run several side by side, see which one needs you, and review what they changed.</p>
             <div className="ob-section">
               <div className="ob-section-title">Found on this PC</div>
@@ -113,11 +113,11 @@ function OnboardingInner() {
 
         {step === 2 && (
           <div className="ob-body">
-            <h2>Connect Imterm to Windows</h2>
+            <h2>Connect Termium to Windows</h2>
             <p className="ob-lead">All optional. Everything stays on this PC.</p>
             <div className="ob-section">
               <div className="set-card">
-                <ToggleRow label="“Open in Imterm” in Explorer" desc={installed.length ? `Right-click any folder → Open in Imterm → ${installed.slice(0, 3).map((a) => a.name).join(", ")}, or a terminal` : "Right-click any folder → Open in Imterm, to start a terminal there"} on={s.explorerMenu} onChange={(v) => u({ explorerMenu: v })} />
+                <ToggleRow label="“Open in Termium” in Explorer" desc={installed.length ? `Right-click any folder → Open in Termium → ${installed.slice(0, 3).map((a) => a.name).join(", ")}, or a terminal` : "Right-click any folder → Open in Termium, to start a terminal there"} on={s.explorerMenu} onChange={(v) => u({ explorerMenu: v })} />
                 <ToggleRow label="Notify me when an agent needs input" desc="Only for agents you aren't looking at" on={s.notifications} onChange={(v) => u({ notifications: v })} />
                 <ToggleRow label="Clipboard history" desc="Reuse anything you copied with Ctrl+Shift+H. Secrets are never stored." on={s.clipboardHistory} onChange={(v) => u({ clipboardHistory: v })} />
                 <ToggleRow label="Checkpoint before agents start" desc="A restorable git snapshot each time an agent starts in a repo" on={s.autoCheckpoint} onChange={(v) => u({ autoCheckpoint: v })} />

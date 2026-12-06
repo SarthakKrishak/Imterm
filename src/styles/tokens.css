@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Imterm design tokens
+   Termium design tokens
    Ink-dark and neutral. One brand colour (indigo) used sparingly: focus,
    selection, the active marker, switches. Primary actions are near-white.
    Surfaces are tinted at runtime to match the terminal theme (lib/themes.ts).
@@ -35,17 +35,20 @@
   --selected: rgba(255, 255, 255, 0.06);
   --hi: inset 0 1px 0 rgba(255, 255, 255, 0.035);
 
-  /* text */
-  --fg: #ededf0;
-  --fg-2: #a3a3ad;
-  --fg-3: #71717b;
-  --fg-4: #4d4d56;
+  /* text: four steps, each readable on every surface */
+  --fg: #f1f1f4;
+  --fg-2: #b1b1bc;
+  --fg-3: #7d7d89;
+  --fg-4: #55555f;
 
   /* brand */
   --accent: #8f97ff;
+  --accent-2: #b18cff;        /* the violet end of the brand gradient */
   --accent-ink: #0b0c1a;
   --accent-soft: rgba(143, 151, 255, 0.14);
   --accent-line: rgba(143, 151, 255, 0.45);
+  --accent-glow: 0 6px 18px -8px rgba(143, 151, 255, 0.65);
+  --brand-gradient: linear-gradient(135deg, #a3aaff 0%, #8f97ff 45%, #a68bff 100%);
   --primary: #ededf0;
   --primary-ink: #0a0a0c;
 
@@ -61,14 +64,16 @@
   --r-xs: 4px;
   --r-sm: 6px;
   --r: 8px;
-  --r-lg: 10px;
-  --r-xl: 14px;
+  --r-lg: 12px;
+  --r-xl: 16px;
   --titlebar-h: 40px;
-  --statusbar-h: 24px;
+  --statusbar-h: 26px;
   --row-h: 30px;
 
   /* depth */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  /* a surface lifted off the frame: hairline, top light, soft fall-off */
+  --shadow-card: inset 0 0 0 1px var(--line-2), inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 12px 32px -20px rgba(0, 0, 0, 0.9);
   --shadow-pop: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 12px 28px -8px rgba(0, 0, 0, 0.75);
   --shadow-modal: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 24px 48px -16px rgba(0, 0, 0, 0.85);
 

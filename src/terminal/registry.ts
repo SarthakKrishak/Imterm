@@ -90,7 +90,7 @@ function termOptions(s: Settings): ITerminalOptions {
     rightClickSelectsWord: false,
     // OSC 8 hyperlinks come from program output. xterm's default handler pops a blocking
     // confirm() and window.open()s the link inside the app; send http(s) links to the
-    // system browser on Ctrl+Click instead, like every other link in Imterm.
+    // system browser on Ctrl+Click instead, like every other link in Termium.
     linkHandler: { activate: (ev, uri) => openExternal(ev, uri), allowNonHttpProtocols: false },
   };
 }
@@ -185,15 +185,17 @@ export const setContextMenuHandler = (f: (ev: MouseEvent, paneId: string) => voi
 // WebGL contexts are scarce (Chromium allows ~16 per page) and slow to create (a new
 // context plus a glyph atlas costs a frame or two). Hidden panes keep theirs in a small
 // LRU, so switching back to a recent tab or space shows it instantly; the least recently
-// shown hidden pane gives its context up once the pool is full.
-const MAX_GL = 10;
+// shown hidden pane gives its context up once the pool is full. Each context holds its
+// canvas buffers and glyph atlas in WebView2's GPU process, which grew by tens of MB per
+// pane, so only a few hidden panes keep theirs; visible panes always have one.
+const MAX_HIDDEN_GL = 3;
 const glOrder: Entry[] = []; // most recently shown last
 
 function touchGl(e: Entry) {
   const i = glOrder.indexOf(e);
   if (i >= 0) glOrder.splice(i, 1);
   glOrder.push(e);
-  while (glOrder.length > MAX_GL) {
+  while (glOrder.filter((x) => !x.container).length > MAX_HIDDEN_GL) {
     const victim = glOrder.find((x) => !x.container);
     if (!victim) break;
     disableWebgl(victim);
@@ -365,7 +367,7 @@ export function onExitedEnter(f: typeof exitedEnter) {
   exitedEnter = f;
 }
 
-/** Write Imterm's own message into a pane's terminal. */
+/** Write Termium's own message into a pane's terminal. */
 export function writeNote(paneId: string, text: string) {
   entries.get(paneId)?.term.write(text);
 }
@@ -500,7 +502,7 @@ export function onSearchResults(paneId: string, cb: (index: number, count: numbe
 
 /**
  * A blinking cursor redraws the window twice a second: the only steady CPU and GPU cost of an
- * idle Imterm. Blink only while Imterm is the active window; elsewhere it rests, solid.
+ * idle Termium. Blink only while Termium is the active window; elsewhere it rests, solid.
  */
 export function setWindowActive(active: boolean) {
   const blink = active && get().settings.cursorBlink;

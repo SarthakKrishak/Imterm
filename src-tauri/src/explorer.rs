@@ -1,4 +1,4 @@
-//! Windows Explorer right-click menu: "Open in Imterm ▸ Imterm / Claude Code / Codex …".
+//! Windows Explorer right-click menu: "Open in Termium ▸ Termium / Claude Code / Codex …".
 //! Per-user (HKCU), no admin needed. Installed and removed only from Settings.
 //! On Windows 11 the entries live under "Show more options" (Shift+F10). The new compact
 //! menu needs a packaged (MSIX) app, which is planned for the installer.
@@ -11,9 +11,16 @@ use winreg::RegKey;
 const TERMINAL_KEY: &str = "90terminal";
 
 const BASES: &[&str] = &[
-    r"Software\Classes\Directory\shell\Imterm",
-    r"Software\Classes\Directory\Background\shell\Imterm",
-    r"Software\Classes\Drive\shell\Imterm",
+    r"Software\Classes\Directory\shell\Termium",
+    r"Software\Classes\Directory\Background\shell\Termium",
+    r"Software\Classes\Drive\shell\Termium",
+];
+
+/// Where the menu lived before the rename to Termium (pointing at the old imterm.exe).
+const OLD_BASES: &[&str] = &[
+    r"SoftwareClassesDirectoryshellImterm",
+    r"SoftwareClassesDirectoryBackgroundshellImterm",
+    r"SoftwareClassesDriveshellImterm",
 ];
 
 #[derive(Deserialize)]
@@ -35,6 +42,7 @@ fn exe() -> Result<String, String> {
 }
 
 pub fn install(agents: &[MenuAgent]) -> Result<(), String> {
+    remove_at(OLD_BASES);
     install_at(BASES, &exe()?, agents)
 }
 
@@ -46,10 +54,10 @@ fn install_at(bases: &[&str], exe: &str, agents: &[MenuAgent]) -> Result<(), Str
     let target = "\"%V\\.\"";
     for base in bases {
         let (root, _) = hkcu.create_subkey(base).map_err(|e| e.to_string())?;
-        root.set_value("MUIVerb", &"Open in Imterm").map_err(|e| e.to_string())?;
+        root.set_value("MUIVerb", &"Open in Termium").map_err(|e| e.to_string())?;
         root.set_value("Icon", &icon).map_err(|e| e.to_string())?;
         root.set_value("SubCommands", &"").map_err(|e| e.to_string())?;
-        // Agents first (what people open Imterm for), then a plain terminal after a separator.
+        // Agents first (what people open Termium for), then a plain terminal after a separator.
         let mut entries: Vec<(String, String, String)> = vec![];
         for (i, a) in agents.iter().enumerate() {
             let safe_id: String = a.id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
@@ -75,6 +83,7 @@ fn install_at(bases: &[&str], exe: &str, agents: &[MenuAgent]) -> Result<(), Str
 }
 
 pub fn remove() -> Result<(), String> {
+    remove_at(OLD_BASES);
     remove_at(BASES);
     Ok(())
 }
@@ -156,8 +165,8 @@ mod tests {
     /// <base>\shell\<NNid>\command, agents first, the terminal last with a separator.
     #[test]
     fn menu_structure() {
-        let base = r"Software\ImtermTest\Directory\shell\Imterm";
-        let exe = r"C:\Apps\Imterm\imterm.exe";
+        let base = r"Software\TermiumTest\Directory\shell\Termium";
+        let exe = r"C:\Apps\Termium\termium.exe";
         let agents = vec![
             MenuAgent { id: "claude".into(), name: "Claude Code".into() },
             MenuAgent { id: "codex".into(), name: "Codex".into() },
@@ -165,29 +174,29 @@ mod tests {
         install_at(&[base], exe, &agents).unwrap();
         let hkcu = RegKey::predef(HKEY_CURRENT_USER);
         let root = hkcu.open_subkey(base).unwrap();
-        assert_eq!(root.get_value::<String, _>("MUIVerb").unwrap(), "Open in Imterm");
+        assert_eq!(root.get_value::<String, _>("MUIVerb").unwrap(), "Open in Termium");
         let shell = root.open_subkey("shell").unwrap();
         let mut keys: Vec<String> = shell.enum_keys().flatten().collect();
         keys.sort();
         assert_eq!(keys, vec!["01claude", "02codex", TERMINAL_KEY]);
         let claude: String = shell.open_subkey(r"01claude\command").unwrap().get_value("").unwrap();
-        assert_eq!(claude, r#""C:\Apps\Imterm\imterm.exe" --open "%V\." --agent claude"#);
+        assert_eq!(claude, r#""C:\Apps\Termium\termium.exe" --open "%V\." --agent claude"#);
         assert_eq!(shell.open_subkey(TERMINAL_KEY).unwrap().get_value::<u32, _>("CommandFlags").unwrap(), 0x20);
         let st = status_at(base, exe.into());
         assert!(st.installed && st.exe_matches);
         remove_at(&[base]);
-        let _ = hkcu.delete_subkey_all(r"Software\ImtermTest");
+        let _ = hkcu.delete_subkey_all(r"Software\TermiumTest");
         assert!(!status_at(base, exe.into()).installed);
     }
 
     #[test]
     fn args() {
-        let a: Vec<String> = ["imterm.exe", "--open", "E:\\code\\web\\.", "--agent", "claude"].iter().map(|s| s.to_string()).collect();
+        let a: Vec<String> = ["termium.exe", "--open", "E:\\code\\web\\.", "--agent", "claude"].iter().map(|s| s.to_string()).collect();
         let r = parse_args(&a, None).unwrap();
         assert_eq!(r.cwd.as_deref(), Some("E:\\code\\web"));
         assert_eq!(r.agent.as_deref(), Some("claude"));
-        let d: Vec<String> = ["imterm.exe", "--open", "C:\\."].iter().map(|s| s.to_string()).collect();
+        let d: Vec<String> = ["termium.exe", "--open", "C:\\."].iter().map(|s| s.to_string()).collect();
         assert_eq!(parse_args(&d, None).unwrap().cwd.as_deref(), Some("C:\\"));
-        assert!(parse_args(&["imterm.exe".to_string()], None).is_none());
+        assert!(parse_args(&["termium.exe".to_string()], None).is_none());
     }
 }

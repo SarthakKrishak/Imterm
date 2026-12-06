@@ -202,7 +202,7 @@ mod tests {
 
     #[test]
     fn codex_last_token_count_and_plan() {
-        let dir = std::env::temp_dir().join(format!("imterm-codex-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("termium-codex-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let f = dir.join("rollout-test.jsonl");
         fs::write(&f, concat!(

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Sparse package that gives Imterm's Explorer handler (imterm_shell.dll) a package identity,
+  Sparse package that gives Termium's Explorer handler (termium_shell.dll) a package identity,
   which Windows 11 requires for an entry in its main right-click menu. It contains no
-  files: the DLL and imterm.exe stay in Imterm's install folder (the "external location").
+  files: the DLL and termium.exe stay in Termium's install folder (the "external location").
   Built and registered by scripts/explorer-menu.ps1. The Publisher must match the
   certificate the package is signed with. Packaged menus accept folders and folder
   backgrounds but not drive icons; the classic entry still covers those.
@@ -17,11 +17,11 @@
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap uap10 desktop4 desktop5 com rescap">
 
-  <Identity Name="Imterm.ExplorerMenu" Publisher="__PUBLISHER__" Version="__VERSION__" ProcessorArchitecture="x64" />
+  <Identity Name="Termium.ExplorerMenu" Publisher="__PUBLISHER__" Version="__VERSION__" ProcessorArchitecture="x64" />
 
   <Properties>
-    <DisplayName>Imterm</DisplayName>
-    <PublisherDisplayName>Imterm</PublisherDisplayName>
+    <DisplayName>Termium</DisplayName>
+    <PublisherDisplayName>Termium</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <uap10:AllowExternalContent>true</uap10:AllowExternalContent>
   </Properties>
@@ -40,9 +40,9 @@
   </Capabilities>
 
   <Applications>
-    <Application Id="Imterm" Executable="imterm.exe" uap10:TrustLevel="mediumIL" uap10:RuntimeBehavior="win32App">
+    <Application Id="Termium" Executable="termium.exe" uap10:TrustLevel="mediumIL" uap10:RuntimeBehavior="win32App">
       <uap:VisualElements
-        DisplayName="Imterm"
+        DisplayName="Termium"
         Description="A Windows-native terminal for AI coding agents"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
@@ -52,17 +52,17 @@
         <desktop4:Extension Category="windows.fileExplorerContextMenus">
           <desktop4:FileExplorerContextMenus>
             <desktop5:ItemType Type="Directory">
-              <desktop5:Verb Id="OpenInImterm" Clsid="B0DEF46B-E189-4A1F-A3C4-8B1D078E2FAB" />
+              <desktop5:Verb Id="OpenInTermium" Clsid="B0DEF46B-E189-4A1F-A3C4-8B1D078E2FAB" />
             </desktop5:ItemType>
             <desktop5:ItemType Type="Directory\Background">
-              <desktop5:Verb Id="OpenInImterm" Clsid="B0DEF46B-E189-4A1F-A3C4-8B1D078E2FAB" />
+              <desktop5:Verb Id="OpenInTermium" Clsid="B0DEF46B-E189-4A1F-A3C4-8B1D078E2FAB" />
             </desktop5:ItemType>
           </desktop4:FileExplorerContextMenus>
         </desktop4:Extension>
         <com:Extension Category="windows.comServer">
           <com:ComServer>
-            <com:SurrogateServer DisplayName="Imterm Explorer menu">
-              <com:Class Id="B0DEF46B-E189-4A1F-A3C4-8B1D078E2FAB" Path="imterm_shell.dll" ThreadingModel="STA" />
+            <com:SurrogateServer DisplayName="Termium Explorer menu">
+              <com:Class Id="B0DEF46B-E189-4A1F-A3C4-8B1D078E2FAB" Path="termium_shell.dll" ThreadingModel="STA" />
             </com:SurrogateServer>
           </com:ComServer>
         </com:Extension>

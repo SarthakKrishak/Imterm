@@ -3,13 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Imterm: the terminal for coding agents</title>
-    <meta name="description" content="Imterm runs Claude Code, Codex, Gemini CLI and every other coding agent side by side on Windows. It shows which one needs you, chimes when it does, and checkpoints your code before any of them touch it." />
+    <title>Termium: the terminal for coding agents</title>
+    <meta name="description" content="Termium is a free Windows terminal for coding agents. Run Claude Code, Codex, Gemini CLI, Pi and 15 more side by side, on their own accounts, OpenRouter or local Ollama models. See which one needs you, watch their edits live, and rewind anything they break." />
     <meta name="theme-color" content="#fbfbfa" />
-    <meta property="og:title" content="Imterm: the terminal for coding agents" />
-    <meta property="og:description" content="Run every coding agent side by side. Know which one needs you. Rewind anything they break. Native on Windows." />
+    <meta property="og:title" content="Termium: the terminal for coding agents" />
+    <meta property="og:description" content="Run every coding agent side by side. Know which one needs you. Watch their edits live. Rewind anything they break. Free, on Windows." />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Imterm" />
+    <meta property="og:site_name" content="Termium" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <!-- Stylesheets are linked here, not imported from the script, so the browser waits for them before the first paint. -->
     <link rel="stylesheet" href="/src/fonts.css" />
@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="/src/app.css" />
     <script>
       // Light by default; a saved choice wins. Runs before paint so there is no flash.
-      try { document.documentElement.dataset.theme = localStorage.getItem("imterm-theme") === "dark" ? "dark" : "light"; } catch { document.documentElement.dataset.theme = "light"; }
+      try { document.documentElement.dataset.theme = localStorage.getItem("termium-theme") === "dark" ? "dark" : "light"; } catch { document.documentElement.dataset.theme = "light"; }
     </script>
   </head>
   <body>
@@ -27,14 +27,14 @@
 
     <header class="nav">
       <div class="nav-in">
-        <a class="brand" href="#top" aria-label="Imterm home">
+        <a class="brand" href="#top" aria-label="Termium home">
           <img src="/favicon.svg" width="24" height="24" alt="" />
-          <span class="brand-name">Imterm</span>
+          <span class="brand-name">Termium</span>
         </a>
         <nav class="nav-links" aria-label="Sections">
-          <a href="#tour">Tour</a>
+          <a href="#start">Get started</a>
           <a href="#features">Features</a>
-          <a href="#speed">Speed</a>
+          <a href="#compare">Compare</a>
           <a href="#docs">Docs</a>
           <a href="/releases/">Releases</a>
           <a href="#faq">FAQ</a>
@@ -57,11 +57,11 @@
         <div class="hero-glow" aria-hidden="true"></div>
         <div class="frame hero-in">
           <a class="kicker" href="/releases/">
-            <span><span class="k-ver">v%IMTERM_VERSION_SHORT%</span> is out · see what's new</span>
+            <span><span class="k-ver">v%TERMIUM_VERSION_SHORT%</span> is out · see what's new</span>
             <svg class="k-ar" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13c4-1 9-1 15-1M14 7c2 2 4 3.5 5 5-1.5 1.5-3 3-5 5" /></svg>
           </a>
           <h1>The terminal for<br /><span class="h1-em sketch-u" data-underline>coding agents.</span></h1>
-          <p class="lede">Run Claude&nbsp;Code, Codex, Gemini&nbsp;CLI and every other agent side by side. Imterm shows which one needs you, chimes when it does, and checkpoints your code before any of them touch it.</p>
+          <p class="lede">Run Claude&nbsp;Code, Codex, Gemini&nbsp;CLI, Pi and 15 more agents side by side. Termium shows which one needs you, lets you watch the code they write as they write it, and saves a checkpoint before any of them touch your files.</p>
           <div class="cta">
             <span class="hand-note hero-note" data-arrow>free, no sign-up</span>
             <a class="btn btn-primary btn-lg" data-download="windows" href="/api/download/">
@@ -77,13 +77,14 @@
             <li>Free</li>
             <li>No account</li>
             <li>No admin rights</li>
+            <li>19 agents + local models</li>
             <li>Built in Rust</li>
           </ul>
         </div>
       </section>
 
       <!-- Tour: the window sticks while six scenes play, one per scroll step. -->
-      <section class="tour" id="tour" aria-label="How Imterm works">
+      <section class="tour" id="tour" aria-label="How Termium works">
         <div class="tour-sticky">
           <ol class="steps" role="tablist" aria-label="Tour steps"></ol>
           <div class="stage">
@@ -98,13 +99,45 @@
         </div>
       </section>
 
+      <!-- Get started: what a new user does, in order -->
+      <section class="band" id="start">
+        <div class="frame">
+          <div class="sec-head center rv">
+            <p class="eyebrow mono"><span class="eb-n">00</span>Get started</p>
+            <h2>Up and running in <span class="sketch-u" data-underline>three steps.</span></h2>
+            <p class="sec-sub">Termium is a terminal built around AI coding agents: command-line tools like Claude Code or Codex that read and change your code while you watch. Here's all it takes.</p>
+          </div>
+        </div>
+        <div class="steps3">
+          <article class="step3 rv">
+            <span class="sn">1</span>
+            <h3>Install Termium</h3>
+            <p>A 4 MB installer for Windows 10 and 11. No admin rights, no account. It finds your shells and the agents you already have.</p>
+            <div class="sx"><span>PowerShell</span><span>Git Bash</span><span>WSL</span><span>Command Prompt</span></div>
+          </article>
+          <article class="step3 rv">
+            <span class="sn">2</span>
+            <h3>Open your project</h3>
+            <p>Open a folder and it becomes a <b>space</b>: its own tabs, agents and git status. Pin the ones you use most, or right-click any folder in File Explorer and choose Open in Termium.</p>
+            <div class="sx"><span>Spaces</span><span>Pinned tiles</span><span>Explorer menu</span></div>
+          </article>
+          <article class="step3 rv">
+            <span class="sn">3</span>
+            <h3>Start an agent</h3>
+            <p>Press <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Space</kbd> and pick one. Don't have it yet? Termium runs its official installer for you, then starts it on your account, OpenRouter, or a local model.</p>
+            <div class="sx"><span><img src="/brands/agent-claude.svg" alt="" />Claude Code</span><span><img src="/brands/agent-codex.svg" alt="" />Codex</span><span><img src="/brands/agent-gemini.svg" alt="" />Gemini</span><span>+16</span></div>
+          </article>
+        </div>
+        <p class="then rv"><b>Then let them work.</b> The sidebar shows every agent as Working, Needs you or Done, and a chime plays when one wants you. Open the <b>Code</b> view to see their edits land, the <b>Changes</b> panel to review the diff, and restore a checkpoint if anything goes wrong.</p>
+      </section>
+
       <!-- Agents -->
       <section class="band" id="agents">
         <div class="frame">
           <div class="sec-head center rv">
             <p class="eyebrow mono"><span class="eb-n">01</span>Agents</p>
             <h2>Bring the agents <span class="sketch-u" data-underline>you already use.</span></h2>
-            <p class="sec-sub">Imterm finds every agent CLI on your PATH, knows how each one asks for input, and resumes it where it left off. Any other command can be added in Settings.</p>
+            <p class="sec-sub">Termium knows 19 agent CLIs and Ollama. It finds the ones you have, installs the ones you don't with each vendor's own installer, knows how each one asks for input, and resumes it where it left off. Any other command can be added in Settings.</p>
           </div>
         </div>
         <div class="marquee rv" aria-label="Supported agents">
@@ -117,6 +150,17 @@
             <li><img src="/brands/agent-opencode.svg" alt="" width="24" height="24" />OpenCode</li>
             <li><img src="/brands/agent-qwen.svg" alt="" width="24" height="24" />Qwen Code</li>
             <li><img src="/brands/agent-antigravity.svg" alt="" width="24" height="24" />Antigravity</li>
+            <li><img src="/brands/agent-pi.svg" alt="" width="24" height="24" />Pi</li>
+            <li><img src="/brands/agent-amp.svg" alt="" width="24" height="24" />Amp</li>
+            <li><img src="/brands/agent-droid.svg" alt="" width="24" height="24" />Droid</li>
+            <li><img src="/brands/agent-kimi.svg" alt="" width="24" height="24" />Kimi Code</li>
+            <li><img src="/brands/agent-kiro.svg" alt="" width="24" height="24" />Kiro CLI</li>
+            <li><img src="/brands/agent-cline.svg" alt="" width="24" height="24" />Cline</li>
+            <li><img src="/brands/agent-kilo.svg" alt="" width="24" height="24" />Kilo Code</li>
+            <li><img src="/brands/agent-auggie.svg" alt="" width="24" height="24" />Auggie</li>
+            <li><img src="/brands/agent-crush.svg" alt="" width="24" height="24" />Crush</li>
+            <li><img src="/brands/agent-aider.svg" alt="" width="24" height="24" />Aider</li>
+            <li><img src="/brands/agent-ollama.svg" alt="" width="24" height="24" />Ollama</li>
           </ul>
         </div>
         <div class="frame">
@@ -141,7 +185,7 @@
           <div class="sec-head rv">
             <p class="eyebrow mono"><span class="eb-n">02</span>Features</p>
             <h2>Built around what agents <span class="sketch-u" data-underline>actually do.</span></h2>
-            <p class="sec-sub">Agents ask for approval, go quiet, finish, and sometimes break things. Imterm is built for each of those moments, around the shell you already know.</p>
+            <p class="sec-sub">Agents ask for approval, go quiet, edit dozens of files, finish, and sometimes break things. Termium is built for each of those moments, around the shell you already know.</p>
           </div>
 
           <div class="bento">
@@ -172,7 +216,39 @@
               </div>
               <div class="tx">
                 <h3>A chime when it's your turn.</h3>
-                <p>A rising two-note chime when an agent asks, a soft chord when it finishes. Even with Imterm minimised.</p>
+                <p>A rising two-note chime when an agent asks, a soft chord when it finishes. Even with Termium minimised.</p>
+              </div>
+            </article>
+
+            <article class="tile t-wide rv">
+              <div class="viz viz-code mono" aria-hidden="true">
+                <div class="ed">
+                  <div class="bar"><span class="tab">limit.ts</span><span>server.ts</span><span class="fill"></span><span class="follow"><i></i>Following Claude Code</span></div>
+                  <div class="body">
+                    <div class="ln"><span>1</span><span><span class="k">import</span> { <span class="t">Request</span> } <span class="k">from</span> <span class="s">"express"</span>;</span></div>
+                    <div class="ln"><span>2</span><span></span></div>
+                    <div class="ln new"><span>3</span><span><span class="c">// 100 requests a minute per key</span></span></div>
+                    <div class="ln new"><span>4</span><span><span class="k">export function</span> <span class="f">rateLimit</span>(perMinute = <span class="t">100</span>) {</span></div>
+                    <div class="ln new"><span>5</span><span>  <span class="k">const</span> hits = <span class="k">new</span> <span class="t">Map</span>&lt;<span class="t">string</span>, <span class="t">number</span>&gt;();</span></div>
+                    <div class="ln"><span>6</span><span>  <span class="k">return</span> (req: <span class="t">Request</span>) =&gt; { … }</span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="tx">
+                <h3>Watch agents write code, live.</h3>
+                <p>The Code view puts your project's files beside the terminal. As an agent saves a file it opens there with the new lines highlighted, so you follow along without switching to an editor. Edit and save too: Termium won't overwrite a file an agent just changed.</p>
+              </div>
+            </article>
+
+            <article class="tile rv">
+              <div class="viz viz-local" aria-hidden="true">
+                <div class="lm on"><img src="/brands/agent-ollama.svg" alt="" /><span>qwen3-coder:30b<small>30.5B · Q4_K_M · 18 GB</small></span><span class="use">Default</span></div>
+                <div class="lm"><img src="/brands/agent-ollama.svg" alt="" /><span>gpt-oss:20b<small>20.9B · MXFP4 · 13 GB</small></span><span class="mono" style="font-size:11px;color:var(--fg-4)">Use</span></div>
+                <div class="lm"><img src="/brands/agent-ollama.svg" alt="" /><span>devstral:24b<small>23.6B · Q4_K_M · 14 GB</small></span><span class="mono" style="font-size:11px;color:var(--fg-4)">Use</span></div>
+              </div>
+              <div class="tx">
+                <h3>Your account, any model, or local.</h3>
+                <p>Run Claude Code, Codex and OpenCode on their own login, on 300+ models through OpenRouter, or on a model on your own PC with Ollama. Termium installs and starts Ollama for you.</p>
               </div>
             </article>
 
@@ -205,7 +281,7 @@
               <div class="viz viz-menu" aria-hidden="true">
                 <div class="xm">
                   <div class="xi"><span class="fold"></span>Open</div>
-                  <div class="xi on"><img src="/favicon.svg" alt="" />Open in Imterm<span class="ar">›</span></div>
+                  <div class="xi on"><img src="/favicon.svg" alt="" />Open in Termium<span class="ar">›</span></div>
                   <div class="xi dim">Copy as path</div>
                 </div>
                 <div class="xm sub">
@@ -222,15 +298,44 @@
               </div>
             </article>
             <article class="tile rv">
+              <div class="viz viz-pins" aria-hidden="true">
+                <div class="pg">
+                  <div class="pt on"><svg viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>acme-web<b>1</b></div>
+                  <div class="pt"><svg viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>api</div>
+                  <div class="pt"><svg viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>docs</div>
+                </div>
+                <div class="rows"><div>▾ mobile-app</div><div>▸ infra</div><div>▸ scratch</div></div>
+              </div>
+              <div class="tx">
+                <h3>Spaces you can pin and fold.</h3>
+                <p>Each project is a space. Pin the ones you live in as tiles at the top, fold the rest, and drag to reorder. A badge shows when an agent inside needs you.</p>
+              </div>
+            </article>
+            <article class="tile rv">
+              <div class="viz viz-inst mono" aria-hidden="true">
+                <div class="term"><span class="hi">&gt;t  Installing Gemini CLI</span>
+<span class="dim">    with npm (@google/gemini-cli)</span>
+1. Node.js 20 or newer
+<span class="ok">   Node.js 22 found.</span>
+2. Gemini CLI
+<span class="ok">OK Gemini CLI is installed: 0.21.0</span>
+<span class="hi">[Press Enter to start Gemini CLI.]</span></div>
+              </div>
+              <div class="tx">
+                <h3>Any agent, one click away.</h3>
+                <p>Pick an agent you don't have and Termium runs its official installer in a tab, adds Node.js first if it needs it, and checks it works. Enter starts it.</p>
+              </div>
+            </article>
+            <article class="tile rv">
               <div class="viz viz-usage mono" aria-hidden="true">
-                <div class="ur"><span>Imterm</span><span class="ubar b1"></span><span class="v">1.2%</span></div>
+                <div class="ur"><span>Termium</span><span class="ubar b1"></span><span class="v">1.2%</span></div>
                 <div class="ur"><span>Claude Code</span><span class="ubar b2"></span><span class="v">412 MB</span></div>
                 <div class="ur"><span>Codex</span><span class="ubar b3"></span><span class="v">188 MB</span></div>
                 <div class="ur"><span>vite dev</span><span class="ubar b4"></span><span class="v">96 MB</span></div>
               </div>
               <div class="tx">
                 <h3>See what it costs your PC.</h3>
-                <p>A live dashboard of CPU and memory for Imterm, each agent, and every MCP and dev server they started.</p>
+                <p>A live dashboard of CPU and memory for Termium, each agent, and every MCP and dev server they started.</p>
               </div>
             </article>
             <article class="tile t-wide t-diff rv">
@@ -248,6 +353,19 @@
                 <p>The Changes panel follows git while agents work: every file, its totals and its diff. Copy a diff, or drop a path straight into the prompt.</p>
               </div>
             </article>
+            <article class="tile rv">
+              <div class="viz viz-inst mono" aria-hidden="true">
+                <div class="term"><span class="dim">PS C:codeacme-web&gt;</span> claude --continue
+<span class="hi">✻ Resuming conversation</span>
+<span class="dim">  "Add rate limiting to the public API"</span>
+<span class="ok">  ✓ 3 of 5 steps done</span>
+  › Next: tests for limit.ts</div>
+              </div>
+              <div class="tx">
+                <h3>Pick up where you left off.</h3>
+                <p>Close Termium mid-task and your spaces, tabs and splits come back next time, with Claude Code, Codex, OpenCode and Pi resuming their conversations.</p>
+              </div>
+            </article>
           </div>
 
           <ul class="more rv">
@@ -258,8 +376,10 @@
             <li><span class="mono k">↺</span>Layouts and agents come back on relaunch</li>
             <li><span class="mono k">⎇</span>Start an agent in its own git worktree</li>
             <li><span class="mono k">300+</span>Models through OpenRouter, key kept in Credential Manager</li>
+            <li><span class="mono k">LLM</span>Local models with Ollama: detected, installed, pulled and chosen in Settings</li>
+            <li><span class="mono k">CODE</span>Code view: file tree, tabs, Ctrl+P, live reload and Follow agents</li>
             <li><span class="mono k">⧉</span>Clipboard history that never records passwords</li>
-            <li><span class="mono k">→</span>"Open in Imterm" from the File Explorer menu</li>
+            <li><span class="mono k">→</span>"Open in Termium" from the File Explorer menu</li>
             <li><span class="mono k">✓</span>Diagnostics: one check for agents, shells, git and Windows pieces</li>
             <li><span class="mono k">≠</span>Warns when two agents edit the same file in the same folder</li>
             <li><span class="mono k">KEY</span>Flags API keys and private keys in changes before you commit</li>
@@ -271,51 +391,41 @@
         </div>
       </section>
 
-      <!-- Speed: measured against the terminals that come with Windows -->
-      <section class="band" id="speed">
+      <!-- Compare: what you get over the terminals people already use for agents -->
+      <section class="band" id="compare">
         <div class="frame">
           <div class="sec-head rv">
-            <p class="eyebrow mono"><span class="eb-n">03</span>Speed</p>
-            <h2>Honest numbers, <span class="sketch-u" data-underline>measured.</span></h2>
-            <p class="sec-sub">We ran the same script in Imterm and in the two terminals that come with Windows, on the same PC. Windows Terminal is a native app and is faster at raw output and lighter on memory; Imterm's interface runs in WebView2. Against the classic Console Host, Imterm is 3.5 to 5.5 times faster.</p>
+            <p class="eyebrow mono"><span class="eb-n">03</span>Compare</p>
+            <h2>Why not just use <span class="sketch-u" data-underline>a terminal?</span></h2>
+            <p class="sec-sub">Most people run coding agents in Windows Terminal or in VS Code's terminal. Both run them well. What they don't do is keep track of the agents for you, and that's what Termium adds.</p>
           </div>
-
-          <div class="bench rv" data-kind="speed">
-            <div class="bench-head mono">
-              <span>Output speed · MB/s · higher is better</span>
-              <span class="lg"><svg class="sw" viewBox="0 0 18 12" data-swatch="imterm"></svg>Imterm 0.1</span>
-              <span class="lg"><svg class="sw" viewBox="0 0 18 12" data-swatch="wt"></svg>Windows Terminal 1.24</span>
-              <span class="lg"><svg class="sw" viewBox="0 0 18 12" data-swatch="conhost"></svg>Console Host</span>
-            </div>
-            <div class="bench-row" data-values="14.1,68.6,3.9" data-unit="MB/s" data-seed="3">
-              <span class="bl">Plain text<small class="mono">16 MB of ASCII lines</small></span>
-              <svg class="sk" aria-hidden="true"></svg>
-            </div>
-            <div class="bench-row" data-values="10.1,18.0,1.8" data-unit="MB/s" data-seed="7">
-              <span class="bl">Coloured text<small class="mono">8 MB, a colour per word</small></span>
-              <svg class="sk" aria-hidden="true"></svg>
-            </div>
-            <div class="bench-row" data-values="15.6,56.0,4.1" data-unit="MB/s" data-seed="11">
-              <span class="bl">Unicode<small class="mono">8 MB, box drawing, CJK, accents</small></span>
-              <svg class="sk" aria-hidden="true"></svg>
-            </div>
-          </div>
-
-          <div class="bench bench-mem rv" data-kind="memory">
-            <div class="bench-head mono">
-              <span>Memory, idle with one shell · MB · lower is better</span>
-              <span class="hand bench-hand">WebView2 costs memory</span>
-            </div>
-            <div class="bench-row" data-values="109,21.1,5.6" data-unit="MB" data-seed="19">
-              <span class="bl">Memory<small class="mono">private working set</small></span>
-              <svg class="sk" aria-hidden="true"></svg>
-            </div>
-          </div>
-
+        </div>
+        <div class="cmp rv">
+          <table>
+            <thead>
+              <tr><th></th><th class="us">Termium</th><th>Windows Terminal</th><th>VS Code terminal</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>Runs Claude Code, Codex, Gemini CLI and any other agent CLI</td><td class="us"><span class="y">Yes</span></td><td><span class="y">Yes</span></td><td><span class="y">Yes</span></td></tr>
+                <tr><td>Tabs, splits, PowerShell, Git Bash and WSL</td><td class="us"><span class="y">Yes</span></td><td><span class="y">Yes</span></td><td><span class="y">Yes</span></td></tr>
+                <tr><td>Knows each agent's state: working, needs you, done</td><td class="us"><span class="y">Yes</span></td><td><span class="n">No notion of agents</span></td><td><span class="n">No notion of agents</span></td></tr>
+                <tr><td>Tells you when an agent needs you</td><td class="us"><span class="y">Chime, Windows notification, taskbar</span></td><td><span class="p">Only the terminal bell</span></td><td><span class="p">Only the terminal bell</span></td></tr>
+                <tr><td>One overview of every agent across projects</td><td class="us"><span class="y">Jump to the next one waiting</span></td><td><span class="n">No</span></td><td><span class="n">No</span></td></tr>
+                <tr><td>See the files agents edit, live</td><td class="us"><span class="y">Code view, follows the agent</span></td><td><span class="n">No</span></td><td><span class="y">The editor reloads changed files</span></td></tr>
+                <tr><td>Review every change as it lands</td><td class="us"><span class="y">Changes panel with diffs</span></td><td><span class="n">No</span></td><td><span class="y">Source Control</span></td></tr>
+                <tr><td>Snapshot your code before each agent starts</td><td class="us"><span class="y">One-click restore, never on your branches</span></td><td><span class="n">No</span></td><td><span class="n">Not for agents in the terminal</span></td></tr>
+                <tr><td>Send one prompt to several agents</td><td class="us"><span class="y">Composer, with snippets</span></td><td><span class="p">Broadcast typing to panes</span></td><td><span class="n">No</span></td></tr>
+                <tr><td>Install agent CLIs in one click</td><td class="us"><span class="y">19 agents and Ollama</span></td><td><span class="n">No</span></td><td><span class="n">No</span></td></tr>
+                <tr><td>Switch an agent to OpenRouter or a local model</td><td class="us"><span class="y">Per session, no config files</span></td><td><span class="p">Set environment variables yourself</span></td><td><span class="p">Set environment variables yourself</span></td></tr>
+                <tr><td>Start an agent from File Explorer</td><td class="us"><span class="y">Right-click a folder → Open in Termium</span></td><td><span class="p">Opens a shell</span></td><td><span class="p">Opens the editor</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="cmp-note rv">Where a plain terminal wins: Windows Terminal is a native app, faster at raw output and lighter on memory. Termium's interface runs in WebView2. To stay light it hides its interface when minimised, trims memory after a minute in the background, and uses no CPU while agents wait. <a href="/bench/bench.ps1" download>Get our speed test</a> and run it on your PC.</p>
           <div class="callouts">
             <div class="callout rv">
               <p class="big"><span class="mono acc">ConPTY</span></p>
-              <p class="cl">Imterm ships Microsoft's current console layer, the kind Windows Terminal uses, instead of the older one built into Windows.</p>
+              <p class="cl">Termium ships Microsoft's current console layer, the kind Windows Terminal uses, instead of the older one built into Windows.</p>
             </div>
             <div class="callout rv">
               <p class="big"><span class="mono acc sketch-c" data-circle>0</span><span class="unit">left behind</span></p>
@@ -326,8 +436,6 @@
               <p class="cl">Output is back-pressured from Rust to the screen: a runaway command slows itself down, never the window.</p>
             </div>
           </div>
-          <p class="footnote mono rv">Measured 5 December 2026 on an AMD Ryzen 5 5600H laptop with Windows 11 (build 22631): Imterm 0.1.0, Windows Terminal 1.24.11321 and the Console Host, each at its default window size. Speed is how fast a program can write to the terminal, as with <code>cat</code>: the median of 6 runs per terminal over two interleaved rounds, after a warm-up (3 runs for the Console Host). Runs vary: Windows Terminal's plain-text runs ranged from 44 to 106 MB/s. Memory is Task Manager's figure for the terminal's own processes, without the shell; Imterm's varies by about a fifth between starts. <a href="/bench/bench.ps1" download>Get the script</a> and run it yourself.</p>
-        </div>
       </section>
 
       <!-- Keyboard -->
@@ -346,6 +454,7 @@
             <li><span>Prompt several agents</span><span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Enter</kbd></span></li>
             <li><span>Split right</span><span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>D</kbd></span></li>
             <li><span>Move between panes</span><span class="kc"><kbd>Alt</kbd><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></span></li>
+            <li><span>Code view: watch files as agents edit</span><span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>I</kbd></span></li>
             <li><span>Changes and checkpoints</span><span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>G</kbd></span></li>
             <li><span>Paste from clipboard history</span><span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>H</kbd></span></li>
             <li><span>Usage dashboard</span><span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>U</kbd></span></li>
@@ -359,7 +468,7 @@
           <div class="sec-head rv">
             <p class="eyebrow mono"><span class="eb-n">05</span>Privacy</p>
             <h2><span class="sketch-u" data-underline>Local</span> by design.</h2>
-            <p class="sec-sub">Imterm is a desktop app, not a service. Your code, prompts and keys stay on your machine.</p>
+            <p class="sec-sub">Termium is a desktop app, not a service. Your code, prompts and keys stay on your machine.</p>
           </div>
           <ul class="checks rv">
             <li><span class="tick" aria-hidden="true"></span><div><strong>No account.</strong> Install it and start working. There is nothing to sign in to.</div></li>
@@ -385,13 +494,13 @@
             <a class="doc-card rv" href="/docs/#install">
               <svg class="dc-ic" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 19h16" /></svg>
               <h3>Getting started</h3>
-              <p>Install, first run, and what Imterm sets up for you.</p>
+              <p>Install, first run, and what Termium sets up for you.</p>
               <span class="dc-go mono">Install →</span>
             </a>
             <a class="doc-card rv" href="/docs/#status">
               <svg class="dc-ic" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
               <h3>Agents</h3>
-              <p>Status, sounds, the overview, the prompt composer and custom agents.</p>
+              <p>Status, sounds, one-click installs, local models, the overview and the composer.</p>
               <span class="dc-go mono">Live status →</span>
             </a>
             <a class="doc-card rv" href="/docs/#checkpoints">
@@ -403,7 +512,7 @@
             <a class="doc-card rv" href="/docs/#spaces">
               <svg class="dc-ic" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M12 3v18M12 12h9" /></svg>
               <h3>Workspace</h3>
-              <p>Spaces, tabs and splits, shells, links, clipboard and themes.</p>
+              <p>Pinned spaces, tabs and splits, the Code view, shells, clipboard and themes.</p>
               <span class="dc-go mono">Spaces →</span>
             </a>
             <a class="doc-card rv" href="/docs/#shortcuts">
@@ -431,20 +540,36 @@
           </div>
           <div class="faq rv">
             <details>
+              <summary>What is a coding agent?</summary>
+              <p>A program that reads and changes your code from the command line when you ask it to, like Claude Code, Codex or Gemini CLI. Termium is the terminal you run them in: it starts them, shows what each one is doing, and keeps your code safe while they work.</p>
+            </details>
+            <details>
+              <summary>Is Termium the same app as Imterm?</summary>
+              <p>Yes. Imterm was renamed Termium in version 0.2.5. Updating from Imterm installs Termium and removes the old app; your spaces, settings, saved keys and checkpoints carry over on the first start.</p>
+            </details>
+            <details>
               <summary>Does it replace Windows Terminal?</summary>
-              <p>It can. PowerShell, Git Bash, Command Prompt and WSL all run in Imterm with GPU rendering, splits, themes and search. What it adds is everything around the agents you run in them.</p>
+              <p>It can. PowerShell, Git Bash, Command Prompt and WSL all run in Termium with GPU rendering, splits, themes and search. What it adds is everything around the agents you run in them.</p>
             </details>
             <details>
               <summary>Do I need an API key?</summary>
-              <p>No. Agents sign in the way they always do; Imterm only runs them. An OpenRouter key is optional, for running an agent on one of 300+ other models.</p>
+              <p>No. Agents sign in the way they always do; Termium only runs them. Optionally, add an OpenRouter key to run an agent on one of 300+ other models, or use Ollama to run one on a model on your own PC with no key at all.</p>
             </details>
             <details>
               <summary>Which agents does it support?</summary>
-              <p>Claude Code, Codex, Gemini CLI, Copilot CLI, Cursor CLI, OpenCode, Qwen Code and Antigravity are detected automatically. Any other command-line tool can be added as a custom agent.</p>
+              <p>Claude Code, Codex, Gemini CLI, Copilot CLI, Cursor CLI, OpenCode, Qwen Code, Antigravity, Pi, Amp, Droid, Kimi Code, Kiro CLI, Cline, Kilo Code, Auggie, Crush and Aider, plus Ollama for local models. Each is found if you have it and installed in one click if you don't. Any other command-line tool can be added as a custom agent.</p>
             </details>
             <details>
               <summary>What if an agent breaks something?</summary>
-              <p>In a git repository, Imterm saves a checkpoint of your working tree before each agent starts. Restore it from the Changes panel. Restoring saves a checkpoint first, so even a restore can be undone, and checkpoints never touch your branches or history.</p>
+              <p>In a git repository, Termium saves a checkpoint of your working tree before each agent starts. Restore it from the Changes panel. Restoring saves a checkpoint first, so even a restore can be undone, and checkpoints never touch your branches or history.</p>
+            </details>
+            <details>
+              <summary>Can I see what an agent is changing while it works?</summary>
+              <p>Yes. Open the Code view (Ctrl+Shift+I): with Follow agents on, each file opens the moment an agent saves it, with the new lines highlighted. The Changes panel shows the full diff against git.</p>
+            </details>
+            <details>
+              <summary>Will it slow my PC down?</summary>
+              <p>Termium itself stays small next to the agents it runs. It uses no CPU while agents wait, hides its interface when minimised, and trims its memory after a minute in the background. The Usage dashboard (Ctrl+Shift+U) shows exactly what Termium and each agent are using.</p>
             </details>
             <details>
               <summary>Do agents keep running when I minimise it?</summary>
@@ -452,11 +577,11 @@
             </details>
             <details>
               <summary>How do updates work?</summary>
-              <p>Imterm checks for a new version in the background. When one is out, an Update button appears in the status bar; nothing installs until you click it. After the update, a short What's new shows what changed. Updates are signed, and Imterm refuses any that aren't.</p>
+              <p>Termium checks for a new version in the background. When one is out, an Update button appears in the status bar; nothing installs until you click it. After the update, a short What's new shows what changed. Updates are signed, and Termium refuses any that aren't.</p>
             </details>
             <details>
               <summary>When are macOS and Linux coming?</summary>
-              <p>Imterm is built on Rust and Tauri, so both are on the roadmap. Windows comes first because it has had the fewest good options.</p>
+              <p>Termium is built on Rust and Tauri, so both are on the roadmap. Windows comes first because it has had the fewest good options.</p>
             </details>
           </div>
         </div>
@@ -478,7 +603,7 @@
                 <span class="plat-name">Windows</span>
                 <span class="plat-badge mono">Available</span>
               </div>
-              <p class="mono plat-meta">Windows 10 &amp; 11 · x64 · v0.2.4 · 4.3 MB</p>
+              <p class="mono plat-meta">Windows 10 &amp; 11 · x64 · v0.2.5 · 4.7 MB</p>
               <a class="btn btn-primary" data-download="windows" href="/api/download/">Download installer</a>
             </div>
             <div class="plat">
@@ -506,8 +631,8 @@
         <div class="frame glyph-in">
           <div class="sec-head rv">
             <p class="eyebrow mono"><span class="eb-n">◆</span>Built with Glyph</p>
-            <h2>Imterm's dashboards are drawn with <span class="sketch-u" data-underline>Glyph.</span></h2>
-            <p class="sec-sub">Glyph is a set of terminal UI components for React and Ink: panels, sparklines, tables, progress bars, spinners, and a full kit for AI agent command lines. Imterm's usage dashboard and its setup check are built from them, rendered right inside the app.</p>
+            <h2>Termium's dashboards are drawn with <span class="sketch-u" data-underline>Glyph.</span></h2>
+            <p class="sec-sub">Glyph is a set of terminal UI components for React and Ink: panels, sparklines, tables, progress bars, spinners, and a full kit for AI agent command lines. Termium's usage dashboard and its setup check are built from them, rendered right inside the app.</p>
             <ul class="glyph-chips mono">
               <li>Panel</li><li>Sparkline</li><li>ProgressBar</li><li>Table</li><li>BarChart</li><li>StatusBar</li><li>KeyHints</li><li>Diagnostics</li><li>Spinner</li>
             </ul>
@@ -516,17 +641,17 @@
               <p class="hand glyph-note">need components like these for your own CLI? that's what Glyph is for.</p>
             </div>
           </div>
-          <figure class="glyph-demo rv" aria-label="Imterm's setup check, drawn with Glyph's Diagnostics component">
+          <figure class="glyph-demo rv" aria-label="Termium's setup check, drawn with Glyph's Diagnostics component">
             <div class="gd-bar"><span class="gd-dots"><i></i><i></i><i></i></span><span class="gd-title">Diagnostics</span></div>
-            <pre class="gd-term mono"><b class="t-hi">Imterm setup</b>
+            <pre class="gd-term mono"><b class="t-hi">Termium setup</b>
 
 <span class="t-ok">✓</span> Shells  <span class="t-mu">Windows PowerShell, Git Bash, Command Prompt, Ubuntu</span>
 <span class="t-ok">✓</span> Coding agents  <span class="t-mu">Claude Code, Codex, OpenCode</span>
 <span class="t-ok">✓</span> Git  <span class="t-mu">2.39.1.windows.1</span>
 <span class="t-ok">✓</span> Console layer  <span class="t-mu">bundled ConPTY (fast output)</span>
 <span class="t-ok">✓</span> WebView2  <span class="t-mu">158.0.4370.45</span>
-<span class="t-ok">✓</span> Settings folder  <span class="t-mu">C:\Users\you\AppData\Roaming\Imterm</span>
-<span class="t-warn">▲</span> Explorer menu  <span class="t-warn">points to another Imterm build</span>
+<span class="t-ok">✓</span> Settings folder  <span class="t-mu">C:\Users\you\AppData\Roaming\Termium</span>
+<span class="t-warn">▲</span> Explorer menu  <span class="t-warn">points to another Termium build</span>
   <span class="t-dim">⎿</span> <span class="t-mu">fix:</span> <span class="t-info">Settings → Integrations: turn the menu off and on</span>
 <span class="t-ok">✓</span> OpenRouter  <span class="t-mu">not set (optional)</span>
 
@@ -541,15 +666,15 @@
     <footer class="foot">
       <div class="frame foot-in">
         <div class="foot-brand">
-          <a class="brand" href="#top"><img src="/favicon.svg" width="22" height="22" alt="" /><span class="brand-name">Imterm</span></a>
+          <a class="brand" href="#top"><img src="/favicon.svg" width="22" height="22" alt="" /><span class="brand-name">Termium</span></a>
           <p class="foot-tag">The terminal for coding agents.<br />Native on Windows. Built in Rust, with <a href="#glyph">Glyph</a>.</p>
         </div>
         <nav class="foot-cols" aria-label="Footer">
           <div>
             <p class="mono fh">Product</p>
-            <a href="#tour">Tour</a>
+            <a href="#start">Get started</a>
             <a href="#features">Features</a>
-            <a href="#speed">Speed</a>
+            <a href="#compare">Compare</a>
             <a href="#keys">Shortcuts</a>
             <a href="/releases/">Releases</a>
           </div>
@@ -569,7 +694,7 @@
         </nav>
       </div>
       <div class="frame foot-base">
-        <p class="mono">© 2026 Imterm · Created by <a class="foot-by" href="https://github.com/Sarthakkrishak" target="_blank" rel="noopener"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>Sarthak Krishak</a></p>
+        <p class="mono">© 2026 Termium · Created by <a class="foot-by" href="https://github.com/Sarthakkrishak" target="_blank" rel="noopener"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>Sarthak Krishak</a></p>
         <p class="mono">Product names and logos belong to their owners.</p>
       </div>
     </footer>

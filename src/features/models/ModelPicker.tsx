@@ -70,8 +70,8 @@ function ModelPickerInner() {
 
   return (
     <>
-      <div className="scrim dim" onMouseDown={() => setUi({ modelPicker: false })} />
-      <div className="palette wide anim-pop" role="dialog" aria-label="Choose an OpenRouter model">
+      <div className="scrim dim stacked" onMouseDown={() => setUi({ modelPicker: false })} />
+      <div className="palette wide stacked anim-pop" role="dialog" aria-label="Choose an OpenRouter model">
         <div className="palette-input">
           <Search size={18} />
           <input

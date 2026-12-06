@@ -1,4 +1,4 @@
-// The tour: a scripted replica of the Imterm window. Each scene starts from a known state
+// The tour: a scripted replica of the Termium window. Each scene starts from a known state
 // and animates on top of it; changing scene cancels the one playing.
 
 type Status = "working" | "needs" | "done" | "idle";
@@ -231,7 +231,7 @@ const usageHtml = (t: number, cpu: number[], mem: number[], sys: number[]) => {
   const cpuNow = cpu[cpu.length - 1];
   const memNow = mem[mem.length - 1];
   const sysNow = sys[sys.length - 1];
-  const left = panel("Imterm and its agents", W,
+  const left = panel("Termium and its agents", W,
     [
       `${sp("c-dim", "CPU")}  ${sp("c-fg", (cpuNow.toFixed(1) + "%").padEnd(7))} ${sp("c-acc", spark(cpu, 9))}`,
       `${sp("c-dim", "RAM")}  ${sp("c-fg", (Math.round(memNow) + " MB").padEnd(7))} ${sp("c-blue", spark(mem, 1000))}`,
@@ -249,7 +249,7 @@ const usageHtml = (t: number, cpu: number[], mem: number[], sys: number[]) => {
     ["codex.exe", "Codex", jitter(0.9, 2), 148],
     ["msedgewebview2.exe", "Interface", jitter(0.3, 3), 121],
     ["node.exe  vite", "Claude Code", jitter(0.4, 4), 96],
-    ["imterm.exe", "Imterm", jitter(0.2, 5), 58],
+    ["termium.exe", "Termium", jitter(0.2, 5), 58],
     ["pwsh.exe", "PowerShell", 0, 42],
   ];
   const head = `${"PROCESS".padEnd(22)}${"BELONGS TO".padEnd(14)}${"CPU".padStart(6)}${"MEMORY".padStart(10)}`;
@@ -257,7 +257,7 @@ const usageHtml = (t: number, cpu: number[], mem: number[], sys: number[]) => {
   const plain = [head, ...procs.map(([n, o, c, m]) => `${n.padEnd(22)}${o.padEnd(14)}${(c.toFixed(1) + "%").padStart(6)}${(m + " MB").padStart(10)}  ${bar(m / 300, 22)}`)];
   const table = panel("Processes", W + 44 + 1, rows, plain);
   const lines = left.map((l, i) => `${l} ${right[i]}`).concat(table);
-  return `<div class="us-h">${LUCIDE.gauge}<div><div class="t">Usage</div><div class="s">Imterm and everything it runs, live</div></div></div><div class="us-b">${lines.join("\n")}</div>`;
+  return `<div class="us-h">${LUCIDE.gauge}<div><div class="t">Usage</div><div class="s">Termium and everything it runs, live</div></div></div><div class="us-b">${lines.join("\n")}</div>`;
 };
 
 const keysHtml = (keys: string[]) => keys.map((k) => `<kbd>${k}</kbd>`).join("");
@@ -285,7 +285,7 @@ const menuHtml = (on: number) => {
     [MI_ICON('<path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/>'), "Open in new window", ""],
     [MI_ICON('<path d="M12 17v5M9 3h6l-1 7 4 3H6l4-3z"/>'), "Pin to Quick access", ""],
     ["sep"],
-    [`<img src="${ICON.logo}" alt="">`, "Open in Imterm", "›"],
+    [`<img src="${ICON.logo}" alt="">`, "Open in Termium", "›"],
     ["sep"],
     [MI_ICON('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 0 1 2-2h10"/>'), "Copy as path", ""],
     [MI_ICON('<path d="M4 6h16M4 12h16M4 18h10"/>'), "Properties", ""],
@@ -532,7 +532,7 @@ const toastHtml = (icon: string, t1: string, t2: string, sound = false) =>
 export const SCENES: Scene[] = [
   {
     tab: "Open",
-    title: "Open any folder in Imterm",
+    title: "Open any folder in Termium",
     text: "Right-click a project in File Explorer and start an agent right there. No cd, no setup.",
     setup: () => {
       const s = base();
@@ -646,7 +646,7 @@ export const SCENES: Scene[] = [
   {
     tab: "Notify",
     title: "Know the moment one needs you",
-    text: "Every agent shows Working, Needs you or Done. A chime plays when one asks for approval or finishes, even with Imterm minimised.",
+    text: "Every agent shows Working, Needs you or Done. A chime plays when one asks for approval or finishes, even with Termium minimised.",
     setup: sideBySide,
     async run(c) {
       await c.wait(900);
@@ -699,7 +699,7 @@ export const SCENES: Scene[] = [
   {
     tab: "Rewind",
     title: "Rewind with checkpoints",
-    text: "Before each agent starts, Imterm snapshots your working tree, untracked files included. Restore it in one click.",
+    text: "Before each agent starts, Termium snapshots your working tree, untracked files included. Restore it in one click.",
     setup: () => {
       const s = allDone();
       s.layers = [{ key: "drawer", cls: "drawer", html: drawerHtml("changes", "src/api/server.ts") }];

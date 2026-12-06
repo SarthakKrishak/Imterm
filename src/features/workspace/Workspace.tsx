@@ -30,7 +30,7 @@ const PaneHeader = memo(function PaneHeader({ paneId, multi, zoomed }: { paneId:
       {task && task !== label && <span className="ph-task">{task}</span>}
       {flashText && <span className="ph-flash">{flashText}</span>}
       <span className="ph-fill" />
-      {p.provider === "openrouter" && p.model && <span className="ph-badge" data-tip="Running on OpenRouter">{p.model}</span>}
+      {p.provider && p.provider !== "account" && p.model && <span className="ph-badge" data-tip={p.provider === "ollama" ? "Running on a local model (Ollama)" : "Running on OpenRouter"}>{p.model}</span>}
       {p.agentId && p.state !== "none" && (
         <span className={`ph-state st-text-${p.state}`}><Status state={p.state} size={6} />{STATE_LABEL[p.state]}</span>
       )}
@@ -121,7 +121,6 @@ function Splitter({ tabId, node }: { tabId: string; node: Extract<LayoutNode, { 
         const tab = get().tabs.find((t) => t.id === tabId);
         if (tab) patchTab(tabId, { root: setRatio(tab.root, node.id, 0.5) });
       }}
-      data-tip="Drag to resize · double-click to reset"
     />
   );
 }

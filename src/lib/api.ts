@@ -1,5 +1,5 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
-import type { ChangedFile, Checkpoint, CustomAgent, GitInfo, KeyStatus, MenuStatus, OpenRequest, OrModel, Profiles, Usage } from "@/types";
+import type { ChangedFile, Checkpoint, CustomAgent, GitInfo, KeyStatus, MenuStatus, OllamaStatus, OpenRequest, OrModel, Profiles, Usage } from "@/types";
 
 export interface SpawnRequest {
   profileId: string;
@@ -10,7 +10,7 @@ export interface SpawnRequest {
   rows: number;
   provider?: string;
   model?: string;
-  /** Run Imterm's installer for this agent instead of a shell. */
+  /** Run Termium's installer for this agent instead of a shell. */
   install?: string;
 }
 
@@ -52,6 +52,14 @@ export const api = {
   openrouterClearKey: () => invoke<void>("openrouter_clear_key"),
   openrouterStatus: () => invoke<KeyStatus>("openrouter_status"),
   openrouterModels: () => invoke<OrModel[]>("openrouter_models"),
+  codeListDir: (root: string, rel: string) => invoke<{ name: string; path: string; dir: boolean }[]>("code_list_dir", { root, rel }),
+  codeListFiles: (root: string) => invoke<string[]>("code_list_files", { root }),
+  codeRead: (root: string, rel: string) => invoke<{ text: string | null; size: number; mtime: number; binary: boolean }>("code_read", { root, rel }),
+  codeWrite: (root: string, rel: string, text: string, expected: number | null) => invoke<number>("code_write", { root, rel, text, expected }),
+  codeWatch: (root: string) => invoke<void>("code_watch", { root }),
+  codeUnwatch: () => invoke<void>("code_unwatch"),
+  ollamaStatus: () => invoke<OllamaStatus>("ollama_status"),
+  ollamaStart: () => invoke<void>("ollama_start"),
   clipboardWatch: (enabled: boolean) => invoke<void>("clipboard_watch", { enabled }),
   clipboardIsSensitive: (text: string) => invoke<boolean>("clipboard_is_sensitive", { text }),
   checkpointCreate: (path: string, label: string, force: boolean) => invoke<Checkpoint | null>("checkpoint_create", { path, label, force }),

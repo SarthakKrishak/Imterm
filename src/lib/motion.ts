@@ -3,7 +3,7 @@
 // A CSS `animation: infinite` makes Chromium produce a frame on every vsync for as long as it
 // runs, which is the whole length of an agent's task. Measured on ten spinners: 60 fps CSS cost
 // ~6% of a core over idle, `steps()` cost more (it leaves the compositor), and this clock at
-// 4 fps costs ~1.5%. Spinners turn in 45° steps, slower while Imterm is in the background,
+// 4 fps costs ~1.5%. Spinners turn in 45° steps, slower while Termium is in the background,
 // and not at all while it's minimised (the webview is hidden then, see src-tauri/src/memory.rs).
 
 import { useStore } from "@/state/store";

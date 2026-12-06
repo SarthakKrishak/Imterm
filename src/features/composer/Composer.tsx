@@ -76,7 +76,7 @@ function ComposerInner() {
             const task = cleanTitle(a.title);
             const space = s.spaces.find((x) => x.id === a.spaceId)?.name;
             return (
-              <button key={a.id} className={`target-chip ${on ? "on" : ""}`} onClick={() => toggle(a.id)} data-tip={`${name}${task ? " · " + task : ""} · ${space}`}>
+              <button key={a.id} className={`target-chip ${on ? "on" : ""}`} onClick={() => toggle(a.id)} data-tip={`${task ? task + " · " : ""}${space}`}>
                 <AgentGlyph id={a.agentId} size={13} />
                 <span>{task && task !== name ? task : name}</span>
                 <Status state={a.state} size={6} />

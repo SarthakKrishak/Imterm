@@ -13,13 +13,25 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.2.5",
+    date: "December 2026",
+    items: [
+      { title: "Imterm is now Termium", text: "Same app, new name and logo. Your spaces, settings, saved keys and checkpoints came with you, and the old Imterm app was removed." },
+      { title: "Watch agents write code", text: "Open the Code view (Ctrl+Shift+I) to see your project's files beside the terminal. Files open the moment an agent saves them, with the new lines highlighted. You can edit and save there too." },
+      { title: "Run agents on local models", text: "Settings → Models → Local models installs and starts Ollama, pulls models and picks one for agents. Then choose New session → Run on → Local." },
+      { title: "Pi and 10 more agents", text: "Pi, Amp, Droid, Kimi Code, Kiro CLI, Cline, Kilo Code, Auggie, Crush and Aider join the list, each with its own logo and a one-click install." },
+      { title: "A cleaner look", text: "A refreshed design throughout, hover labels only where they help, and the model picker now opens on top of Settings." },
+      { title: "Fixes", text: "You can drag the window again, Usage shows its numbers, and Termium trims its memory after a minute in the background." },
+    ],
+  },
+  {
     version: "0.2.4",
     date: "December 2026",
     items: [
       { title: "Pin your favourite spaces", text: "Drag a space to the top of the sidebar, or click its pin, and it becomes a tile you can reach in one click, with a badge when an agent there needs you. Drag spaces to put them in any order." },
-      { title: "Fold the sidebar", text: "Fold a space to hide its agents, fold them all at once, or fold the whole Spaces list. Imterm remembers what you folded." },
-      { title: "Much lighter while agents work", text: "Imterm uses far less CPU while agents run or wait for you, almost none when minimised, and frees graphics memory while it's minimised." },
-      { title: "Clearer memory use", text: "Usage now shows Imterm's own memory separately from your agents and shells, so you can see what's using it." },
+      { title: "Fold the sidebar", text: "Fold a space to hide its agents, fold them all at once, or fold the whole Spaces list. Termium remembers what you folded." },
+      { title: "Much lighter while agents work", text: "Termium uses far less CPU while agents run or wait for you, almost none when minimised, and frees graphics memory while it's minimised." },
+      { title: "Clearer memory use", text: "Usage now shows Termium's own memory separately from your agents and shells, so you can see what's using it." },
     ],
   },
   {
@@ -35,30 +47,30 @@ export const RELEASES: Release[] = [
     version: "0.2.2",
     date: "December 2026",
     items: [
-      { title: "Always opens, or says why", text: "If something on your PC stops Imterm from starting, Imterm now says what's wrong instead of doing nothing, and offers to fix the most common cause (a damaged display cache) with one click." },
-      { title: "Lighter and quicker", text: "Imterm now ships as a true production build: 22% less code to load, and faster screen updates." },
+      { title: "Always opens, or says why", text: "If something on your PC stops Termium from starting, Termium now says what's wrong instead of doing nothing, and offers to fix the most common cause (a damaged display cache) with one click." },
+      { title: "Lighter and quicker", text: "Termium now ships as a true production build: 22% less code to load, and faster screen updates." },
     ],
   },
   {
     version: "0.2.1",
     date: "December 2026",
     items: [
-      { title: "Install agents in one click", text: "Pick an agent you don't have yet, or click Install in Settings → Agents. Imterm runs its official installer in a tab, adds Node.js first if it needs it, checks it works, then Enter starts it." },
-      { title: "New installs found right away", text: "An agent CLI you install while Imterm is open shows up without restarting Imterm." },
+      { title: "Install agents in one click", text: "Pick an agent you don't have yet, or click Install in Settings → Agents. Termium runs its official installer in a tab, adds Node.js first if it needs it, checks it works, then Enter starts it." },
+      { title: "New installs found right away", text: "An agent CLI you install while Termium is open shows up without restarting Termium." },
     ],
   },
   {
     version: "0.2.0",
     date: "December 2026",
     items: [
-      { title: "Updates, built in", text: "Imterm tells you when a new version is out and installs it in one click, whenever it suits you. This popup shows what changed." },
-      { title: "Agents on the taskbar", text: "The taskbar button shows a moving bar while an agent works and turns yellow when one needs you, even with Imterm minimised." },
+      { title: "Updates, built in", text: "Termium tells you when a new version is out and installs it in one click, whenever it suits you. This popup shows what changed." },
+      { title: "Agents on the taskbar", text: "The taskbar button shows a moving bar while an agent works and turns yellow when one needs you, even with Termium minimised." },
       { title: "Tokens per agent", text: "Claude Code and Codex rows in the sidebar show the tokens their conversation has used. Hover for details, including Codex's plan usage." },
-      { title: "Codex continues after a usage limit", text: "When Codex's limit resets, Imterm types \"continue\" for it, unless you've typed in that pane since. Claude Code already does this on its own." },
-      { title: "Collision warnings", text: "Imterm warns you when two agents edit the same file in the same folder, before one overwrites the other." },
+      { title: "Codex continues after a usage limit", text: "When Codex's limit resets, Termium types \"continue\" for it, unless you've typed in that pane since. Claude Code already does this on its own." },
+      { title: "Collision warnings", text: "Termium warns you when two agents edit the same file in the same folder, before one overwrites the other." },
       { title: "Secret guard", text: "The Changes panel flags API keys and private keys in what changed, so they don't get committed." },
-      { title: "Diagnostics", text: "Settings → About → Run diagnostics checks shells, agents, git and the Windows pieces Imterm relies on, with a fix for anything that's off." },
-      { title: "Lighter and faster", text: "No CPU while Imterm isn't the active window, less memory while minimised, and much faster output with Microsoft's current console layer." },
+      { title: "Diagnostics", text: "Settings → About → Run diagnostics checks shells, agents, git and the Windows pieces Termium relies on, with a fix for anything that's off." },
+      { title: "Lighter and faster", text: "No CPU while Termium isn't the active window, less memory while minimised, and much faster output with Microsoft's current console layer." },
     ],
   },
   {
@@ -66,10 +78,10 @@ export const RELEASES: Release[] = [
     date: "December 2026",
     items: [
       { title: "The first release", text: "A native Windows terminal for coding agents: Claude Code, Codex, Gemini CLI, Copilot CLI, Cursor CLI, OpenCode, Qwen Code and Antigravity, detected on your PATH." },
-      { title: "Live status and a chime", text: "Every agent shows Working, Needs you or Done, and a sound plays when one needs you or finishes, even with Imterm minimised." },
+      { title: "Live status and a chime", text: "Every agent shows Working, Needs you or Done, and a sound plays when one needs you or finishes, even with Termium minimised." },
       { title: "Checkpoints and the Changes panel", text: "Your working tree is saved before each agent starts, so you can rewind in one click, and the Changes panel shows every file and diff as agents work." },
       { title: "Spaces, splits and the prompt composer", text: "Group tabs by repository, split panes, and send one prompt to several agents at once." },
-      { title: "Usage dashboard and clipboard history", text: "See what Imterm and each agent cost your PC, and find anything you copied, with passwords never recorded." },
+      { title: "Usage dashboard and clipboard history", text: "See what Termium and each agent cost your PC, and find anything you copied, with passwords never recorded." },
     ],
   },
 ];

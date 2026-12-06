@@ -56,8 +56,8 @@ pub fn hidden(cmd: &mut Command) -> &mut Command {
 }
 
 /// Folders to search: the PATH as Windows has it now (from the registry, the way new tabs get
-/// it), then Imterm's own. Imterm's own PATH is frozen at launch, so on its own a CLI
-/// installed while Imterm runs (or by Imterm's installer) would stay "not installed" until a
+/// it), then Termium's own. Termium's own PATH is frozen at launch, so on its own a CLI
+/// installed while Termium runs (or by Termium's installer) would stay "not installed" until a
 /// restart. Cached briefly: detection looks up a dozen names in a row.
 fn search_dirs() -> Vec<PathBuf> {
     use parking_lot::Mutex;
@@ -194,30 +194,73 @@ struct KnownAgent {
     id: &'static str,
     name: &'static str,
     bins: &'static [&'static str],
+    /// Arguments every launch adds (Ollama opens its own launcher: pick a coding tool and a model).
+    args: &'static str,
     install: &'static str,
     resume: Option<&'static str>,
+    /// Folders the official installer uses, for when it hasn't reached PATH yet.
+    dirs: &'static [&'static str],
 }
 
+/// Every agent Termium knows. Install hints are the vendors' own Windows commands; the one-click
+/// installs (install.rs) use the same sources.
 const KNOWN_AGENTS: &[KnownAgent] = &[
-    KnownAgent { id: "claude", name: "Claude Code", bins: &["claude"], install: "irm https://claude.ai/install.ps1 | iex", resume: Some("--continue") },
-    KnownAgent { id: "codex", name: "Codex", bins: &["codex"], install: "npm install -g @openai/codex", resume: Some("resume --last") },
-    KnownAgent { id: "gemini", name: "Gemini CLI", bins: &["gemini"], install: "npm install -g @google/gemini-cli", resume: None },
-    KnownAgent { id: "antigravity", name: "Antigravity", bins: &["antigravity", "agy"], install: "irm https://antigravity.google/cli/install.ps1 | iex", resume: None },
-    KnownAgent { id: "opencode", name: "OpenCode", bins: &["opencode"], install: "npm install -g opencode-ai", resume: Some("--continue") },
-    KnownAgent { id: "copilot", name: "Copilot CLI", bins: &["copilot"], install: "winget install --id GitHub.Copilot --exact", resume: None },
-    KnownAgent { id: "cursor", name: "Cursor Agent", bins: &["cursor-agent"], install: "irm 'https://cursor.com/install?win32=true' | iex", resume: None },
-    KnownAgent { id: "qwen", name: "Qwen Code", bins: &["qwen"], install: "npm install -g @qwen-code/qwen-code@latest", resume: None },
+    KnownAgent { id: "claude", name: "Claude Code", bins: &["claude"], args: "", install: "irm https://claude.ai/install.ps1 | iex", resume: Some("--continue"), dirs: &[r"%USERPROFILE%.localin"] },
+    KnownAgent { id: "codex", name: "Codex", bins: &["codex"], args: "", install: "npm install -g @openai/codex", resume: Some("resume --last"), dirs: &[] },
+    KnownAgent { id: "gemini", name: "Gemini CLI", bins: &["gemini"], args: "", install: "npm install -g @google/gemini-cli", resume: None, dirs: &[] },
+    KnownAgent { id: "antigravity", name: "Antigravity", bins: &["antigravity", "agy"], args: "", install: "irm https://antigravity.google/cli/install.ps1 | iex", resume: None, dirs: &[r"%LOCALAPPDATA%agyin"] },
+    KnownAgent { id: "opencode", name: "OpenCode", bins: &["opencode"], args: "", install: "npm install -g opencode-ai", resume: Some("--continue"), dirs: &[] },
+    KnownAgent { id: "copilot", name: "Copilot CLI", bins: &["copilot"], args: "", install: "winget install --id GitHub.Copilot --exact", resume: None, dirs: &[] },
+    KnownAgent { id: "cursor", name: "Cursor Agent", bins: &["cursor-agent"], args: "", install: "irm 'https://cursor.com/install?win32=true' | iex", resume: None, dirs: &[r"%LOCALAPPDATA%cursor-agent"] },
+    KnownAgent { id: "qwen", name: "Qwen Code", bins: &["qwen"], args: "", install: "npm install -g @qwen-code/qwen-code@latest", resume: None, dirs: &[] },
+    KnownAgent { id: "pi", name: "Pi", bins: &["pi"], args: "", install: "powershell -c \"irm https://pi.dev/install.ps1 | iex\"", resume: Some("--continue"), dirs: &[r"%APPDATA%
+pm"] },
+    KnownAgent { id: "amp", name: "Amp", bins: &["amp"], args: "", install: "npm install -g @sourcegraph/amp", resume: None, dirs: &[] },
+    KnownAgent { id: "droid", name: "Droid", bins: &["droid"], args: "", install: "irm https://app.factory.ai/cli/windows | iex", resume: None, dirs: &[r"%USERPROFILE%in", r"%USERPROFILE%.factoryin"] },
+    KnownAgent { id: "kimi", name: "Kimi Code", bins: &["kimi"], args: "", install: "irm https://code.kimi.com/kimi-code/install.ps1 | iex", resume: None, dirs: &[r"%USERPROFILE%.localin"] },
+    KnownAgent { id: "kiro", name: "Kiro CLI", bins: &["kiro-cli"], args: "", install: "irm 'https://cli.kiro.dev/install.ps1' | iex", resume: None, dirs: &[r"%USERPROFILE%.localin"] },
+    KnownAgent { id: "cline", name: "Cline", bins: &["cline"], args: "", install: "npm install -g cline", resume: None, dirs: &[] },
+    KnownAgent { id: "kilo", name: "Kilo Code", bins: &["kilo"], args: "", install: "npm install -g @kilocode/cli", resume: None, dirs: &[] },
+    KnownAgent { id: "auggie", name: "Auggie", bins: &["auggie"], args: "", install: "npm install -g @augmentcode/auggie", resume: None, dirs: &[] },
+    KnownAgent { id: "crush", name: "Crush", bins: &["crush"], args: "", install: "winget install --id charmbracelet.crush --exact", resume: None, dirs: &[] },
+    KnownAgent { id: "aider", name: "Aider", bins: &["aider"], args: "", install: "powershell -ExecutionPolicy ByPass -c \"irm https://aider.chat/install.ps1 | iex\"", resume: None, dirs: &[r"%USERPROFILE%.localin"] },
+    KnownAgent { id: "ollama", name: "Ollama (local models)", bins: &["ollama"], args: "launch", install: "irm https://ollama.com/install.ps1 | iex", resume: None, dirs: &[r"%LOCALAPPDATA%ProgramsOllama"] },
 ];
+
+/// An agent's command: on PATH, or in a folder its installer is known to use.
+fn find_agent(a: &KnownAgent) -> Option<(&'static str, PathBuf)> {
+    if let Some(found) = a.bins.iter().find_map(|b| find_in_path(b).map(|p| (*b, p))) {
+        return Some(found);
+    }
+    for d in a.dirs {
+        let dir = PathBuf::from(crate::winenv::expand(d));
+        for b in a.bins {
+            for ext in ["exe", "cmd"] {
+                let p = dir.join(format!("{b}.{ext}"));
+                if p.is_file() {
+                    return Some((b, p));
+                }
+            }
+        }
+    }
+    None
+}
 
 pub fn detect_agents(custom: &[CustomAgent]) -> Vec<AgentDef> {
     let mut v: Vec<AgentDef> = KNOWN_AGENTS
         .iter()
         .map(|a| {
-            let found = a.bins.iter().find_map(|b| find_in_path(b).map(|p| (b, p)));
+            let found = find_agent(a);
+            // Found off PATH: run it by its full path. PowerShell needs `&` for a quoted path.
+            let bin = match &found {
+                Some((b, p)) if find_in_path(b).is_none() => format!("& {}", ps_quote(&p.to_string_lossy())),
+                Some((b, _)) => b.to_string(),
+                None => a.bins[0].to_string(),
+            };
             AgentDef {
                 id: a.id.into(),
                 name: a.name.into(),
-                command: found.as_ref().map(|(b, _)| b.to_string()).unwrap_or_else(|| a.bins[0].to_string()),
+                command: if a.args.is_empty() { bin } else { format!("{bin} {}", a.args) },
                 installed: found.is_some(),
                 path: found.map(|(_, p)| p.to_string_lossy().into_owned()),
                 install_hint: a.install.into(),
@@ -257,12 +300,12 @@ pub fn detect_editor() -> Option<String> {
 /// Wraps the user's prompt (after their $PROFILE ran) to emit cwd (OSC 9;9)
 /// and FinalTerm prompt marks (OSC 133). Works on Windows PowerShell 5.1 + pwsh 7.
 const PS_INTEGRATION: &str = r#"
-if (-not $global:__ImtermInit) {
-  $global:__ImtermInit = $true
+if (-not $global:__TermiumInit) {
+  $global:__TermiumInit = $true
   # UTF-8 console: Windows PowerShell 5.1 defaults to the OEM code page, which turns box
   # drawing, spinners and non-English text from PowerShell and native tools into '?'.
   try { [Console]::InputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $global:OutputEncoding = [Console]::OutputEncoding } catch {}
-  $global:__ImtermOrigPrompt = $function:prompt
+  $global:__TermiumOrigPrompt = $function:prompt
   function global:prompt {
     $ok = $?
     $e = [char]27; $b = [char]7
@@ -270,14 +313,14 @@ if (-not $global:__ImtermInit) {
     $s = "$e]133;D;$(if ($ok) { 0 } else { 1 })$b"
     if ($loc.Provider.Name -eq 'FileSystem') { $s += "$e]9;9;$($loc.ProviderPath)$b" }
     $s += "$e]133;A$b"
-    $p = & $global:__ImtermOrigPrompt
+    $p = & $global:__TermiumOrigPrompt
     return $s + $p + "$e]133;B$b"
   }
 }
 "#;
 
 const BASH_PROMPT_COMMAND: &str =
-    r#"__imterm_ec=$?; printf '\033]133;D;%s\007\033]7;file://%s%s\007\033]133;A\007' "$__imterm_ec" "${HOSTNAME:-localhost}" "$PWD""#;
+    r#"__termium_ec=$?; printf '\033]133;D;%s\007\033]7;file://%s%s\007\033]133;A\007' "$__termium_ec" "${HOSTNAME:-localhost}" "$PWD""#;
 
 fn encode_ps(script: &str) -> String {
     let utf16: Vec<u8> = script.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();

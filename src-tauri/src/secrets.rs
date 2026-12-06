@@ -11,12 +11,12 @@ fn wide(s: &str) -> Vec<u16> {
 }
 
 fn target(name: &str) -> String {
-    format!("Imterm/{name}")
+    format!("Termium/{name}")
 }
 
 pub fn set(name: &str, secret: &str) -> Result<(), String> {
     let mut t = wide(&target(name));
-    let mut user = wide("Imterm");
+    let mut user = wide("Termium");
     let mut blob = secret.as_bytes().to_vec();
     let cred = CREDENTIALW {
         Type: CRED_TYPE_GENERIC,
@@ -40,7 +40,15 @@ pub fn get(name: &str) -> Option<String> {
     if let Some(v) = read(&target(name)) {
         return Some(v);
     }
-    None
+    // Saved before the rename to Termium: move it to the new name.
+    let old = format!("Imterm/{name}");
+    let v = read(&old)?;
+    if set(name, &v).is_ok() {
+        let t = wide(&old);
+        // SAFETY: plain call with a valid wide string.
+        unsafe { CredDeleteW(t.as_ptr(), CRED_TYPE_GENERIC, 0) };
+    }
+    Some(v)
 }
 
 fn read(target: &str) -> Option<String> {

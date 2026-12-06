@@ -1,6 +1,6 @@
-// Clipboard history: everything copied in Imterm or anywhere in Windows (text only),
-// kept locally in %APPDATA%\Imterm\clipboard.json. Secrets are never recorded: the Rust
-// watcher drops them before they reach the UI, and copies made inside Imterm are checked too.
+// Clipboard history: everything copied in Termium or anywhere in Windows (text only),
+// kept locally in %APPDATA%\Termium\clipboard.json. Secrets are never recorded: the Rust
+// watcher drops them before they reach the UI, and copies made inside Termium are checked too.
 
 import { listen } from "@tauri-apps/api/event";
 import { api } from "@/lib/api";
@@ -24,8 +24,8 @@ export function flushClips(): Promise<void> {
 
 export async function loadClips() {
   const data = await api.loadAny<{ items?: ClipItem[] }>("clipboard").catch(() => null);
-  // Anything not copied in another app counts as copied in Imterm.
-  if (data?.items) set({ clips: data.items.slice(0, get().settings.clipboardMax).map((c) => (c.source === "windows" ? c : { ...c, source: "imterm" })) });
+  // Anything not copied in another app counts as copied in Termium.
+  if (data?.items) set({ clips: data.items.slice(0, get().settings.clipboardMax).map((c) => (c.source === "windows" ? c : { ...c, source: "termium" })) });
 }
 
 export function addClip(text: string, source: ClipItem["source"]) {
@@ -46,11 +46,11 @@ export function addClip(text: string, source: ClipItem["source"]) {
   persist();
 }
 
-/** Copies made inside Imterm (selection, Copy diff…). */
-export async function recordImtermCopy(text: string) {
+/** Copies made inside Termium (selection, Copy diff…). */
+export async function recordTermiumCopy(text: string) {
   if (!get().settings.clipboardHistory) return;
   if (await api.clipboardIsSensitive(text).catch(() => false)) return;
-  addClip(text, "imterm");
+  addClip(text, "termium");
 }
 
 export function togglePin(id: string) {

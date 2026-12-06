@@ -1,6 +1,6 @@
 // Tokens per agent (Claude Code and Codex), read from the logs they keep on disk by the
 // backend (src-tauri/src/agentusage.rs). To stay light it only asks about agents that are
-// working, or whose state changed since the last look, and only while Imterm is visible.
+// working, or whose state changed since the last look, and only while Termium is visible.
 // When two panes run the same agent in the same folder, the logs can't tell them apart, so
 // neither shows a number rather than a wrong one.
 

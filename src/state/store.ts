@@ -6,7 +6,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fontSize: 13.5,
   lineHeight: 1.25,
   letterSpacing: 0,
-  theme: "imterm-ink",
+  theme: "termium-ink",
   cursorStyle: "bar",
   cursorBlink: true,
   scrollback: 10000,
@@ -23,6 +23,8 @@ export const DEFAULT_SETTINGS: Settings = {
   restoreSession: true,
   confirmCloseWorking: true,
   sidebarWidth: 248,
+  codeWidth: 720,
+  codeFollow: true,
   sidebarCollapsed: [],
   webgl: true,
   dimInactive: true,
@@ -36,6 +38,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoCheckpoint: true,
   openrouterModel: "",
   defaultProvider: "account",
+  ollamaModel: "",
   customAgents: [],
 };
 
@@ -80,6 +83,8 @@ export interface UiState {
   menu: { x: number; y: number; items: MenuItem[] } | null;
   toasts: Toast[];
   overview: boolean;
+  /** The Code view beside the terminals (src/features/code). */
+  code: boolean;
   composer: boolean;
   clipboard: boolean;
   clipPicker: boolean;
@@ -141,6 +146,7 @@ export const useStore = create<AppState>()(() => ({
     menu: null,
     toasts: [],
     overview: false,
+    code: false,
     composer: false,
     clipboard: false,
     clipPicker: false,

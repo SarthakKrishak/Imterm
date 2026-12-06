@@ -21,7 +21,7 @@ fn format_id(name: &str) -> u32 {
 
 /// Password managers and other apps mark copies that must not be recorded
 /// (https://learn.microsoft.com/windows/win32/dataxchg/clipboard-formats#cloud-clipboard-and-clipboard-history-formats).
-/// Windows' own clipboard history honours these, and so does Imterm's.
+/// Windows' own clipboard history honours these, and so does Termium's.
 fn excluded_from_history() -> bool {
     // SAFETY: plain Win32 clipboard calls; the clipboard is closed on every path, and the
     // global memory is only read while locked and within its reported size.

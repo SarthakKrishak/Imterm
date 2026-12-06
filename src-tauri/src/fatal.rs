@@ -1,18 +1,18 @@
-//! When Imterm can't start, say so, and offer the fix. A GUI app has no console, so without
+//! When Termium can't start, say so, and offer the fix. A GUI app has no console, so without
 //! this a failure (a missing or damaged WebView2 Runtime, a damaged WebView2 cache, antivirus
 //! blocking a file) looks like "nothing happens". Failures are shown in a message box and
-//! appended to %APPDATA%\Imterm\startup-error.log, which a user can send in.
+//! appended to %APPDATA%\Termium\startup-error.log, which a user can send in.
 //!
 //! The usual fix for a page that won't load is a fresh WebView2 cache. "Reset" renames
-//! Imterm's cache folder (kept as a backup, never deleted; settings live elsewhere) and
-//! restarts Imterm. Offered once: a restart after a reset that fails again only reports.
+//! Termium's cache folder (kept as a backup, never deleted; settings live elsewhere) and
+//! restarts Termium. Offered once: a restart after a reset that fails again only reports.
 
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 const WEBVIEW2_URL: &str = "https://go.microsoft.com/fwlink/p/?LinkId=2124703";
-/// Passed to the restarted Imterm: move the cache aside before anything opens it.
+/// Passed to the restarted Termium: move the cache aside before anything opens it.
 pub const RESET_FLAG: &str = "--reset-webview";
 static AFTER_RESET: AtomicBool = AtomicBool::new(false);
 
@@ -24,7 +24,7 @@ fn log(text: &str) {
     let _ = std::fs::create_dir_all(crate::system::config_dir());
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(log_path()) {
         let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-        let _ = writeln!(f, "[unix {secs}] Imterm {}: {text}", env!("CARGO_PKG_VERSION"));
+        let _ = writeln!(f, "[unix {secs}] Termium {}: {text}", env!("CARGO_PKG_VERSION"));
     }
 }
 
@@ -48,33 +48,33 @@ fn wide(s: &str) -> Vec<u16> {
 /// Returns true for Yes when `yes_no`, else shows an OK box.
 fn message_box(text: &str, yes_no: bool) -> bool {
     use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, IDYES, MB_ICONERROR, MB_OK, MB_SETFOREGROUND, MB_YESNO};
-    let (t, m) = (wide("Imterm couldn't start"), wide(text));
+    let (t, m) = (wide("Termium couldn't start"), wide(text));
     let kind = if yes_no { MB_YESNO } else { MB_OK };
     unsafe { MessageBoxW(std::ptr::null_mut(), m.as_ptr(), t.as_ptr(), kind | MB_ICONERROR | MB_SETFOREGROUND) == IDYES }
 }
 
-/// Imterm's WebView2 cache: Tauri's default for this app (its identifier), or the test
+/// Termium's WebView2 cache: Tauri's default for this app (its identifier), or the test
 /// profile's own folder (lib.rs).
 fn webview_dir() -> Option<PathBuf> {
     if crate::system::profile().is_some() {
         return Some(crate::system::config_dir().join("WebView2"));
     }
-    dirs::data_local_dir().map(|d| d.join("dev.imterm.app").join("EBWebView"))
+    dirs::data_local_dir().map(|d| d.join("dev.termium.app").join("EBWebView"))
 }
 
-/// Ask whether to reset; on Yes, start a new Imterm that resets, and return true (the caller
+/// Ask whether to reset; on Yes, start a new Termium that resets, and return true (the caller
 /// then exits, which releases the cache folder).
 fn offer_reset(problem: &str, details: &str) -> bool {
     let saved = format!("Details: {}\n\nFull report: {}", short(details), log_path().display());
     if AFTER_RESET.load(Ordering::Relaxed) {
         message_box(
-            &format!("{problem}\n\nResetting didn't help. Reinstall the Microsoft Edge WebView2 Runtime from\n{WEBVIEW2_URL}\nand check that your antivirus hasn't blocked Imterm.\n\n{saved}"),
+            &format!("{problem}\n\nResetting didn't help. Reinstall the Microsoft Edge WebView2 Runtime from\n{WEBVIEW2_URL}\nand check that your antivirus hasn't blocked Termium.\n\n{saved}"),
             false,
         );
         return false;
     }
     let reset = message_box(
-        &format!("{problem}\n\nThis is usually fixed by resetting Imterm's display cache (your settings and sessions are kept). Reset it and restart Imterm now?\n\n{saved}"),
+        &format!("{problem}\n\nThis is usually fixed by resetting Termium's display cache (your settings and sessions are kept). Reset it and restart Termium now?\n\n{saved}"),
         true,
     );
     if reset {
@@ -85,16 +85,16 @@ fn offer_reset(problem: &str, details: &str) -> bool {
     reset
 }
 
-/// Imterm couldn't start: log it and tell the user what to do.
+/// Termium couldn't start: log it and tell the user what to do.
 pub fn report(err: &str) {
     log(err);
     let lower = err.to_ascii_lowercase();
     if lower.contains("webview") {
-        offer_reset("Imterm's display engine (Microsoft Edge WebView2) didn't start.", err);
+        offer_reset("Termium's display engine (Microsoft Edge WebView2) didn't start.", err);
     } else {
         message_box(
             &format!(
-                "If your antivirus blocked or removed a file, restore it and allow Imterm. Reinstalling Imterm and the WebView2 Runtime ({WEBVIEW2_URL}) also fixes most cases.\n\nDetails: {}\n\nFull report: {}",
+                "If your antivirus blocked or removed a file, restore it and allow Termium. Reinstalling Termium and the WebView2 Runtime ({WEBVIEW2_URL}) also fixes most cases.\n\nDetails: {}\n\nFull report: {}",
                 short(err),
                 log_path().display()
             ),
@@ -103,15 +103,15 @@ pub fn report(err: &str) {
     }
 }
 
-/// The window opened but its page never ran. Returns true if Imterm should exit for a reset.
+/// The window opened but its page never ran. Returns true if Termium should exit for a reset.
 pub fn page_never_loaded() -> bool {
     let err = "the window's page didn't load within 20 seconds";
     log(err);
-    offer_reset("Imterm's window opened, but its contents didn't load.", err)
+    offer_reset("Termium's window opened, but its contents didn't load.", err)
 }
 
 /// Called first thing in `run`: when restarted to reset, move the cache aside. The previous
-/// Imterm may still be closing and holding the folder, so this retries for a few seconds.
+/// Termium may still be closing and holding the folder, so this retries for a few seconds.
 pub fn reset_if_asked() {
     if !std::env::args().any(|a| a == RESET_FLAG) {
         return;

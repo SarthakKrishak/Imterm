@@ -1,8 +1,8 @@
 //! Fresh environment for every new pane, the way Windows Terminal does it.
 //!
 //! * Re-reads the system and user environment from the registry, so a CLI you installed
-//!   a minute ago is on PATH in the next tab, with no Imterm restart needed.
-//! * Drops markers inherited from whatever launched Imterm (another terminal, an IDE,
+//!   a minute ago is on PATH in the next tab, with no Termium restart needed.
+//! * Drops markers inherited from whatever launched Termium (another terminal, an IDE,
 //!   an agent session) that would confuse programs: e.g. `NO_COLOR=1` from an
 //!   agent's tool runner turns colours off in Claude Code and Codex.
 //!   If you set such a variable yourself in Windows' environment settings it is kept,
@@ -16,7 +16,7 @@ const DROP_EXACT: &[&str] = &[
     "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "TERM_SESSION_ID", "LC_TERMINAL", "LC_TERMINAL_VERSION",
     "WT_SESSION", "WT_PROFILE_ID", "ConEmuANSI", "ConEmuPID", "ConEmuHWND",
     "CLAUDECODE", "CLAUDE_PID", "CLAUDE_EFFORT", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_EXECPATH", "CLAUDE_CODE_SSE_PORT",
-    "IMTERM", "IMTERM_PANE_ID",
+    "TERMIUM", "TERMIUM_PANE_ID",
 ];
 const DROP_PREFIX: &[&str] = &[
     "CLAUDE_CODE_SESSION", "CLAUDE_CODE_CHILD", "CLAUDE_CODE_MESSAGING", "CODEX_SANDBOX",
@@ -28,7 +28,7 @@ pub fn should_drop(name: &str) -> bool {
     DROP_EXACT.iter().any(|d| d.eq_ignore_ascii_case(name)) || DROP_PREFIX.iter().any(|p| up.starts_with(&p.to_ascii_uppercase()))
 }
 
-fn expand(s: &str) -> String {
+pub fn expand(s: &str) -> String {
     use windows_sys::Win32::System::Environment::ExpandEnvironmentStringsW;
     let wide: Vec<u16> = s.encode_utf16().chain(std::iter::once(0)).collect();
     let mut buf = vec![0u16; 4096];

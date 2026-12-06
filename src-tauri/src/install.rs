@@ -67,6 +67,66 @@ pub fn recipe(agent: &str) -> Option<Recipe> {
             source: "Google's official installer (antigravity.google/cli/install.ps1)", package: "https://antigravity.google/cli/install.ps1",
             node_min: 0, dirs: &[r"%LOCALAPPDATA%\agy\bin"], docs: "https://antigravity.google/docs/cli/install", note: "",
         },
+        "pi" => Recipe {
+            name: "Pi", bin: "pi", method: "script",
+            source: "Pi's official installer (pi.dev/install.ps1)", package: "https://pi.dev/install.ps1",
+            node_min: 0, dirs: &[NPM_DIR], docs: "https://pi.dev",
+            note: "Pi runs its commands in Git Bash: install Git for Windows (winget install Git.Git) if you haven't. Then run /login in Pi to pick a model.",
+        },
+        "amp" => Recipe {
+            name: "Amp", bin: "amp", method: "npm",
+            source: "npm (@sourcegraph/amp), Sourcegraph's official package", package: "@sourcegraph/amp",
+            node_min: 18, dirs: &[NPM_DIR], docs: "https://ampcode.com/manual", note: "",
+        },
+        "droid" => Recipe {
+            name: "Droid", bin: "droid", method: "script",
+            source: "Factory's official installer (app.factory.ai/cli/windows)", package: "https://app.factory.ai/cli/windows",
+            node_min: 0, dirs: &[r"%USERPROFILE%in", r"%USERPROFILE%.factoryin"], docs: "https://docs.factory.ai/cli/getting-started/quickstart",
+            note: "Droid asks you to sign in to a (free) Factory account the first time.",
+        },
+        "kimi" => Recipe {
+            name: "Kimi Code", bin: "kimi", method: "script",
+            source: "Moonshot AI's official installer (code.kimi.com)", package: "https://code.kimi.com/kimi-code/install.ps1",
+            node_min: 0, dirs: &[r"%USERPROFILE%.localin"], docs: "https://www.kimi.com/code/docs/en/kimi-code-cli/guides/getting-started.html",
+            note: "Kimi Code uses Git Bash: install Git for Windows (winget install Git.Git) if you haven't.",
+        },
+        "kiro" => Recipe {
+            name: "Kiro CLI", bin: "kiro-cli", method: "script",
+            source: "Kiro's official installer (cli.kiro.dev/install.ps1)", package: "https://cli.kiro.dev/install.ps1",
+            node_min: 0, dirs: &[r"%USERPROFILE%.localin"], docs: "https://kiro.dev/docs/cli/installation/",
+            note: "Kiro CLI needs Windows 11.",
+        },
+        "cline" => Recipe {
+            name: "Cline", bin: "cline", method: "npm",
+            source: "npm (cline), Cline's official package", package: "cline",
+            node_min: 20, dirs: &[NPM_DIR], docs: "https://docs.cline.bot/cline-cli/installation", note: "",
+        },
+        "kilo" => Recipe {
+            name: "Kilo Code", bin: "kilo", method: "npm",
+            source: "npm (@kilocode/cli), Kilo's official package", package: "@kilocode/cli",
+            node_min: 18, dirs: &[NPM_DIR], docs: "https://kilo.ai/docs/cli", note: "",
+        },
+        "auggie" => Recipe {
+            name: "Auggie", bin: "auggie", method: "npm",
+            source: "npm (@augmentcode/auggie), Augment's official package", package: "@augmentcode/auggie",
+            node_min: 22, dirs: &[NPM_DIR], docs: "https://docs.augmentcode.com/cli/setup-auggie/install-auggie-cli", note: "",
+        },
+        "crush" => Recipe {
+            name: "Crush", bin: "crush", method: "winget",
+            source: "winget (charmbracelet.crush), Charm's official package", package: "charmbracelet.crush",
+            node_min: 0, dirs: &[], docs: "https://github.com/charmbracelet/crush#installation", note: "",
+        },
+        "aider" => Recipe {
+            name: "Aider", bin: "aider", method: "script",
+            source: "Aider's official installer (aider.chat/install.ps1)", package: "https://aider.chat/install.ps1",
+            node_min: 0, dirs: &[r"%USERPROFILE%.localin"], docs: "https://aider.chat/docs/install.html", note: "",
+        },
+        "ollama" => Recipe {
+            name: "Ollama", bin: "ollama", method: "script",
+            source: "Ollama's official installer (ollama.com/install.ps1)", package: "https://ollama.com/install.ps1",
+            node_min: 0, dirs: &[r"%LOCALAPPDATA%ProgramsOllama"], docs: "https://docs.ollama.com/windows",
+            note: "Ollama runs in the background. Pull a model next: Settings → Models → Local models.",
+        },
         _ => return None,
     };
     Some(r)
@@ -88,7 +148,7 @@ pub fn script(r: &Recipe) -> String {
 
 /// Program and arguments that run the installer for `agent` in a pane.
 pub fn launch(agent: &str) -> Result<(String, Vec<String>), String> {
-    let r = recipe(agent).ok_or_else(|| format!("Imterm can't install '{agent}' automatically."))?;
+    let r = recipe(agent).ok_or_else(|| format!("Termium can't install '{agent}' automatically."))?;
     let utf16: Vec<u8> = script(&r).encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
     let encoded = base64::engine::general_purpose::STANDARD.encode(utf16);
     let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
@@ -104,7 +164,7 @@ mod tests {
 
     #[test]
     fn every_known_agent_has_a_recipe_and_unknown_ones_dont() {
-        for id in ["claude", "codex", "gemini", "opencode", "qwen", "copilot", "cursor", "antigravity"] {
+        for id in ["claude", "codex", "gemini", "opencode", "qwen", "copilot", "cursor", "antigravity", "pi", "amp", "droid", "kimi", "kiro", "cline", "kilo", "auggie", "crush", "aider", "ollama"] {
             let r = recipe(id).unwrap_or_else(|| panic!("no recipe for {id}"));
             assert!(["script", "npm", "winget"].contains(&r.method));
             if r.method == "npm" { assert!(r.node_min >= 18); }

@@ -1,5 +1,5 @@
 //! Kill a whole process tree (like `taskkill /T /F`), children first.
-//! Used when a pane closes or Imterm quits so agents' helpers (MCP servers, dev servers,
+//! Used when a pane closes or Termium quits so agents' helpers (MCP servers, dev servers,
 //! background services) don't survive as orphans. Programs that already detached
 //! (e.g. a VS Code window opened with `code .`) are not in the tree and keep running.
 
@@ -35,8 +35,8 @@ fn children_map() -> HashMap<u32, Vec<u32>> {
     map
 }
 
-/// End the pseudoconsole hosts (`conhost.exe --headless` / `OpenConsole.exe`) that Imterm
-/// itself started. Each ConPTY session runs one as a direct child of Imterm. If Imterm exits
+/// End the pseudoconsole hosts (`conhost.exe --headless` / `OpenConsole.exe`) that Termium
+/// itself started. Each ConPTY session runs one as a direct child of Termium. If Termium exits
 /// while one is still alive, Windows' inbox host can spin at 100% CPU forever with no
 /// client and no owner, so on exit they're ended explicitly. Only direct children of this
 /// process are touched.

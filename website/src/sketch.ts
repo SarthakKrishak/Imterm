@@ -61,11 +61,11 @@ function whenVisible(el: Element, fn: () => void) {
 }
 
 // ---------- Comparison charts ----------
-// Each row has three bars, in order: Imterm, Windows Terminal, Console Host. A row's bars
+// Each row has three bars, in order: Termium, Windows Terminal, Console Host. A row's bars
 // share one scale (its largest value), and each bar carries its number.
-const SERIES = ["imterm", "wt", "conhost"] as const;
+const SERIES = ["termium", "wt", "conhost"] as const;
 const SERIES_INK: Record<(typeof SERIES)[number], Options> = {
-  imterm: { strokeWidth: 1.8, hachureGap: 3.4, hachureAngle: 41, fillWeight: 1.4 },
+  termium: { strokeWidth: 1.8, hachureGap: 3.4, hachureAngle: 41, fillWeight: 1.4 },
   wt: { hachureGap: 4.2 },
   conhost: { hachureGap: 6, fillWeight: 0.8 },
 };

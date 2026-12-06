@@ -14,9 +14,9 @@ createRoot(document.getElementById("root")!).render(<App />);
 // Tell the startup watchdog (lib.rs) the page is alive.
 invoke("page_ready").catch(() => {});
 
-// Agents are watched while Imterm is minimized: keep the page from being frozen
+// Agents are watched while Termium is minimized: keep the page from being frozen
 // (a held Web Lock opts out of Chromium freezing) and have the chime ready to play.
-navigator.locks?.request("imterm-keepalive", () => new Promise<never>(() => {})).catch(() => {});
+navigator.locks?.request("termium-keepalive", () => new Promise<never>(() => {})).catch(() => {});
 primeAudio();
 
 // Show the window only after the first paint → no white flash on startup.
@@ -50,6 +50,6 @@ setTimeout(show, 2500);
 // Dev-only hook for automated UI tests (never present in release builds).
 if (import.meta.env.MODE === "development") {
   Promise.all([import("@/state/store"), import("@/terminal/registry"), import("@/state/actions")]).then(([store, reg, actions]) => {
-    (window as unknown as Record<string, unknown>).__imterm = { store, reg, actions };
+    (window as unknown as Record<string, unknown>).__termium = { store, reg, actions };
   });
 }

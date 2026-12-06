@@ -23,8 +23,8 @@ export function UpdatePill() {
           <div className="update-card anim-up" role="dialog" aria-label="Update">
             <div className="uc-head">
               <div>
-                <div className="uc-title">Imterm {update.version} is ready</div>
-                <div className="uc-sub">Imterm restarts to install it. Your tabs and agents come back.</div>
+                <div className="uc-title">Termium {update.version} is ready</div>
+                <div className="uc-sub">Termium restarts to install it. Your tabs and agents come back.</div>
               </div>
               <IconButton size="sm" tip="Close" onClick={() => setUi({ updateOpen: false })}><X size={14} /></IconButton>
             </div>

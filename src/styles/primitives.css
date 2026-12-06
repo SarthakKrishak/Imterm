@@ -11,8 +11,8 @@
 .btn-md { height: 32px; padding: 0 14px; font-size: var(--text); }
 .btn-sm { height: 28px; padding: 0 11px; font-size: var(--text-sm); }
 .btn-sm svg { width: 13px; height: 13px; }
-.btn-primary { background: var(--primary); color: var(--primary-ink); font-weight: 600; box-shadow: var(--shadow-sm); }
-.btn-primary:hover { background: #ffffff; }
+.btn-primary { background: var(--brand-gradient); color: var(--accent-ink); font-weight: 600; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, #000), inset 0 1px 0 rgba(255, 255, 255, 0.3), var(--accent-glow); }
+.btn-primary:hover { filter: brightness(1.08); }
 .btn-secondary { background: var(--bg-raised); color: var(--fg); box-shadow: inset 0 0 0 1px var(--line-2), var(--hi); }
 .btn-secondary:hover { background: var(--bg-raised-2); box-shadow: inset 0 0 0 1px var(--line-3), var(--hi); }
 .btn-ghost { color: var(--fg-2); }
@@ -89,7 +89,7 @@
   background: #d8d8de; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   transition: transform var(--dur) var(--ease-spring), background-color var(--dur);
 }
-.switch.on { background: var(--accent); }
+.switch.on { background: var(--brand-gradient); }
 .switch.on span { transform: translateX(14px); background: var(--accent-ink); }
 
 .segmented { display: inline-flex; gap: 2px; padding: 2px; background: var(--bg-input); border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--line-2); }
@@ -141,8 +141,8 @@
 .tooltip {
   position: fixed; z-index: 1000; transform: translate(-50%, -100%); pointer-events: none;
   display: flex; align-items: center; gap: 8px; max-width: 360px; padding: 5px 8px;
-  background: #1f2025; color: var(--fg); font-size: var(--text-sm); font-weight: 500; line-height: 1.35;
-  border-radius: var(--r-sm); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 8px 20px rgba(0, 0, 0, 0.5);
+  background: #1b1c21; color: var(--fg); font-size: 12px; font-weight: 500; line-height: 1.35;
+  border-radius: 7px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 24px -6px rgba(0, 0, 0, 0.6);
   animation: in-fade var(--dur-fast) var(--ease);
 }
 .tooltip.below { transform: translate(-50%, 0); }
@@ -150,8 +150,15 @@
 
 /* ── Overlay scaffolding ────────────────────────────────────────────────── */
 
+/* Layers: panels 30 · scrim 90 · menus, palette, Settings 100–110 · anything opened from
+   Settings (model picker, confirm dialogs: .stacked) 125–150 · toasts 200 · tooltip 1000. */
 .scrim { position: fixed; inset: 0; z-index: 90; }
-.scrim.dim { background: rgba(3, 3, 5, 0.55); animation: in-fade var(--dur) var(--ease); }
+.scrim.stacked { z-index: 125; }
+.palette.stacked { z-index: 130; }
+/* Context menus open from anywhere, Settings included, so they sit above everything else. */
+.scrim.ctx { z-index: 135; }
+.menu.ctx { z-index: 140; }
+.scrim.dim { background: rgba(3, 3, 6, 0.58); backdrop-filter: blur(2px); animation: in-fade var(--dur) var(--ease); }
 
 .menu {
   position: fixed; z-index: 100; padding: 5px; min-width: 200px;
@@ -178,7 +185,7 @@
 /* ── Dialog ─────────────────────────────────────────────────────────────── */
 
 .dialog {
-  position: fixed; z-index: 120; top: 22vh; left: 50%; width: 440px; margin-left: -220px;
+  position: fixed; z-index: 150; top: 22vh; left: 50%; width: 440px; margin-left: -220px;
   background: var(--bg-elev); border-radius: var(--r-xl); padding: 20px 20px 16px;
   box-shadow: var(--shadow-modal), inset 0 0 0 1px var(--line-2), var(--hi);
 }

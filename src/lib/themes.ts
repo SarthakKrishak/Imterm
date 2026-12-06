@@ -1,6 +1,6 @@
 import type { ITheme } from "@xterm/xterm";
 
-export interface ImtermTheme {
+export interface TermiumTheme {
   id: string;
   name: string;
   light?: boolean;
@@ -10,7 +10,7 @@ export interface ImtermTheme {
 }
 
 type P = [string, string, string, string, string, string, string, string]; // black red green yellow blue magenta cyan white
-const t = (id: string, name: string, bg: string, fg: string, cursor: string, sel: string, n: P, b: P, opts: Partial<ImtermTheme> = {}): ImtermTheme => ({
+const t = (id: string, name: string, bg: string, fg: string, cursor: string, sel: string, n: P, b: P, opts: Partial<TermiumTheme> = {}): TermiumTheme => ({
   id,
   name,
   ...opts,
@@ -27,8 +27,8 @@ const t = (id: string, name: string, bg: string, fg: string, cursor: string, sel
 });
 
 // Community palettes are MIT/permissively licensed colour schemes, credited by name.
-export const THEMES: ImtermTheme[] = [
-  t("imterm-ink", "Imterm Ink", "#0e1014", "#e3e6ea", "#8f97ff", "#8f97ff30",
+export const THEMES: TermiumTheme[] = [
+  t("termium-ink", "Termium Ink", "#0e1014", "#e3e6ea", "#8f97ff", "#8f97ff30",
     ["#1c1f26", "#ff6b6b", "#b5e853", "#ffcb6b", "#6ab0ff", "#c792ea", "#5ccfe6", "#c8ccd4"],
     ["#5c6370", "#ff8a8a", "#c9f07a", "#ffd98c", "#8ec5ff", "#d7a8f5", "#82defa", "#ffffff"]),
   t("tokyo-night", "Tokyo Night", "#1a1b26", "#c0caf5", "#c0caf5", "#33467c",
@@ -85,7 +85,7 @@ export const THEMES: ImtermTheme[] = [
     ["#002b36", "#cb4b16", "#586e75", "#657b83", "#839496", "#6c71c4", "#93a1a1", "#fdf6e3"], { light: true, by: "Ethan Schoonover" }),
 ];
 
-export const DEFAULT_THEME = "imterm-ink";
+export const DEFAULT_THEME = "termium-ink";
 export const themeById = (id: string) => THEMES.find((x) => x.id === id) ?? THEMES[0];
 
 // ── Chrome tinting ─────────────────────────────────────────────────────────
@@ -102,13 +102,13 @@ const mix = (a: string, b: string, w: number) => {
   return toHex(x.map((v, i) => v * (1 - w) + y[i] * w));
 };
 
-export function applyChrome(theme: ImtermTheme) {
+export function applyChrome(theme: TermiumTheme) {
   const root = document.documentElement.style;
   const bg = theme.light ? "#0e1014" : (theme.term.background as string);
   const set = (k: string, v: string) => root.setProperty(k, v);
   set("--term-bg", theme.term.background as string);
   // Window chrome sits darker than the terminal; cards and menus a touch lighter.
-  set("--bg-chrome", mix(bg, "#000000", 0.4));
+  set("--bg-chrome", mix(bg, "#000000", 0.46));
   set("--bg-content", mix(bg, "#000000", 0.52));
   set("--bg-elev", mix(bg, "#ffffff", 0.028));
   set("--bg-input", mix(bg, "#000000", 0.28));

@@ -210,7 +210,7 @@ function onTransition(p: PaneInfo, prev: AgentState, next: AgentState, watched: 
   updateWindowTitle();
   if (watched) return;
   if (next !== "needs_you" && !(next === "done" && prev === "working")) return;
-  // Imterm's own chime (not the toast's), so it plays even with notifications off or
+  // Termium's own chime (not the toast's), so it plays even with notifications off or
   // Focus Assist on, and "needs you" sounds different from "finished".
   if (s.settings.notifySound) playChime(next === "needs_you" ? "needs" : "done", s.settings.notifyVolume);
   if (!s.settings.notifications) return;
@@ -235,7 +235,7 @@ let lastTitle = "";
 export function updateWindowTitle() {
   const s = get();
   const n = Object.values(s.panes).filter((p) => p.state === "needs_you").length;
-  const base = s.profile ? `Imterm — ${s.profile} profile (automated test, please don't close)` : "Imterm";
+  const base = s.profile ? `Termium — ${s.profile} profile (automated test, please don't close)` : "Termium";
   const title = n ? `${base} · ${n} need${n === 1 ? "s" : ""} you` : base;
   if (title !== lastTitle) {
     lastTitle = title;
@@ -244,7 +244,7 @@ export function updateWindowTitle() {
   updateTaskbar();
 }
 
-// The taskbar button mirrors the agents, so you can see them with Imterm minimised:
+// The taskbar button mirrors the agents, so you can see them with Termium minimised:
 // yellow when one needs you, a moving bar while any is working, nothing otherwise.
 let lastTaskbar = "";
 function updateTaskbar() {

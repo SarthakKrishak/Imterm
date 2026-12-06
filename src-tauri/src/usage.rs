@@ -1,7 +1,7 @@
-//! Resource usage of Imterm and everything it runs, for the usage dashboard.
+//! Resource usage of Termium and everything it runs, for the usage dashboard.
 //!
 //! One call = one Toolhelp snapshot plus a couple of cheap queries per process in
-//! Imterm's tree. CPU is the change in process time since the previous call, as a
+//! Termium's tree. CPU is the change in process time since the previous call, as a
 //! percentage of the whole machine (all cores), the way Task Manager shows it.
 //! Memory is private bytes (commit), so shared DLL pages aren't counted twice.
 
@@ -32,7 +32,7 @@ pub struct Proc {
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Group {
-    /// "app" (imterm.exe and helpers), "ui" (WebView2), "hosts" (ConPTY hosts) or "pane"
+    /// "app" (termium.exe and helpers), "ui" (WebView2), "hosts" (ConPTY hosts) or "pane"
     pub kind: &'static str,
     pub pty_id: Option<u32>,
     pub cpu: f64,
@@ -48,9 +48,9 @@ pub struct Usage {
     pub system_cpu: f64,
     pub system_mem_used: u64,
     pub system_mem_total: u64,
-    /// Imterm and everything it started, 0–100 of the whole machine.
-    pub imterm_cpu: f64,
-    pub imterm_mem: u64,
+    /// Termium and everything it started, 0–100 of the whole machine.
+    pub termium_cpu: f64,
+    pub termium_mem: u64,
     pub procs: u32,
     pub threads: u32,
     pub groups: Vec<Group>,
@@ -157,7 +157,7 @@ pub fn sample(panes: &[(u32, u32)]) -> Usage {
     let me = std::process::id();
     let all = snapshot();
 
-    // Imterm's whole tree, and which pane each process belongs to.
+    // Termium's whole tree, and which pane each process belongs to.
     let mut kids: HashMap<u32, Vec<usize>> = HashMap::new();
     for (i, e) in all.iter().enumerate() {
         if e.pid != e.parent {
@@ -234,13 +234,13 @@ pub fn sample(panes: &[(u32, u32)]) -> Usage {
     groups.sort_by_key(|g| std::cmp::Reverse(g.mem));
 
     let (used, total) = system_memory();
-    let imterm_cpu = procs.iter().map(|p| p.cpu).sum::<f64>().min(100.0);
-    let imterm_mem = procs.iter().map(|p| p.mem).sum();
+    let termium_cpu = procs.iter().map(|p| p.cpu).sum::<f64>().min(100.0);
+    let termium_mem = procs.iter().map(|p| p.mem).sum();
     let threads = procs.iter().map(|p| p.threads).sum();
     let count = procs.len() as u32;
     procs.sort_by(|a, b| b.cpu.partial_cmp(&a.cpu).unwrap_or(std::cmp::Ordering::Equal).then(b.mem.cmp(&a.mem)));
     procs.truncate(12);
-    Usage { cpu_count: cpus, system_cpu, system_mem_used: used, system_mem_total: total, imterm_cpu, imterm_mem, procs: count, threads, groups, top: procs }
+    Usage { cpu_count: cpus, system_cpu, system_mem_used: used, system_mem_total: total, termium_cpu, termium_mem, procs: count, threads, groups, top: procs }
 }
 
 #[cfg(test)]
@@ -250,8 +250,8 @@ mod tests {
     #[test]
     fn samples_own_process() {
         let first = sample(&[]);
-        assert!(first.procs >= 1, "imterm's own process is always in the tree");
-        assert!(first.imterm_mem > 0 && first.system_mem_total > first.imterm_mem);
+        assert!(first.procs >= 1, "termium's own process is always in the tree");
+        assert!(first.termium_mem > 0 && first.system_mem_total > first.termium_mem);
         // Burn a little CPU so the second sample has something to measure.
         let t = Instant::now();
         let mut x = 0u64;
@@ -260,7 +260,7 @@ mod tests {
         }
         std::hint::black_box(x);
         let second = sample(&[]);
-        assert!(second.imterm_cpu > 0.0, "busy loop shows up as CPU");
+        assert!(second.termium_cpu > 0.0, "busy loop shows up as CPU");
         assert!(second.system_cpu >= 0.0 && second.system_cpu <= 100.0);
         assert!(second.groups.iter().any(|g| g.kind == "app"));
     }

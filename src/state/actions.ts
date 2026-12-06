@@ -13,10 +13,10 @@ import {
 import * as reg from "@/terminal/registry";
 import { evaluate, forgetPane, isPathLikeTitle, isWatched, markVisibleSeen, reportBell, reportExplicit, reportPrompt, sniffAgentFromTitle, startDetection, updateWindowTitle } from "@/terminal/detect";
 import { handleKey } from "@/app/keys";
-import { flushClips, loadClips, recordImtermCopy, startClipboardWatch } from "@/lib/clip";
+import { flushClips, loadClips, recordTermiumCopy, startClipboardWatch } from "@/lib/clip";
 import { flushSnippets, loadSnippets } from "@/lib/snippets";
 import { startMotion } from "@/lib/motion";
-import type { LayoutNode, OpenRequest, PaneInfo, Settings, Space, Tab } from "@/types";
+import type { LayoutNode, OpenRequest, PaneInfo, Provider, Settings, Space, Tab } from "@/types";
 
 // ── profiles ───────────────────────────────────────────────────────────────
 
@@ -157,7 +157,7 @@ export interface OpenOpts {
   resume?: boolean;
   tabName?: string;
   typeText?: string;
-  provider?: "account" | "openrouter";
+  provider?: Provider;
   model?: string;
   /** Run the installer for this agent in the new pane (see installAgent). */
   installAgent?: string;
@@ -195,8 +195,8 @@ export function openPane(o: OpenOpts = {}): string {
     profileId: isAgent ? agentHostProfileId() : o.profileId || defaultProfileId(),
     agentId: o.agentId, launchedAgent: isAgent,
     cwd, title: "", titleSpinning: false, state: isAgent ? "idle" : "none", stateSince: now, createdAt: now, resume: o.resume,
-    provider: isAgent && o.provider === "openrouter" ? "openrouter" : undefined,
-    model: isAgent && o.provider === "openrouter" ? o.model : undefined,
+    provider: isAgent && o.provider && o.provider !== "account" ? o.provider : undefined,
+    model: isAgent && o.provider && o.provider !== "account" ? o.model : undefined,
     installAgent: o.installAgent,
   };
   set({
@@ -232,10 +232,16 @@ export function launchAgent(agentId: string, o: OpenOpts = {}) {
   const s = get();
   let provider = o.provider ?? s.settings.defaultProvider;
   if (provider === "openrouter" && !OPENROUTER_AGENTS.includes(agentId)) provider = "account";
-  const model = o.model ?? s.settings.openrouterModel;
+  if (provider === "ollama" && !LOCAL_AGENTS.includes(agentId)) provider = "account";
+  const model = o.model ?? (provider === "ollama" ? s.settings.ollamaModel : s.settings.openrouterModel);
   if (provider === "openrouter" && !model) {
     toast("Pick an OpenRouter model first — Choose a default model in Settings → Models.", "error");
     setUi({ modelPicker: true });
+    return;
+  }
+  if (provider === "ollama" && !model) {
+    toast("Pick a local model first — Settings → Models → Local models.", "error");
+    setUi({ settings: true, settingsSection: "models" });
     return;
   }
   const space = s.spaces.find((x) => x.id === o.spaceId) ?? activeSpace(s);
@@ -245,7 +251,7 @@ export function launchAgent(agentId: string, o: OpenOpts = {}) {
       .then((cp) => cp && toast("Checkpoint saved — Restore this state any time from Changes → Checkpoints.", "success"))
       .catch(() => {});
   }
-  openPane({ ...o, agentId, provider, model: provider === "openrouter" ? model : undefined });
+  openPane({ ...o, agentId, provider, model: provider === "account" ? undefined : model });
 }
 
 /**
@@ -296,6 +302,8 @@ reg.onExitedEnter(continueInstall);
 
 /** Agents that can run on OpenRouter models. */
 export const OPENROUTER_AGENTS = ["claude", "codex", "opencode"];
+/** Agents that can run on a local model through Ollama (src-tauri/src/ollama.rs). */
+export const LOCAL_AGENTS = ["claude", "codex", "opencode"];
 
 export function newWorktreeAgent(agentId: string, spaceId?: string, extra: OpenOpts = {}) {
   const s = get();
@@ -547,7 +555,7 @@ export function jumpToNeedsYou() {
   else toast("All caught up — No agent is waiting for input.");
 }
 
-// ── "Open in Imterm" from Explorer / command line ───────────────────────────
+// ── "Open in Termium" from Explorer / command line ───────────────────────────
 
 export function handleOpenRequest(req: OpenRequest) {
   const s = get();
@@ -585,7 +593,7 @@ export function flushSettings(): Promise<void> {
 }
 
 /**
- * Keep the Explorer "Open in Imterm" menu in step with settings and installed agents.
+ * Keep the Explorer "Open in Termium" menu in step with settings and installed agents.
  * Automatic only in release builds of the default profile, so a dev or test build never
  * repoints your menu at itself. `explicit` = the user just flipped the switch.
  */
@@ -602,9 +610,9 @@ export async function syncExplorerMenu(explicit: boolean) {
     }
     const agents = s.profiles.agents.filter((a) => a.installed).map((a) => ({ id: a.id, name: a.name }));
     const sig = `${agents.map((a) => a.id).join(",")}|${info.version}`;
-    if (explicit || !status.installed || !status.exeMatches || localStorage.getItem("imterm.explorerSig") !== sig) {
+    if (explicit || !status.installed || !status.exeMatches || localStorage.getItem("termium.explorerSig") !== sig) {
       await api.explorerInstall(agents);
-      localStorage.setItem("imterm.explorerSig", sig);
+      localStorage.setItem("termium.explorerSig", sig);
     }
   } catch (e) {
     if (explicit) toast(`Couldn't update the Explorer menu — ${e}`, "error");
@@ -687,7 +695,7 @@ function restoreSession(sess: SessionFile): boolean {
 
 let gitPoll: Promise<void> | null = null;
 /**
- * Background poll: only while Imterm is in front (each space costs two git processes), and
+ * Background poll: only while Termium is in front (each space costs two git processes), and
  * never overlapping a poll that's still running on a big repo. Coming back to the window
  * refreshes straight away.
  */
@@ -759,7 +767,7 @@ export async function boot() {
   refreshGit();
   wireEvents();
   reg.setCopyHook((text, paneId) => {
-    recordImtermCopy(text);
+    recordTermiumCopy(text);
     flash(paneId, "Copied");
   });
   loadClips().then(startClipboardWatch);
@@ -846,7 +854,7 @@ function wireEvents() {
       case "notify":
         if (!isWatched(paneId) && get().settings.notifications) {
           try {
-            sendNotification({ title: payload.value || "Imterm", body: payload.extra || payload.value });
+            sendNotification({ title: payload.value || "Termium", body: payload.extra || payload.value });
           } catch { /* ignore */ }
         }
         if (p.agentId) evaluate(paneId);
@@ -886,7 +894,7 @@ function wireEvents() {
       ev.preventDefault();
       setUi({
         prompt: {
-          title: "Quit Imterm?",
+          title: "Quit Termium?",
           message: `${busy.length} agent${busy.length > 1 ? "s are" : " is"} still working. Quitting ends ${busy.length > 1 ? "them" : "it"}. Your layout is saved and agents resume their conversation next time.`,
           confirmOnly: true,
           danger: true,

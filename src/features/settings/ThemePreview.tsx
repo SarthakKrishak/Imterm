@@ -1,8 +1,8 @@
 import { Check } from "lucide-react";
-import type { ImtermTheme } from "@/lib/themes";
+import type { TermiumTheme } from "@/lib/themes";
 
 /** A tiny fake agent session rendered in the theme's own colours. */
-export function ThemePreview({ theme }: { theme: ImtermTheme }) {
+export function ThemePreview({ theme }: { theme: TermiumTheme }) {
   const c = theme.term;
   return (
     <span className="theme-preview" style={{ background: c.background, color: c.foreground }}>
@@ -16,7 +16,7 @@ export function ThemePreview({ theme }: { theme: ImtermTheme }) {
   );
 }
 
-export function ThemeCard({ theme, active, onPick, showBy }: { theme: ImtermTheme; active: boolean; onPick: () => void; showBy?: boolean }) {
+export function ThemeCard({ theme, active, onPick, showBy }: { theme: TermiumTheme; active: boolean; onPick: () => void; showBy?: boolean }) {
   return (
     <button className={`theme-card ${active ? "active" : ""}`} onClick={onPick} aria-pressed={active}>
       <ThemePreview theme={theme} />

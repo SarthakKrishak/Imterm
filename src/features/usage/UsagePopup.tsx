@@ -6,6 +6,7 @@ import { cleanTitle } from "@/lib/util";
 import * as reg from "@/terminal/registry";
 import type { Usage } from "@/types";
 import { IconButton } from "@/ui/primitives";
+import { GlyphCredit } from "@/ui/GlyphCredit";
 import type { UsageView } from "./dashboard";
 
 const HISTORY = 60;
@@ -88,8 +89,9 @@ function UsageInner() {
           <Gauge size={16} />
           <div className="uh-titles">
             <div className="uh-title">Usage</div>
-            <div className="uh-sub">Imterm and everything it runs, live</div>
+            <div className="uh-sub">Termium and everything it runs, live</div>
           </div>
+          <GlyphCredit />
           <IconButton size="sm" tip="Close|Esc" onClick={close}><X size={15} /></IconButton>
         </div>
         <div className="usage-body">

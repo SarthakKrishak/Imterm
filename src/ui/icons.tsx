@@ -14,7 +14,19 @@ const AGENT_COLORS: Record<string, string> = {
   copilot: "#b99bff",
   cursor: "#d4d4d8",
   qwen: "#8794ff",
+  pi: "#f6f6f6",
+  amp: "#f34e3f",
+  droid: "#f5a524",
+  kimi: "#5b9dff",
+  kiro: "#9f7aea",
+  cline: "#d4d4d8",
+  kilo: "#f8f675",
+  auggie: "#3ecf8e",
+  crush: "#ff6eb4",
+  aider: "#4fd1c5",
+  ollama: "#ededf0",
 };
+
 export const agentColor = (id?: string) => (id && AGENT_COLORS[id]) || "#a1a1aa";
 
 const BRANDS = import.meta.glob("../assets/brands/*.svg", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
@@ -126,14 +138,15 @@ export function SpaceDot({ color, size = 8 }: { color: number; size?: number }) 
   return <Folder className="space-mark" size={Math.round(size * 1.75)} strokeWidth={2.2} style={{ color: SPACE_COLORS[color % SPACE_COLORS.length] }} aria-hidden />;
 }
 
-/** Imterm logo: a prompt chevron, then an "i" drawn as a block cursor. */
+/** Termium logo: a prompt chevron, then an "i" drawn as a block cursor. */
 export function Logo({ size = 18 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-label="Imterm">
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-label="Termium">
       <rect width="64" height="64" rx="15" fill="#4F5AF2" />
       <path d="M16.5 21.5 28 32 16.5 42.5" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="42.5" cy="19.5" r="3.7" fill="#fff" />
-      <rect x="38.8" y="27" width="7.4" height="18" rx="2" fill="#fff" />
+      <rect x="38.8" y="14" width="7.4" height="31" rx="2" fill="#fff" />
+      <rect x="33" y="22.4" width="19" height="6.4" rx="2" fill="#fff" />
+      <rect x="38.8" y="38.6" width="13.4" height="6.4" rx="2" fill="#fff" />
     </svg>
   );
 }

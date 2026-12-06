@@ -16,10 +16,10 @@ const MB = 1024 ** 2;
 export const fmtBytes = (b: number) => (b >= GB ? `${(b / GB).toFixed(b >= 10 * GB ? 0 : 1)} GB` : `${Math.round(b / MB)} MB`);
 export const fmtPct = (v: number) => (v < 10 ? `${v.toFixed(1)}%` : `${Math.round(v)}%`);
 
-/** Glyph's dark theme in Imterm's colours: indigo accent, blue → green → indigo gradient. */
-export function imtermTheme(background: string) {
+/** Glyph's dark theme in Termium's colours: indigo accent, blue → green → indigo gradient. */
+export function termiumTheme(background: string) {
   return createTheme(darkTheme, {
-    name: "imterm",
+    name: "termium",
     gradient: ["#5b9dff", "#3ecf8e", "#8f97ff"],
     colors: {
       fg: "#ededf0",
@@ -41,12 +41,22 @@ export function imtermTheme(background: string) {
   });
 }
 
-const GROUP_LABEL = { app: "Imterm", ui: "Interface (WebView2)", hosts: "Console hosts" } as const;
+const GROUP_LABEL = { app: "Termium app", ui: "Interface", hosts: "Console hosts" } as const;
+
+/** A panel's headline figure: the number in bold, what it means dimmed beside it. */
+function Figure({ value, detail, theme }: { value: string; detail: string; theme: ReturnType<typeof termiumTheme> }) {
+  return (
+    <Text wrap="truncate">
+      <Text bold color={theme.colors.fg}>{value}</Text>
+      <Text color={theme.colors.muted}>{"  "}{detail}</Text>
+    </Text>
+  );
+}
 
 /**
- * Imterm itself (the app, its interface and console hosts) apart from what runs in its panes
- * (shells and agents): an agent such as Claude Code often uses more memory than Imterm, and one
- * total for both made that look like Imterm's own cost.
+ * Termium itself (the app, its interface and console hosts) apart from what runs in its panes
+ * (shells and agents): an agent such as Claude Code often uses more memory than Termium, and one
+ * total for both made that look like Termium's own cost.
  */
 function split(u: Usage) {
   let ownCpu = 0, ownMem = 0, paneCpu = 0, paneMem = 0;
@@ -65,15 +75,15 @@ type Row = {
   hot: boolean;
 };
 
-function Dashboard({ samples, labels, theme, rows }: { samples: Usage[]; labels: Record<number, string>; theme: ReturnType<typeof imtermTheme>; rows: number }) {
+function Dashboard({ samples, labels, theme, rows }: { samples: Usage[]; labels: Record<number, string>; theme: ReturnType<typeof termiumTheme>; rows: number }) {
   const u = samples[samples.length - 1];
   if (!u) return <Text color={theme.colors.muted}>Measuring…</Text>;
   const series = (f: (s: Usage) => number) => {
     const v = samples.map(f);
     return v.length > 1 ? v : [v[0] ?? 0, v[0] ?? 0];
   };
-  const load: { text: string; tone: Tone } = u.imtermCpu < 15 ? { text: "● light load", tone: "success" } : u.imtermCpu < 40 ? { text: "● busy", tone: "warning" } : { text: "● heavy load", tone: "danger" };
-  const where = (p: UsageProc) => (p.ptyId != null ? labels[p.ptyId] ?? `Pane ${p.ptyId}` : /msedgewebview2/i.test(p.name) ? "Interface" : /conhost|openconsole/i.test(p.name) ? "Console host" : "Imterm");
+  const load: { text: string; tone: Tone } = u.termiumCpu < 15 ? { text: "● light load", tone: "success" } : u.termiumCpu < 40 ? { text: "● busy", tone: "warning" } : { text: "● heavy load", tone: "danger" };
+  const where = (p: UsageProc) => (p.ptyId != null ? labels[p.ptyId] ?? `Pane ${p.ptyId}` : /msedgewebview2/i.test(p.name) ? "Interface" : /conhost|openconsole/i.test(p.name) ? "Console host" : "Termium");
   const procRows: Row[] = u.top.map((p) => ({
     name: p.name.replace(/\.exe$/i, ""),
     where: where(p),
@@ -87,7 +97,6 @@ function Dashboard({ samples, labels, theme, rows }: { samples: Usage[]; labels:
     tone: (g.kind === "pane" ? "accent" : "info") as Tone,
   }));
   const parts = split(u);
-  const memShare = u.systemMemTotal ? (u.imtermMem / u.systemMemTotal) * 100 : 0;
   const sysMem = u.systemMemTotal ? (u.systemMemUsed / u.systemMemTotal) * 100 : 0;
   const clock = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
@@ -97,26 +106,31 @@ function Dashboard({ samples, labels, theme, rows }: { samples: Usage[]; labels:
       <StatusBar
         background
         left={[
-          { text: "IMTERM", tone: "accent", pill: true, bold: true },
+          { text: "TERMIUM", tone: "accent", pill: true, bold: true },
           { text: load.text, tone: load.tone, bold: true },
           { text: `${u.procs} processes · ${u.threads} threads`, priority: 2 },
           { text: `${u.cpuCount} cores`, priority: 3 },
         ]}
         right={[{ text: `live · ${clock}`, priority: 1 }]}
       />
+      {/* The figures sit inside each panel, not in its border: a panel drops a border
+          subtitle that doesn't fit, and at four panels per row none of them did. */}
       <Columns count={{ xs: 1, sm: 2, lg: 4 }} gap={1}>
-        <Panel title="Imterm itself" subtitle={`${fmtBytes(parts.ownMem)} · ${fmtPct(parts.ownCpu)} CPU`} tone={parts.ownCpu >= 40 ? "danger" : undefined}>
+        <Panel title="Termium itself" tone={parts.ownCpu >= 40 ? "danger" : undefined}>
+          <Figure value={fmtBytes(parts.ownMem)} detail={`${fmtPct(parts.ownCpu)} CPU`} theme={theme} />
           <Sparkline data={series((s) => split(s).ownCpu)} gradient />
         </Panel>
-        <Panel title="Agents and shells" subtitle={`${fmtBytes(parts.paneMem)} · ${fmtPct(parts.paneCpu)} CPU`}>
+        <Panel title="Agents and shells">
+          <Figure value={fmtBytes(parts.paneMem)} detail={`${fmtPct(parts.paneCpu)} CPU`} theme={theme} />
           <Sparkline data={series((s) => split(s).paneMem / MB)} gradient />
         </Panel>
-        <Panel title="Laptop CPU" subtitle={fmtPct(u.systemCpu)}>
+        <Panel title="Laptop CPU">
+          <Figure value={fmtPct(u.systemCpu)} detail={`of ${u.cpuCount} cores`} theme={theme} />
           <Sparkline data={series((s) => s.systemCpu)} tone="info" />
         </Panel>
-        <Panel title="Laptop memory" subtitle={`${fmtBytes(u.systemMemUsed)} / ${fmtBytes(u.systemMemTotal)}`}>
-          <ProgressBar value={sysMem / 100} variant="meter" gradient showPercent />
-          <ProgressBar value={memShare / 100} variant="thin" tone="accent" label="Imterm + agents" detail={fmtPct(memShare)} />
+        <Panel title="Laptop memory">
+          <Figure value={fmtBytes(u.systemMemUsed)} detail={`of ${fmtBytes(u.systemMemTotal)}`} theme={theme} />
+          <ProgressBar value={sysMem / 100} variant="thin" gradient showPercent />
         </Panel>
       </Columns>
       <Columns count={{ xs: 1, md: 2 }} gap={1}>
@@ -153,7 +167,7 @@ export interface UsageView {
 /** Mount the dashboard into `el`. `onClose` runs when Esc is pressed inside it. */
 export function mountUsage(el: HTMLElement, onClose: () => void): UsageView {
   const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg-elev").trim() || "#111215";
-  const theme = imtermTheme(bg);
+  const theme = termiumTheme(bg);
   const term = new Terminal({
     fontFamily: '"JetBrains Mono Variable", "Cascadia Code", Consolas, monospace',
     fontSize: 12,

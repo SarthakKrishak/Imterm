@@ -21,17 +21,17 @@
   contain: layout paint;
   position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden;
   background: var(--term-bg); border-radius: var(--r-lg);
-  box-shadow: inset 0 0 0 1px var(--line);
+  box-shadow: var(--shadow-card);
   transition: box-shadow var(--dur);
 }
-.pane.focused { box-shadow: inset 0 0 0 1px var(--line-3); }
+.pane.focused { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, var(--line-3)), inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 12px 32px -20px rgba(0, 0, 0, 0.9); }
 /* Needs you: pulses three times, then holds a steady amber outline. An endless box-shadow pulse
    repainted the pane every frame for as long as the agent waited (~18% of a core, measured). */
 .pane.attention { box-shadow: inset 0 0 0 1px rgba(245, 165, 36, 0.55); animation: attention 1.6s ease-in-out 3; }
 .pane .term-container { transition: opacity var(--dur); }
 .pane.dim .term-container { opacity: 0.6; }
 
-.pane-header { flex-shrink: 0; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px 0 12px; font-size: var(--text-sm); }
+.pane-header { flex-shrink: 0; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 6px 0 12px; font-size: var(--text-sm); border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
 .pane-header .ph-name { flex-shrink: 0; font-weight: 500; color: var(--fg-3); transition: color var(--dur-fast); }
 .pane.focused .ph-name { color: var(--fg); }
 .pane-header .ph-task { flex: 0 1 auto; min-width: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-2); }
@@ -52,7 +52,7 @@
 .ph-progress.indet > span { width: 100% !important; opacity: 0.45; }
 
 .pane-body { position: relative; flex: 1; min-height: 0; }
-.term-container { position: absolute; inset: 2px 6px 6px 12px; }
+.term-container { position: absolute; inset: 6px 6px 6px 12px; }
 .term-host { width: 100%; height: 100%; }
 .term-host .xterm { height: 100%; }
 .xterm .xterm-viewport { background-color: transparent !important; }
@@ -70,10 +70,10 @@
 
 /* ── Empty space ────────────────────────────────────────────────────────── */
 
-.empty { flex: 1; overflow-y: auto; background: var(--term-bg); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--line); }
+.empty { flex: 1; overflow-y: auto; background: radial-gradient(1200px 400px at 50% -10%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%), var(--term-bg); border-radius: var(--r-lg); box-shadow: var(--shadow-card); }
 .empty-inner { max-width: 820px; margin: 0 auto; padding: 9vh 40px 48px; }
 .empty-eyebrow { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); color: var(--fg-3); }
-.empty h1 { margin-top: 10px; font-size: var(--text-2xl); font-weight: 600; letter-spacing: -0.025em; }
+.empty h1 { margin-top: 10px; font-size: 30px; font-weight: 650; letter-spacing: -0.03em; }
 .empty-meta { display: flex; align-items: center; gap: 14px; margin-top: 6px; color: var(--fg-3); font-size: var(--text-sm); }
 .empty-meta .mono { user-select: text; }
 .empty-meta .em-branch { display: inline-flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 11.5px; }
@@ -118,7 +118,7 @@
 
 /* ── Overview ───────────────────────────────────────────────────────────── */
 
-.overview { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; background: var(--bg-chrome); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--line); }
+.overview { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; background: var(--bg-chrome); border-radius: var(--r-lg); box-shadow: var(--shadow-card); }
 .ov-head { display: flex; align-items: center; gap: 14px; height: 52px; padding: 0 10px 0 20px; flex-shrink: 0; }
 .ov-title { font-size: var(--text-md); font-weight: 600; letter-spacing: -0.01em; }
 .ov-stats { color: var(--fg-3); font-size: var(--text-sm); }
@@ -130,7 +130,7 @@
   background: var(--term-bg); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--line-2);
   transition: box-shadow var(--dur-fast), transform var(--dur-fast);
 }
-.ov-card:hover { box-shadow: inset 0 0 0 1px var(--line-3); }
+.ov-card:hover { box-shadow: inset 0 0 0 1px var(--line-3), 0 10px 28px -18px rgba(0, 0, 0, 0.9); transform: translateY(-1px); }
 .ov-card.sel { box-shadow: inset 0 0 0 1px var(--accent-line), 0 0 0 3px var(--accent-soft); }
 .ov-card.state-needs_you { box-shadow: inset 0 0 0 1px rgba(245, 165, 36, 0.5); }
 .ovc-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px 10px; }

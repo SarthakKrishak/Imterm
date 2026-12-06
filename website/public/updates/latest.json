@@ -1,11 +1,11 @@
 {
-    "version":  "0.2.4",
-    "notes":  "- Pin your favourite spaces\n- Fold the sidebar\n- Much lighter while agents work\n- Clearer memory use",
-    "pub_date":  "2026-12-06T07:55:25Z",
+    "version":  "0.2.5",
+    "notes":  "- Imterm is now Termium\n- Watch agents write code\n- Run agents on local models\n- Pi and 10 more agents\n- A cleaner look\n- Fixes",
+    "pub_date":  "2026-12-06T11:37:19Z",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRa2h5aU5EUTQ4REZMN1BOSTdSbjBrZXlkNTZ2aCtIZ21wK3M4V2xNOFJtMmdISFpWTXF6aW4zUTQrc1NRSG53VHEybDhMbE9UL0ZjdllrMVR1R2oxWCtyUXdpZ2ZUOEFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTQzNzI1CWZpbGU6SW10ZXJtXzAuMi40X3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjIuNAprd0lrT21nSjFTM0lmVk14UW9PSkpGTWxPLzlRbnR3RnI2MTYvbnBxenlyVHlob1prZFUzaUI2TFB4bytpMnBraktmZVA5ZTEyV2lNSHYyUUQxWDREUT09Cg==",
-                                             "url":  "https://imterm.vercel.app/download/Imterm_0.2.4_x64-setup.exe"
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRa2h5aU5EUTQ4REJRTWNtcEk1UW1kSzZKNXhFVnMxTUtYTHF2TnVkcXdNY25DR2NqYXNWcUxGOTdWMmd6Znl3N0ZLZ1gwUUdXN0VUWjlSVGF4REJnTko5Mi83L0EwUWdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTU3MDM5CWZpbGU6VGVybWl1bV8wLjIuNV94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4yLjUKWTJlRm5iTURMY2MzYmY0RVVWVDVmS1E1WG5UYW5hQmNPZkZQRVJQUXg0ZFBQRUx3N0tVU1dIbDhLWjFHWk1hNlpPL2FWV0FDOXNxSmZSbHlpTENoQ0E9PQo=",
+                                             "url":  "https://imterm.vercel.app/download/Termium_0.2.5_x64-setup.exe"
                                          }
                   }
 }

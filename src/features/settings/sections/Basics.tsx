@@ -44,7 +44,7 @@ export function Appearance() {
         </Group>
       ))}
       <Group title="Terminal text">
-        <Row label="Font family" desc="JetBrains Mono ships with Imterm. Any installed monospace font works.">
+        <Row label="Font family" desc="JetBrains Mono ships with Termium. Any installed monospace font works.">
           <input className="input w-lg" value={s.fontFamily} spellCheck={false} onChange={(e) => u({ fontFamily: e.target.value })} />
         </Row>
         <Row label="Font size" desc="Ctrl+= and Ctrl+- change it from anywhere; Ctrl+0 resets"><NumberField k="fontSize" min={8} max={32} step={0.5} /></Row>
@@ -95,7 +95,7 @@ export function Notifications() {
       <Group footer="Nothing fires for the agent you're already looking at.">
         <Row label="Desktop notifications" desc="A Windows notification when an agent needs input or finishes"><Toggle k="notifications" label="Desktop notifications" /></Row>
       </Group>
-      <Group title="Sound" footer="Plays even while Imterm is minimized or behind other windows, so you can step away and still hear when work is done.">
+      <Group title="Sound" footer="Plays even while Termium is minimized or behind other windows, so you can step away and still hear when work is done.">
         <Row label="Play a sound" desc="A rising two-note chime when an agent needs you, a soft chord when it finishes"><Toggle k="notifySound" label="Play a sound" /></Row>
         <Row label="Volume">
           <input
