@@ -1,6 +1,6 @@
 [package]
 name = "termium"
-version = "0.2.5"
+version = "0.2.6"
 description = "Termium — a Windows-native terminal for AI coding agents"
 authors = ["Termium contributors"]
 edition = "2021"

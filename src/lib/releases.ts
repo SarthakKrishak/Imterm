@@ -13,6 +13,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.2.6",
+    date: "December 2026",
+    items: [
+      { title: "File icons in the Code view", text: "Files in the tree, tabs and Go to file (Ctrl+P) now have an icon for their type, coloured by language, so you can tell them apart at a glance." },
+      { title: "A text cursor in the editor", text: "The pointer turns into a text cursor over the Code view's editor, so it's clear where you can click and type." },
+      { title: "A clearer first-run setup", text: "Setup now shows its steps down the side, so you can jump between them. It also shows which agents are ready, which you can install, and the shells it found." },
+      { title: "A new What's new", text: "This window got a redesign: an icon for each change, a heading for each version you missed, and a link to the full release notes." },
+    ],
+  },
+  {
     version: "0.2.5",
     date: "December 2026",
     items: [

@@ -1,11 +1,11 @@
 {
-    "version":  "0.2.5",
-    "notes":  "- Imterm is now Termium\n- Watch agents write code\n- Run agents on local models\n- Pi and 10 more agents\n- A cleaner look\n- Fixes",
-    "pub_date":  "2026-12-06T11:37:19Z",
+    "version":  "0.2.6",
+    "notes":  "- File icons in the Code view\n- A text cursor in the editor\n- A clearer first-run setup\n- A new What\u0027s new",
+    "pub_date":  "2026-12-06T12:26:49Z",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRa2h5aU5EUTQ4REJRTWNtcEk1UW1kSzZKNXhFVnMxTUtYTHF2TnVkcXdNY25DR2NqYXNWcUxGOTdWMmd6Znl3N0ZLZ1gwUUdXN0VUWjlSVGF4REJnTko5Mi83L0EwUWdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTU3MDM5CWZpbGU6VGVybWl1bV8wLjIuNV94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4yLjUKWTJlRm5iTURMY2MzYmY0RVVWVDVmS1E1WG5UYW5hQmNPZkZQRVJQUXg0ZFBQRUx3N0tVU1dIbDhLWjFHWk1hNlpPL2FWV0FDOXNxSmZSbHlpTENoQ0E9PQo=",
-                                             "url":  "https://imterm.vercel.app/download/Termium_0.2.5_x64-setup.exe"
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRa2h5aU5EUTQ4REVtS3VkdWRZTTh0TEhwbW4xeVdaOGdPMS9TZUhVaWFzOGp3UkE4NmVweEdNQXJuY0hDM1hGcWRiYURId2c3czR4elVYWUtiNHlWcHg1bmxKZmNGOFE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTYwMDA5CWZpbGU6VGVybWl1bV8wLjIuNl94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4yLjYKalFybzFoejR2L0d5UmV6QmQzSzIwTUl3V0h5V0R4REJpTzVUKzhFMjZCTWUzRUExWXVEMzhDZmNHQktsVkp1dnFBT0FXL1YwZ2JSclFFWXVnY3FyQ0E9PQo=",
+                                             "url":  "https://imterm.vercel.app/download/Termium_0.2.6_x64-setup.exe"
                                          }
                   }
 }
