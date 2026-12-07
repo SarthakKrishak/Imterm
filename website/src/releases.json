@@ -1,5 +1,23 @@
 [
   {
+    "version": "0.2.8",
+    "date": "December 2026",
+    "items": [
+      {
+        "title": "A smoother working spinner",
+        "text": "The ring next to a working agent now turns evenly, even while a pane is printing a lot of output, and slows down while Termium is in the background."
+      },
+      {
+        "title": "Less memory in the background",
+        "text": "Terminals in tabs you aren't looking at, and every terminal while Termium is minimised, give their graphics memory back. They get it again the moment you look at them."
+      },
+      {
+        "title": "Fix: the new icon everywhere",
+        "text": "Some places in Windows, such as the Start menu, search and taskbar, could keep showing Termium's old icon after an update. Installing an update now refreshes them."
+      }
+    ]
+  },
+  {
     "version": "0.2.7",
     "date": "December 2026",
     "items": [
