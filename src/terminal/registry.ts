@@ -182,13 +182,13 @@ export const setFocusHandler = (f: (paneId: string) => void) => { useFocus = f; 
 let contextMenuHandler: (ev: MouseEvent, paneId: string) => void = () => {};
 export const setContextMenuHandler = (f: (ev: MouseEvent, paneId: string) => void) => { contextMenuHandler = f; };
 
-// WebGL contexts are scarce (Chromium allows ~16 per page) and slow to create (a new
-// context plus a glyph atlas costs a frame or two). Hidden panes keep theirs in a small
-// LRU, so switching back to a recent tab or space shows it instantly; the least recently
-// shown hidden pane gives its context up once the pool is full. Each context holds its
-// canvas buffers and glyph atlas in WebView2's GPU process, which grew by tens of MB per
-// pane, so only a few hidden panes keep theirs; visible panes always have one.
-const MAX_HIDDEN_GL = 3;
+// WebGL is what keeps heavy output fast, but each context costs WebView2's GPU process about
+// 50 MB (canvas buffers and the glyph atlas, measured), and that was most of the "Interface"
+// memory in the usage dashboard. So only the panes on screen have one: a pane gives its
+// context up when it's hidden (another tab or space) and gets a fresh one when it's shown
+// again, which takes about 28 ms (measured), under two frames. While Termium is minimised no
+// pane is on screen, so every context is released (see the visibility listener below).
+const MAX_HIDDEN_GL = 0;
 const glOrder: Entry[] = []; // most recently shown last
 
 function touchGl(e: Entry) {
@@ -228,6 +228,17 @@ function disableWebgl(e: Entry) {
   e.webgl = null;
 }
 
+// Minimised, the webview is hidden (src-tauri/src/memory.rs) and nothing is drawn: release every
+// WebGL context, and give the panes on screen fresh ones when Termium is shown again. Output that
+// arrived meanwhile is in xterm's buffer and drawn by the first frame.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    for (const e of entries.values()) disableWebgl(e);
+  } else {
+    for (const e of entries.values()) if (e.container) enableWebgl(e);
+  }
+});
+
 /** Mount a pane's terminal into a container element (called by TerminalView). */
 export function attach(paneId: string, container: HTMLElement) {
   const e = ensure(paneId);
@@ -250,9 +261,10 @@ export function detach(paneId: string) {
   if (!e) return;
   e.ro?.disconnect();
   e.ro = null;
-  // The WebGL context stays (see touchGl): xterm pauses rendering while it's off-screen.
   if (e.host.parentElement) e.host.parentElement.removeChild(e.host);
   e.container = null;
+  // Hidden panes keep no WebGL context (see MAX_HIDDEN_GL); give it up now, not at the next attach.
+  if (MAX_HIDDEN_GL === 0) disableWebgl(e);
 }
 
 function scheduleFit(e: Entry) {

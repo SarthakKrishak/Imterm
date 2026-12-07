@@ -15,7 +15,6 @@ import { evaluate, forgetPane, isPathLikeTitle, isWatched, markVisibleSeen, repo
 import { handleKey } from "@/app/keys";
 import { flushClips, loadClips, recordTermiumCopy, startClipboardWatch } from "@/lib/clip";
 import { flushSnippets, loadSnippets } from "@/lib/snippets";
-import { startMotion } from "@/lib/motion";
 import type { LayoutNode, OpenRequest, PaneInfo, Provider, Settings, Space, Tab } from "@/types";
 
 // ── profiles ───────────────────────────────────────────────────────────────
@@ -789,7 +788,6 @@ export async function boot() {
   else void import("@/lib/updates").then((u) => u.maybeShowWhatsNew());
   void import("@/lib/updates").then((u) => u.startUpdateChecks());
   startDetection();
-  startMotion();
   void import("@/lib/agentusage").then((m) => m.startAgentUsage());
   setInterval(pollGit, 5000);
   setInterval(saveSessionNow, 15000);

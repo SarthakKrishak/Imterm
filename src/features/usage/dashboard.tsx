@@ -16,7 +16,7 @@ const MB = 1024 ** 2;
 export const fmtBytes = (b: number) => (b >= GB ? `${(b / GB).toFixed(b >= 10 * GB ? 0 : 1)} GB` : `${Math.round(b / MB)} MB`);
 export const fmtPct = (v: number) => (v < 10 ? `${v.toFixed(1)}%` : `${Math.round(v)}%`);
 
-/** Glyph's dark theme in Termium's colours: indigo accent, blue → green → indigo gradient. */
+/** Glyph's dark theme in Termium's graphite colours: near-white accent, blue → green → white gradient. */
 export function termiumTheme(background: string) {
   return createTheme(darkTheme, {
     name: "termium",
@@ -26,7 +26,7 @@ export function termiumTheme(background: string) {
       muted: "#a3a3ad",
       subtle: "#5c5c66",
       accent: "#e6e6e6",
-      accentMuted: "#262f17",
+      accentMuted: "#26272c",
       info: "#5b9dff",
       success: "#3ecf8e",
       warning: "#f0844c",

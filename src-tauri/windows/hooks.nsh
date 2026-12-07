@@ -54,4 +54,18 @@ SetFont "Segoe UI" 9
     !insertmacro SetLnkAppUserModelId "$SMPROGRAMS\${PRODUCTNAME}\${PRODUCTNAME}.lnk"
   !endif
   termium_sm_done:
+
+  ; Windows caches app icons by file path, and an update keeps the path: without this, the Start
+  ; menu, search, taskbar pins and notifications keep showing the icon of the old version.
+  ; Tell the shell icons changed (SHCNE_ASSOCCHANGED, flushed), then rebuild the icon cache.
+  ; The installer is 32-bit: Sysnative reaches the 64-bit System32 (a plain System32 path would be
+  ; redirected to SysWOW64). Exec doesn't wait, so the installer never hangs on it.
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0x1000, i 0, i 0)'
+  IfFileExists "$WINDIR\Sysnative\ie4uinit.exe" 0 termium_ie4_32
+    Exec '"$WINDIR\Sysnative\ie4uinit.exe" -show'
+    Goto termium_ie4_done
+  termium_ie4_32:
+  IfFileExists "$WINDIR\System32\ie4uinit.exe" 0 termium_ie4_done
+    Exec '"$WINDIR\System32\ie4uinit.exe" -show'
+  termium_ie4_done:
 !macroend
