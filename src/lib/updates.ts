@@ -1,5 +1,6 @@
-// Updates. Release builds check https://imterm.vercel.app/updates/latest.json (configured in
-// tauri.conf.json) a little after launch and every 6 hours. An update is offered, never forced:
+// Updates. Release builds check https://termium.imaginum.in/updates/latest.json, falling back to
+// the old https://imterm.vercel.app address (both in tauri.conf.json), a little after launch and
+// every 6 hours. An update is offered, never forced:
 // the status bar shows "Update to x.y" and the user decides when. Installing downloads and
 // verifies the signed installer first; only then are sessions saved and ended, and the installer
 // runs (it closes Termium and starts the new version, where agents resume).

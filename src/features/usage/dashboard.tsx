@@ -20,19 +20,19 @@ export const fmtPct = (v: number) => (v < 10 ? `${v.toFixed(1)}%` : `${Math.roun
 export function termiumTheme(background: string) {
   return createTheme(darkTheme, {
     name: "termium",
-    gradient: ["#5b9dff", "#3ecf8e", "#8f97ff"],
+    gradient: ["#6ea8ff", "#4cc38a", "#e6e6e6"],
     colors: {
       fg: "#ededf0",
       muted: "#a3a3ad",
       subtle: "#5c5c66",
-      accent: "#8f97ff",
+      accent: "#e6e6e6",
       accentMuted: "#262f17",
       info: "#5b9dff",
       success: "#3ecf8e",
-      warning: "#f5a524",
+      warning: "#f0844c",
       danger: "#f26b70",
       border: "#2c2d33",
-      borderFocus: "#8f97ff",
+      borderFocus: "#e6e6e6",
       selection: "#23252c",
       background,
       surface: "#16171b",
@@ -176,7 +176,7 @@ export function mountUsage(el: HTMLElement, onClose: () => void): UsageView {
     cursorBlink: false,
     cursorInactiveStyle: "none",
     customGlyphs: true,
-    theme: { background: bg, foreground: "#ededf0", cursor: bg, cursorAccent: bg, selectionBackground: "#8f97ff33" },
+    theme: { background: bg, foreground: "#ededf0", cursor: bg, cursorAccent: bg, selectionBackground: "#ffffff26" },
   });
   const fit = new FitAddon();
   term.loadAddon(fit);

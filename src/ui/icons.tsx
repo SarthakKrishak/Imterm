@@ -2,6 +2,7 @@
 // Every mark is drawn directly at its size: no tiles, no boxes behind icons.
 // Agent marks are original, simple glyphs (not vendor logos), coloured per agent.
 
+import { useId } from "react";
 import { Folder } from "lucide-react";
 import { SPACE_COLORS } from "@/lib/util";
 
@@ -139,14 +140,30 @@ export function SpaceDot({ color, size = 8 }: { color: number; size?: number }) 
 }
 
 /** Termium logo: a prompt chevron, then an "i" drawn as a block cursor. */
+/**
+ * The Termium mark (the same drawing as src-tauri/icons/source.svg): a "T" whose stem is a
+ * terminal's block cursor, with the orange light that means an agent needs you, on a graphite
+ * tile. Gradient ids are per instance, so several marks on one screen don't share them.
+ */
 export function Logo({ size = 18 }: { size?: number }) {
+  const id = useId().replace(/:/g, "");
+  const u = (n: string) => `url(#${id}-${n})`;
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-label="Termium">
-      <rect width="64" height="64" rx="15" fill="#4F5AF2" />
-      <path d="M16.5 21.5 28 32 16.5 42.5" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-      <rect x="38.8" y="14" width="7.4" height="31" rx="2" fill="#fff" />
-      <rect x="33" y="22.4" width="19" height="6.4" rx="2" fill="#fff" />
-      <rect x="38.8" y="38.6" width="13.4" height="6.4" rx="2" fill="#fff" />
+    <svg width={size} height={size} viewBox="0 0 64 64" role="img" aria-label="Termium">
+      <defs>
+        <linearGradient id={`${id}-tile`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#303035" /><stop offset="1" stopColor="#0b0b0d" /></linearGradient>
+        <linearGradient id={`${id}-sheen`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".14" /><stop offset=".45" stopColor="#fff" stopOpacity="0" /></linearGradient>
+        <linearGradient id={`${id}-glyph`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" /><stop offset="1" stopColor="#c8c8d0" /></linearGradient>
+        <linearGradient id={`${id}-ember`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffb582" /><stop offset="1" stopColor="#ee5a22" /></linearGradient>
+        <radialGradient id={`${id}-glow`}><stop offset="0" stopColor="#ff7a3d" stopOpacity=".45" /><stop offset="1" stopColor="#ff7a3d" stopOpacity="0" /></radialGradient>
+      </defs>
+      <rect width="64" height="64" rx="15" fill={u("tile")} />
+      <rect width="64" height="64" rx="15" fill={u("sheen")} />
+      <rect x=".75" y=".75" width="62.5" height="62.5" rx="14.25" fill="none" stroke="#fff" strokeOpacity=".14" strokeWidth="1.5" />
+      <rect x="13.5" y="17" width="26.5" height="7.5" rx="3.75" fill={u("glyph")} />
+      <rect x="21" y="28" width="11.5" height="20.5" rx="3" fill={u("glyph")} />
+      <circle cx="46.5" cy="20.75" r="9" fill={u("glow")} />
+      <circle cx="46.5" cy="20.75" r="4.6" fill={u("ember")} />
     </svg>
   );
 }

@@ -280,7 +280,7 @@ reg.onInstallFinished((paneId, agentId, ok) => {
     return;
   }
   installsDone.add(paneId);
-  reg.writeNote(paneId, `\r\n\x1b[1;38;5;105m[Press Enter to start ${name}.]\x1b[0m\r\n`);
+  reg.writeNote(paneId, `\r\n\x1b[1;38;5;209m[Press Enter to start ${name}.]\x1b[0m\r\n`);
   toast(`${name} is installed — Press Enter in its tab to start it.`, "success");
   reloadProfiles().catch(() => {});
 });
@@ -742,8 +742,11 @@ export async function boot() {
   }
   // v3 = the new visual identity: everyone moves to the new default theme once.
   if (savedSettings && (saved.settingsVersion ?? 1) < 3) delete saved.theme;
-  const settings = { ...DEFAULT_SETTINGS, ...saved, settingsVersion: 3 } as Settings;
-  if (savedSettings && (savedSettings as { settingsVersion?: number }).settingsVersion !== 3) api.saveJson("settings", settings).catch(() => {});
+  // v4 = the graphite redesign: whoever still has the previous default moves to the new one.
+  // A theme someone picked themselves is kept.
+  if (savedSettings && (saved.settingsVersion ?? 1) < 4 && saved.theme === "termium-ink") delete saved.theme;
+  const settings = { ...DEFAULT_SETTINGS, ...saved, settingsVersion: 4 } as Settings;
+  if (savedSettings && (savedSettings as { settingsVersion?: number }).settingsVersion !== 4) api.saveJson("settings", settings).catch(() => {});
   const info = await api.appInfo().catch(() => null);
   set({ home, osBuild, settings, profile: info?.profile ?? null });
   reg.applySettings();
@@ -754,7 +757,16 @@ export async function boot() {
   reg.setContextMenuHandler(paneContextMenu);
 
   const launchReq = await api.takeLaunchRequest().catch(() => null);
-  const restored = settings.restoreSession && session ? restoreSession(session) : false;
+  // A session file this build can't read (damaged, or from a different version) must not stop
+  // Termium from starting: it would fail the same way on every launch. Start fresh instead.
+  let restored = false;
+  try {
+    restored = settings.restoreSession && session ? restoreSession(session) : false;
+  } catch (e) {
+    console.error("couldn't restore the session", e);
+    set({ spaces: [], tabs: [], panes: {}, focusedPaneId: null });
+    toast("Your last session couldn't be restored, so Termium started fresh.", "error");
+  }
   if (!restored) {
     const sp = addSpace(home, "Home");
     set({ ready: true });

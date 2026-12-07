@@ -28,6 +28,10 @@ const t = (id: string, name: string, bg: string, fg: string, cursor: string, sel
 
 // Community palettes are MIT/permissively licensed colour schemes, credited by name.
 export const THEMES: TermiumTheme[] = [
+  // The default since 0.2.7: neutral graphite, no tint, so agents' own colours read true.
+  t("termium-graphite", "Termium Graphite", "#161616", "#e4e4e4", "#e4e4e4", "#ffffff26",
+    ["#262626", "#f26d6d", "#8fd17a", "#f0c674", "#73a7ff", "#c19bf5", "#62d0d8", "#c8c8c8"],
+    ["#5e5e5e", "#ff8f8f", "#a9e396", "#ffd88f", "#94bdff", "#d4b6ff", "#86e1e7", "#ffffff"]),
   t("termium-ink", "Termium Ink", "#0e1014", "#e3e6ea", "#8f97ff", "#8f97ff30",
     ["#1c1f26", "#ff6b6b", "#b5e853", "#ffcb6b", "#6ab0ff", "#c792ea", "#5ccfe6", "#c8ccd4"],
     ["#5c6370", "#ff8a8a", "#c9f07a", "#ffd98c", "#8ec5ff", "#d7a8f5", "#82defa", "#ffffff"]),
@@ -85,7 +89,7 @@ export const THEMES: TermiumTheme[] = [
     ["#002b36", "#cb4b16", "#586e75", "#657b83", "#839496", "#6c71c4", "#93a1a1", "#fdf6e3"], { light: true, by: "Ethan Schoonover" }),
 ];
 
-export const DEFAULT_THEME = "termium-ink";
+export const DEFAULT_THEME = "termium-graphite";
 export const themeById = (id: string) => THEMES.find((x) => x.id === id) ?? THEMES[0];
 
 // ── Chrome tinting ─────────────────────────────────────────────────────────
@@ -107,8 +111,9 @@ export function applyChrome(theme: TermiumTheme) {
   const bg = theme.light ? "#0e1014" : (theme.term.background as string);
   const set = (k: string, v: string) => root.setProperty(k, v);
   set("--term-bg", theme.term.background as string);
-  // Window chrome sits darker than the terminal; cards and menus a touch lighter.
-  set("--bg-chrome", mix(bg, "#000000", 0.46));
+  // Window chrome (title bar, rail, sidebar) sits darker than the terminal; cards and menus a
+  // touch lighter.
+  set("--bg-chrome", mix(bg, "#000000", 0.4));
   set("--bg-content", mix(bg, "#000000", 0.52));
   set("--bg-elev", mix(bg, "#ffffff", 0.028));
   set("--bg-input", mix(bg, "#000000", 0.28));

@@ -205,26 +205,25 @@ struct KnownAgent {
 /// Every agent Termium knows. Install hints are the vendors' own Windows commands; the one-click
 /// installs (install.rs) use the same sources.
 const KNOWN_AGENTS: &[KnownAgent] = &[
-    KnownAgent { id: "claude", name: "Claude Code", bins: &["claude"], args: "", install: "irm https://claude.ai/install.ps1 | iex", resume: Some("--continue"), dirs: &[r"%USERPROFILE%.localin"] },
+    KnownAgent { id: "claude", name: "Claude Code", bins: &["claude"], args: "", install: "irm https://claude.ai/install.ps1 | iex", resume: Some("--continue"), dirs: &[r"%USERPROFILE%\.local\bin"] },
     KnownAgent { id: "codex", name: "Codex", bins: &["codex"], args: "", install: "npm install -g @openai/codex", resume: Some("resume --last"), dirs: &[] },
     KnownAgent { id: "gemini", name: "Gemini CLI", bins: &["gemini"], args: "", install: "npm install -g @google/gemini-cli", resume: None, dirs: &[] },
-    KnownAgent { id: "antigravity", name: "Antigravity", bins: &["antigravity", "agy"], args: "", install: "irm https://antigravity.google/cli/install.ps1 | iex", resume: None, dirs: &[r"%LOCALAPPDATA%agyin"] },
+    KnownAgent { id: "antigravity", name: "Antigravity", bins: &["antigravity", "agy"], args: "", install: "irm https://antigravity.google/cli/install.ps1 | iex", resume: None, dirs: &[r"%LOCALAPPDATA%\agy\bin"] },
     KnownAgent { id: "opencode", name: "OpenCode", bins: &["opencode"], args: "", install: "npm install -g opencode-ai", resume: Some("--continue"), dirs: &[] },
     KnownAgent { id: "copilot", name: "Copilot CLI", bins: &["copilot"], args: "", install: "winget install --id GitHub.Copilot --exact", resume: None, dirs: &[] },
-    KnownAgent { id: "cursor", name: "Cursor Agent", bins: &["cursor-agent"], args: "", install: "irm 'https://cursor.com/install?win32=true' | iex", resume: None, dirs: &[r"%LOCALAPPDATA%cursor-agent"] },
+    KnownAgent { id: "cursor", name: "Cursor Agent", bins: &["cursor-agent"], args: "", install: "irm 'https://cursor.com/install?win32=true' | iex", resume: None, dirs: &[r"%LOCALAPPDATA%\cursor-agent"] },
     KnownAgent { id: "qwen", name: "Qwen Code", bins: &["qwen"], args: "", install: "npm install -g @qwen-code/qwen-code@latest", resume: None, dirs: &[] },
-    KnownAgent { id: "pi", name: "Pi", bins: &["pi"], args: "", install: "powershell -c \"irm https://pi.dev/install.ps1 | iex\"", resume: Some("--continue"), dirs: &[r"%APPDATA%
-pm"] },
+    KnownAgent { id: "pi", name: "Pi", bins: &["pi"], args: "", install: "powershell -c \"irm https://pi.dev/install.ps1 | iex\"", resume: Some("--continue"), dirs: &[r"%APPDATA%\npm"] },
     KnownAgent { id: "amp", name: "Amp", bins: &["amp"], args: "", install: "npm install -g @sourcegraph/amp", resume: None, dirs: &[] },
-    KnownAgent { id: "droid", name: "Droid", bins: &["droid"], args: "", install: "irm https://app.factory.ai/cli/windows | iex", resume: None, dirs: &[r"%USERPROFILE%in", r"%USERPROFILE%.factoryin"] },
-    KnownAgent { id: "kimi", name: "Kimi Code", bins: &["kimi"], args: "", install: "irm https://code.kimi.com/kimi-code/install.ps1 | iex", resume: None, dirs: &[r"%USERPROFILE%.localin"] },
-    KnownAgent { id: "kiro", name: "Kiro CLI", bins: &["kiro-cli"], args: "", install: "irm 'https://cli.kiro.dev/install.ps1' | iex", resume: None, dirs: &[r"%USERPROFILE%.localin"] },
+    KnownAgent { id: "droid", name: "Droid", bins: &["droid"], args: "", install: "irm https://app.factory.ai/cli/windows | iex", resume: None, dirs: &[r"%USERPROFILE%\bin", r"%USERPROFILE%\.factory\bin"] },
+    KnownAgent { id: "kimi", name: "Kimi Code", bins: &["kimi"], args: "", install: "irm https://code.kimi.com/kimi-code/install.ps1 | iex", resume: None, dirs: &[r"%USERPROFILE%\.local\bin"] },
+    KnownAgent { id: "kiro", name: "Kiro CLI", bins: &["kiro-cli"], args: "", install: "irm 'https://cli.kiro.dev/install.ps1' | iex", resume: None, dirs: &[r"%USERPROFILE%\.local\bin"] },
     KnownAgent { id: "cline", name: "Cline", bins: &["cline"], args: "", install: "npm install -g cline", resume: None, dirs: &[] },
     KnownAgent { id: "kilo", name: "Kilo Code", bins: &["kilo"], args: "", install: "npm install -g @kilocode/cli", resume: None, dirs: &[] },
     KnownAgent { id: "auggie", name: "Auggie", bins: &["auggie"], args: "", install: "npm install -g @augmentcode/auggie", resume: None, dirs: &[] },
     KnownAgent { id: "crush", name: "Crush", bins: &["crush"], args: "", install: "winget install --id charmbracelet.crush --exact", resume: None, dirs: &[] },
-    KnownAgent { id: "aider", name: "Aider", bins: &["aider"], args: "", install: "powershell -ExecutionPolicy ByPass -c \"irm https://aider.chat/install.ps1 | iex\"", resume: None, dirs: &[r"%USERPROFILE%.localin"] },
-    KnownAgent { id: "ollama", name: "Ollama (local models)", bins: &["ollama"], args: "launch", install: "irm https://ollama.com/install.ps1 | iex", resume: None, dirs: &[r"%LOCALAPPDATA%ProgramsOllama"] },
+    KnownAgent { id: "aider", name: "Aider", bins: &["aider"], args: "", install: "powershell -ExecutionPolicy ByPass -c \"irm https://aider.chat/install.ps1 | iex\"", resume: None, dirs: &[r"%USERPROFILE%\.local\bin"] },
+    KnownAgent { id: "ollama", name: "Ollama (local models)", bins: &["ollama"], args: "launch", install: "irm https://ollama.com/install.ps1 | iex", resume: None, dirs: &[r"%LOCALAPPDATA%\Programs\Ollama"] },
 ];
 
 /// An agent's command: on PATH, or in a folder its installer is known to use.
@@ -335,9 +334,19 @@ pub struct Launch {
     pub cwd: Option<String>,
 }
 
-/// Escape a string for a single-quoted PowerShell literal.
-fn ps_quote(s: &str) -> String {
-    format!("'{}'", s.replace('\'', "''"))
+/// Escape a string for a single-quoted PowerShell literal. PowerShell also ends such a string at
+/// the curly quotes ‘ ’ ‚ ‛, so those are doubled like '.
+pub fn ps_quote(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('\'');
+    for c in s.chars() {
+        if matches!(c, '\'' | '\u{2018}' | '\u{2019}' | '\u{201A}' | '\u{201B}') {
+            out.push(c);
+        }
+        out.push(c);
+    }
+    out.push('\'');
+    out
 }
 
 pub fn build_launch(
@@ -408,4 +417,39 @@ pub fn build_launch(
         _ => {}
     }
     Ok(l)
+}
+
+/// An install folder as written in the tables above: `%VAR%\folder…`, no control characters.
+#[cfg(test)]
+pub fn well_formed_dir(d: &str) -> bool {
+    let Some(rest) = d.strip_prefix('%') else { return false };
+    let Some((var, path)) = rest.split_once('%') else { return false };
+    !var.is_empty()
+        && var.chars().all(|c| c.is_ascii_uppercase() || c == '_')
+        && path.starts_with('\\')
+        && path.len() > 1
+        && !path.chars().any(|c| c.is_control())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn agent_folders_are_real_paths() {
+        for a in KNOWN_AGENTS {
+            for d in a.dirs {
+                assert!(well_formed_dir(d), "{}: bad folder {d:?}", a.id);
+            }
+        }
+        assert!(well_formed_dir(r"%USERPROFILE%\.local\bin"));
+        assert!(!well_formed_dir("%USERPROFILE%.local\u{8}in"));
+        assert!(!well_formed_dir("%APPDATA%\npm"));
+    }
+
+    #[test]
+    fn powershell_quoting_covers_curly_quotes() {
+        assert_eq!(ps_quote("it's"), "'it''s'");
+        assert_eq!(ps_quote("x\u{2019};calc;\u{2019}"), "'x\u{2019}\u{2019};calc;\u{2019}\u{2019}'");
+    }
 }

@@ -5,9 +5,11 @@ import { useStore, setUi, DEFAULT_SETTINGS, toast } from "@/state/store";
 import * as A from "@/state/actions";
 import { api } from "@/lib/api";
 import { clearClips } from "@/lib/clip";
+import { openMaker, sendFeedback } from "@/lib/feedback";
 import { BINDINGS } from "@/app/keys";
 import type { MenuStatus } from "@/types";
 import { Button, Kbd, Switch } from "@/ui/primitives";
+import { Logo } from "@/ui/icons";
 import { Group, Header, NumberField, Row, Toggle } from "../controls";
 
 export function ClipboardSettings() {
@@ -125,6 +127,15 @@ export function About() {
   return (
     <>
       <Header title="About Termium" desc="A Windows-native terminal for running AI coding agents." />
+      <div className="about-brand">
+        <span className="about-dots" aria-hidden />
+        <Logo size={52} />
+        <div className="about-brand-text">
+          <div className="about-name">Termium</div>
+          <div className="about-tag">The terminal for coding agents</div>
+        </div>
+        <span className="about-ver mono">v{info?.version ?? "…"}</span>
+      </div>
       <Group>
         <Row label="Version" desc="Termium checks for updates in the background and asks before installing.">
           <span className="mono">{info?.version ?? "…"}</span>
@@ -138,6 +149,15 @@ export function About() {
       <Group title="Troubleshooting">
         <Row label="Check setup" desc="Agents, shells, git, the console layer and Windows integrations, with a fix for anything that's off.">
           <Button size="sm" onClick={() => setUi({ diagnostics: true, settings: false })}>Run diagnostics</Button>
+        </Row>
+      </Group>
+      <Group title="Feedback" footer="Opens a GitHub issue in your browser with your Termium version filled in. Nothing else from this PC is included.">
+        <Row label="Something broken or missing?" desc="Bug reports and ideas go straight to the maker, and get fixed fast.">
+          <Button size="sm" onClick={() => void sendFeedback("bug")}>Report a bug</Button>
+          <Button size="sm" onClick={() => void sendFeedback("idea")}>Suggest a feature</Button>
+        </Row>
+        <Row label="Talk to the maker" desc="Questions, praise or a quick note on X.">
+          <Button size="sm" onClick={openMaker}>Open X</Button>
         </Row>
       </Group>
       <Group title="Reset">

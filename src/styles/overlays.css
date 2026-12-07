@@ -131,20 +131,19 @@
 .wn-hero {
   position: relative; flex-shrink: 0; padding: 26px 28px 22px; overflow: hidden;
   border-bottom: 1px solid var(--line);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 9%, var(--bg-elev)) 0%, var(--bg-elev) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, transparent 100%), var(--bg-elev);
 }
+/* The dot texture of the app's empty spaces, gathered in the top-right corner. */
 .wn-hero-art {
   position: absolute; inset: 0; pointer-events: none;
-  background:
-    radial-gradient(60% 120% at 100% 0%, color-mix(in srgb, var(--accent-2) 22%, transparent), transparent 70%),
-    radial-gradient(40% 90% at 0% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.34) 1px, transparent 1.3px);
+  background-size: 6px 6px;
+  mask-image: radial-gradient(55% 110% at 100% 0%, #000 0%, transparent 72%);
 }
+/* and the orange light of the mark, faint */
 .wn-hero-art::after {
   content: ""; position: absolute; inset: 0;
-  background-image: linear-gradient(var(--line-2) 1px, transparent 1px), linear-gradient(90deg, var(--line-2) 1px, transparent 1px);
-  background-size: 22px 22px;
-  mask-image: radial-gradient(70% 100% at 85% 0%, #000 0%, transparent 75%);
-  opacity: 0.55;
+  background: radial-gradient(30% 70% at 100% 0%, rgba(240, 132, 76, 0.1), transparent 70%);
 }
 .wn-hero > :not(.wn-hero-art) { position: relative; }
 .wn-close { position: absolute !important; top: 14px; right: 14px; }

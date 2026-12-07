@@ -17,7 +17,7 @@ const STEPS = [
   { label: "Appearance", desc: "Pick a theme" },
   { label: "Integrations", desc: "Windows and OpenRouter" },
 ] as const;
-const FEATURED = ["termium-ink", "tokyo-night", "catppuccin-mocha", "dracula", "github-dark", "rose-pine", "kanagawa", "gruvbox-dark", "catppuccin-latte"];
+const FEATURED = ["termium-graphite", "termium-ink", "tokyo-night", "catppuccin-mocha", "dracula", "github-dark", "rose-pine", "kanagawa", "gruvbox-dark", "catppuccin-latte"];
 
 /** First-run setup: what's installed, how it looks, how it plugs into Windows. */
 export function Onboarding() {

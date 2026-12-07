@@ -255,8 +255,16 @@ pub fn git_worktree_add(repo: &str, branch: &str) -> Result<String, String> {
 
 // ── Checkpoints ────────────────────────────────────────────────────────────
 // A checkpoint is a commit of the whole working tree (tracked + untracked, honouring
-// .gitignore) built with a temporary index, so your staging area is never touched,
-// stored under refs/termium/checkpoints/<ms>. It doesn't appear in `git log` or on any branch.
+// .gitignore) built with a temporary index, so your staging area is never touched. It doesn't
+// appear in `git log` or on any branch, and it isn't pushed (only branches and tags are, unless
+// you push with --mirror).
+//
+// Where they live: refs/termium/checkpoints/<ms> for the main working tree, and
+// refs/termium/worktrees/<name>/checkpoints/<ms> for each linked worktree (an agent's own branch
+// and folder), so a worktree's checkpoints never show up, or get restored, in another. These
+// are ordinary shared refs on purpose: git's per-worktree refs (refs/worktree/…) would be
+// tidier, but `git gc` run from another working tree prunes the commits only they point at
+// (seen with git 2.39), which would silently destroy checkpoints.
 
 fn git_env(dir: &str, args: &[&str], env: &[(&str, &str)]) -> Result<String, String> {
     let mut c = git_cmd(dir);
@@ -281,7 +289,7 @@ fn check_sha(sha: &str) -> Result<(), String> {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Checkpoint {
     pub id: String,
@@ -290,31 +298,67 @@ pub struct Checkpoint {
     pub at: u64,
 }
 
-/// Returns None when the working tree is identical to the last checkpoint/HEAD and `force` is false.
+const MAIN_NS: &str = "refs/termium/checkpoints";
+/// Checkpoints made before the rename to Termium (main working tree only).
+const OLD_NS: &str = "refs/imterm/checkpoints";
+
+/// A worktree's name as git keeps it (the folder under .git/worktrees), made safe for a ref.
+fn safe_ref_part(s: &str) -> String {
+    let t: String = s.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '-' }).collect();
+    let t = t.trim_matches('-').to_string();
+    if t.is_empty() { "worktree".into() } else { t }
+}
+
+/// The ref folder for the checkpoints of the working tree at `root`, and whether it's the main
+/// one (only the main working tree also lists the pre-rename checkpoints).
+fn ckpt_ns(root: &str) -> (String, bool) {
+    let dirs = git(root, &["rev-parse", "--git-dir", "--git-common-dir"]).unwrap_or_default();
+    let mut it = dirs.lines().map(str::trim);
+    match (it.next(), it.next()) {
+        // A linked worktree: its git dir is <common>/worktrees/<name>.
+        (Some(own), Some(common)) if own != common => {
+            let name = own.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next().unwrap_or("worktree");
+            (format!("refs/termium/worktrees/{}/checkpoints", safe_ref_part(name)), false)
+        }
+        _ => (MAIN_NS.to_string(), true),
+    }
+}
+
+/// This working tree's checkpoints, newest first.
+fn list_refs(root: &str) -> Result<Vec<Checkpoint>, String> {
+    let (ns, main) = ckpt_ns(root);
+    let mut args = vec!["for-each-ref", "--format=%(refname)%09%(objectname)%09%(contents:subject)", ns.as_str()];
+    if main {
+        args.push(OLD_NS);
+    }
+    let out = git(root, &args)?;
+    let mut v: Vec<Checkpoint> = out
+        .lines()
+        .filter_map(|l| {
+            let mut it = l.split('\t');
+            let id = it.next()?.to_string();
+            let sha = it.next()?.to_string();
+            let label = it.next().unwrap_or("").trim_start_matches("Termium checkpoint: ").trim_start_matches("Imterm checkpoint: ").to_string();
+            let at = id.rsplit('/').next()?.parse().ok()?;
+            Some(Checkpoint { id, sha, label, at })
+        })
+        .collect();
+    v.sort_by_key(|c| std::cmp::Reverse(c.at));
+    Ok(v)
+}
+
+/// Saves the working tree as a checkpoint. Without `force`, nothing is saved (None) when the
+/// files are exactly as in this working tree's newest checkpoint: a burst of agent starts makes
+/// one checkpoint, not five. With no checkpoint yet, one is always made, so there is always a
+/// "before" to go back to, even on a freshly committed repo.
 pub fn checkpoint_create(path: &str, label: &str, force: bool) -> Result<Option<Checkpoint>, String> {
     let root = git(path, &["rev-parse", "--show-toplevel"])?.trim().to_string();
     let head = git(&root, &["rev-parse", "--verify", "--quiet", "HEAD"]).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
-    let ms = now_ms();
-    // Unique per call: two checkpoints in the same millisecond must not share an index file.
-    static SEQ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-    let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let index = std::env::temp_dir().join(format!("termium-ckpt-{}-{ms}-{seq}.idx", std::process::id()));
-    let index_s = index.to_string_lossy().into_owned();
-    let env = [("GIT_INDEX_FILE", index_s.as_str())];
-    let result = (|| {
-        if let Some(h) = &head {
-            git_env(&root, &["read-tree", h], &env)?;
-        }
-        git_env(&root, &["add", "-A", "--", "."], &env)?;
-        let tree = git_env(&root, &["write-tree"], &env)?;
+    let tree = snapshot_tree(&root, head.as_deref())?;
+    (|| {
         if !force {
-            let base = git(&root, &["for-each-ref", "--sort=-refname", "--count=1", "--format=%(objectname)", "refs/termium/checkpoints", "refs/imterm/checkpoints"])
-                .ok()
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-                .or_else(|| head.clone());
-            if let Some(b) = base {
-                if git(&root, &["rev-parse", &format!("{b}^{{tree}}")]).map(|t| t.trim() == tree).unwrap_or(false) {
+            if let Some(newest) = list_refs(&root)?.into_iter().next() {
+                if git(&root, &["rev-parse", &format!("{}^{{tree}}", newest.sha)]).map(|t| t.trim() == tree).unwrap_or(false) {
                     return Ok(None);
                 }
             }
@@ -332,60 +376,127 @@ pub fn checkpoint_create(path: &str, label: &str, force: bool) -> Result<Option<
             args.push(h);
         }
         let sha = git_env(&root, &args, &ident)?;
-        let id = format!("refs/termium/checkpoints/{ms}");
-        git(&root, &["update-ref", &id, &sha])?;
-        Ok(Some(Checkpoint { id, sha, label: msg.trim_start_matches("Termium checkpoint: ").to_string(), at: ms as u64 }))
+        // Each checkpoint gets its own ref, created only if free ("" = must not exist yet), so
+        // two in the same millisecond can't overwrite each other: the second moves on a little.
+        let (ns, _) = ckpt_ns(&root);
+        for ms in (now_ms()..).take(50) {
+            let id = format!("{ns}/{ms}");
+            if git(&root, &["update-ref", &id, &sha, ""]).is_ok() {
+                return Ok(Some(Checkpoint { id, sha, label: msg.trim_start_matches("Termium checkpoint: ").to_string(), at: ms as u64 }));
+            }
+        }
+        Err("couldn't save the checkpoint".to_string())
+    })()
+}
+
+/// The working tree as a git tree object (tracked and untracked files, .gitignore honoured),
+/// built in a temporary index so the real staging area is never touched. Files are stored byte
+/// for byte (no line-ending conversion), so a restore gives back exactly what was there: with
+/// core.autocrlf on, CRLF files would otherwise come back as LF, or LF files as CRLF.
+fn snapshot_tree(root: &str, head: Option<&str>) -> Result<String, String> {
+    // Unique per call: two snapshots in the same millisecond must not share an index file.
+    static SEQ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let index = std::env::temp_dir().join(format!("termium-ckpt-{}-{}-{seq}.idx", std::process::id(), now_ms()));
+    let index_s = index.to_string_lossy().into_owned();
+    let env = [("GIT_INDEX_FILE", index_s.as_str())];
+    let result = (|| {
+        if let Some(h) = head {
+            git_env(root, &["read-tree", h], &env)?;
+        }
+        git_env(root, &["-c", "core.autocrlf=false", "add", "-A", "--", "."], &env)?;
+        git_env(root, &["-c", "core.autocrlf=false", "write-tree"], &env)
     })();
     let _ = std::fs::remove_file(&index);
     result
 }
 
+/// `snapshot_tree` for the checkpoint list's "differs from now" counts: the list asks once per
+/// checkpoint, so the snapshot is reused for a few seconds instead of rescanning the repo each time.
+static TREE_CACHE: LazyLock<Mutex<Option<(String, std::time::Instant, String)>>> = LazyLock::new(|| Mutex::new(None));
+
+fn current_tree(root: &str) -> Result<String, String> {
+    if let Some((r, at, tree)) = TREE_CACHE.lock().as_ref() {
+        if r == root && at.elapsed() < Duration::from_secs(3) {
+            return Ok(tree.clone());
+        }
+    }
+    let head = git(root, &["rev-parse", "--verify", "--quiet", "HEAD"]).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    let tree = snapshot_tree(root, head.as_deref())?;
+    *TREE_CACHE.lock() = Some((root.to_string(), std::time::Instant::now(), tree.clone()));
+    Ok(tree)
+}
+
 pub fn checkpoint_list(path: &str) -> Result<Vec<Checkpoint>, String> {
-    let out = git(path, &["for-each-ref", "--sort=-refname", "--format=%(refname)%09%(objectname)%09%(contents:subject)", "refs/termium/checkpoints", "refs/imterm/checkpoints"])?;
-    Ok(out
-        .lines()
-        .filter_map(|l| {
-            let mut it = l.split('\t');
-            let id = it.next()?.to_string();
-            let sha = it.next()?.to_string();
-            let label = it.next().unwrap_or("").trim_start_matches("Termium checkpoint: ").trim_start_matches("Imterm checkpoint: ").to_string();
-            let at = id.rsplit('/').next()?.parse().ok()?;
-            Some(Checkpoint { id, sha, label, at })
-        })
-        .collect::<Vec<_>>())
-        .map(|mut v| {
-            v.sort_by_key(|c| std::cmp::Reverse(c.at));
-            v
-        })
+    let root = git(path, &["rev-parse", "--show-toplevel"])?.trim().to_string();
+    list_refs(&root)
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RestoreResult {
+    /// The checkpoint of the files as they were just before the restore: restoring it undoes the
+    /// restore. When they already matched the newest checkpoint, that one (nothing new was saved).
     pub safety: Option<Checkpoint>,
+    /// True when `safety` was made for this restore, false when it's an existing checkpoint.
+    pub safety_new: bool,
     pub kept_new_files: Vec<String>,
 }
 
-/// Restores every file in the checkpoint. A safety checkpoint of the current state is
-/// taken first, so a restore can itself be undone. Files created after the checkpoint are kept.
+/// NUL-separated git output (`-z`), so file names come out exactly, whatever their characters.
+fn z_list(s: &str) -> Vec<String> {
+    s.split('\0').filter(|f| !f.is_empty()).map(String::from).collect()
+}
+
+/// Restores every file in the checkpoint: changed and deleted files come back, and files the
+/// checkpoint didn't have are removed if git tracks them. Untracked files created after the
+/// checkpoint are kept (and reported), and ignored files (.env, node_modules…) are never touched.
+/// The current state is checkpointed first, so a restore can itself be undone.
 pub fn checkpoint_restore(path: &str, sha: &str) -> Result<RestoreResult, String> {
     check_sha(sha)?;
     let root = git(path, &["rev-parse", "--show-toplevel"])?.trim().to_string();
-    let safety = checkpoint_create(&root, "Before restore", false)?;
-    git(&root, &["restore", &format!("--source={sha}"), "--worktree", "--", ":/"])?;
-    let in_ckpt: std::collections::HashSet<String> = git(&root, &["ls-tree", "-r", "--name-only", sha])?.lines().map(String::from).collect();
-    let untracked = git(&root, &["ls-files", "--others", "--exclude-standard"]).unwrap_or_default();
-    let kept_new_files = untracked.lines().filter(|f| !in_ckpt.contains(*f)).map(String::from).collect();
-    Ok(RestoreResult { safety, kept_new_files })
+    git(&root, &["cat-file", "-e", &format!("{sha}^{{commit}}")]).map_err(|_| "This checkpoint no longer exists in the repository.".to_string())?;
+    // The undo point is named after what's being restored, so a list with several is clear.
+    let label = git(&root, &["log", "-1", "--format=%s", sha]).unwrap_or_default();
+    let label = label.trim().trim_start_matches("Termium checkpoint: ").trim_start_matches("Imterm checkpoint: ");
+    let safety_label = if label.starts_with("Before restor") || label == "Before undoing a restore" {
+        "Before undoing a restore".to_string()
+    } else {
+        let short: String = label.chars().take(48).collect();
+        format!("Before restoring ‘{}{}’", short, if label.chars().count() > 48 { "…" } else { "" })
+    };
+    let created = checkpoint_create(&root, &safety_label, false)?;
+    let safety_new = created.is_some();
+    let safety = match created {
+        Some(c) => Some(c),
+        None => list_refs(&root)?.into_iter().next(),
+    };
+    let restored = git(&root, &["-c", "core.autocrlf=false", "restore", &format!("--source={sha}"), "--worktree", "--", ":/"]);
+    // The files changed (even if the restore stopped part way): the list's counts must look again.
+    *TREE_CACHE.lock() = None;
+    restored?;
+    let in_ckpt: std::collections::HashSet<String> = z_list(&git(&root, &["ls-tree", "-r", "-z", "--name-only", sha])?).into_iter().collect();
+    let untracked = z_list(&git(&root, &["ls-files", "--others", "--exclude-standard", "-z"]).unwrap_or_default());
+    let kept_new_files = untracked.into_iter().filter(|f| !in_ckpt.contains(f)).collect();
+    Ok(RestoreResult { safety, safety_new, kept_new_files })
+}
+
+/// A checkpoint id from the UI: one of Termium's checkpoint refs, nothing else.
+fn valid_ckpt_id(id: &str) -> bool {
+    let digits = |n: &str| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit());
+    if let Some(n) = id.strip_prefix("refs/termium/checkpoints/").or_else(|| id.strip_prefix("refs/imterm/checkpoints/")) {
+        return digits(n);
+    }
+    if let Some(rest) = id.strip_prefix("refs/termium/worktrees/") {
+        if let Some((name, n)) = rest.split_once("/checkpoints/") {
+            return !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') && digits(n);
+        }
+    }
+    false
 }
 
 pub fn checkpoint_delete(path: &str, id: &str) -> Result<(), String> {
-    // refs/imterm/…: checkpoints made before the rename to Termium.
-    let ok = id
-        .strip_prefix("refs/termium/checkpoints/")
-        .or_else(|| id.strip_prefix("refs/imterm/checkpoints/"))
-        .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
-    if !ok {
+    if !valid_ckpt_id(id) {
         return Err("invalid checkpoint".into());
     }
     git(path, &["update-ref", "-d", id]).map(|_| ())
@@ -402,7 +513,11 @@ pub struct CheckpointStat {
 /// What changed between a checkpoint and the current working tree.
 pub fn checkpoint_stat(path: &str, sha: &str) -> Result<CheckpointStat, String> {
     check_sha(sha)?;
-    let out = git(path, &["diff", "--numstat", "--no-ext-diff", "--no-textconv", sha])?;
+    // Checkpoint against a snapshot of the working tree as it is now, untracked files included:
+    // a plain `git diff <sha>` would count a new, untracked file as deleted.
+    let root = git(path, &["rev-parse", "--show-toplevel"])?.trim().to_string();
+    let now = current_tree(&root)?;
+    let out = git(&root, &["diff", "--numstat", "--no-renames", "--no-ext-diff", "--no-textconv", sha, &now])?;
     let mut s = CheckpointStat { files: 0, added: 0, removed: 0 };
     for l in out.lines() {
         let mut it = l.split('\t');
@@ -711,6 +826,195 @@ mod tests {
         assert!(checkpoint_delete(p, "refs/termium/checkpoints/abc").is_err());
         assert!(checkpoint_delete(p, "refs/other/checkpoints/1000").is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A throwaway repo: a folder, `git init`, and a `run` that panics on failure.
+    struct Repo {
+        dir: PathBuf,
+    }
+    impl Repo {
+        fn new(name: &str) -> Repo {
+            let dir = std::env::temp_dir().join(format!("termium-ck-{name}-{}-{}", std::process::id(), now_ms()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let r = Repo { dir };
+            r.run(&["init", "-q", "-b", "main"]);
+            r
+        }
+        fn p(&self) -> &str {
+            self.dir.to_str().unwrap()
+        }
+        fn run(&self, args: &[&str]) -> String {
+            let o = std::process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t", "-C", self.p()]).args(args).output().unwrap();
+            assert!(o.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&o.stderr));
+            String::from_utf8_lossy(&o.stdout).into_owned()
+        }
+        fn write(&self, f: &str, s: &[u8]) {
+            let p = self.dir.join(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, s).unwrap();
+        }
+        fn read(&self, f: &str) -> Option<Vec<u8>> {
+            std::fs::read(self.dir.join(f)).ok()
+        }
+    }
+    impl Drop for Repo {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.dir);
+        }
+    }
+
+    /// What users do with checkpoints: an agent changes things, and they go back, and then
+    /// undo going back.
+    #[test]
+    fn checkpoint_restore_end_to_end() {
+        let r = Repo::new("e2e");
+        r.write(".gitignore", b".env\n");
+        r.write("a.txt", b"original a\n");
+        r.write("b.txt", b"original b\n");
+        r.write("src/app.ts", b"let x = 1;\n");
+        r.run(&["add", "."]);
+        r.run(&["commit", "-q", "-m", "init"]);
+        r.write(".env", b"SECRET=mine\n");
+
+        // A clean, freshly committed repo still gets its "before" checkpoint...
+        let before = checkpoint_create(r.p(), "Before Claude Code", false).unwrap().expect("first checkpoint is always made");
+        assert_eq!(before.label, "Before Claude Code");
+        // ...but not twice in a row for the same files.
+        assert!(checkpoint_create(r.p(), "Before Codex", false).unwrap().is_none());
+
+        // The agent: edits, deletes, creates, touches an ignored file, and stages something.
+        r.write("a.txt", b"agent rewrote a\n");
+        std::fs::remove_file(r.dir.join("b.txt")).unwrap();
+        r.write("src/new.ts", b"export {};\n");
+        r.write("notes ünï.md", b"new file\n");
+        r.write(".env", b"SECRET=agent\n");
+        r.run(&["add", "a.txt"]);
+
+        let res = checkpoint_restore(r.p(), &before.sha).unwrap();
+        assert_eq!(r.read("a.txt").unwrap(), b"original a\n", "edits are undone");
+        assert_eq!(r.read("b.txt").unwrap(), b"original b\n", "deleted files come back");
+        assert_eq!(r.read("src/new.ts").unwrap(), b"export {};\n", "newer files are kept");
+        assert_eq!(r.read(".env").unwrap(), b"SECRET=agent\n", "ignored files are never touched");
+        let mut kept = res.kept_new_files.clone();
+        kept.sort();
+        assert_eq!(kept, vec!["notes ünï.md".to_string(), "src/new.ts".to_string()], "kept files are reported by their exact names");
+        assert_eq!(r.run(&["diff", "--cached", "--name-only"]).trim(), "a.txt", "the staging area is left alone");
+
+        // Undo the restore: the agent's version comes back.
+        let safety = res.safety.expect("a checkpoint of the state before the restore");
+        assert!(res.safety_new);
+        assert_eq!(safety.label, "Before restoring ‘Before Claude Code’");
+        let undo = checkpoint_restore(r.p(), &safety.sha).unwrap();
+        assert_eq!(undo.safety.unwrap().label, "Before undoing a restore");
+        assert_eq!(r.read("a.txt").unwrap(), b"agent rewrote a\n");
+        assert!(r.read("b.txt").is_none(), "and its deletion is redone");
+        assert_eq!(r.read("src/new.ts").unwrap(), b"export {};\n");
+
+        // Newest first; every checkpoint is listed.
+        let list = checkpoint_list(r.p()).unwrap();
+        assert!(list.len() >= 3);
+        assert!(list.windows(2).all(|w| w[0].at >= w[1].at));
+        assert!(list.iter().any(|c| c.id == before.id));
+    }
+
+    #[test]
+    fn checkpoints_keep_untracked_files_and_line_endings() {
+        let r = Repo::new("eol");
+        r.write("lf.txt", b"one\ntwo\n");
+        r.write("crlf.txt", b"one\r\ntwo\r\n");
+        r.run(&["add", "."]);
+        r.run(&["commit", "-q", "-m", "init"]);
+        r.write("draft.md", b"an untracked draft\n");
+        for autocrlf in ["true", "input", "false"] {
+            r.run(&["config", "core.autocrlf", autocrlf]);
+            let c = checkpoint_create(r.p(), "eol", true).unwrap().unwrap();
+            r.write("lf.txt", b"changed\n");
+            r.write("crlf.txt", b"changed\r\n");
+            r.write("draft.md", b"draft overwritten\n");
+            checkpoint_restore(r.p(), &c.sha).unwrap();
+            assert_eq!(r.read("lf.txt").unwrap(), b"one\ntwo\n", "LF file, autocrlf={autocrlf}");
+            assert_eq!(r.read("crlf.txt").unwrap(), b"one\r\ntwo\r\n", "CRLF file, autocrlf={autocrlf}");
+            assert_eq!(r.read("draft.md").unwrap(), b"an untracked draft\n", "untracked files are saved too");
+        }
+    }
+
+    #[test]
+    fn checkpoints_in_the_same_millisecond_and_without_commits() {
+        // No commit yet: checkpoints still work.
+        let r = Repo::new("unborn");
+        r.write("a.txt", b"v1\n");
+        let c1 = checkpoint_create(r.p(), "one", true).unwrap().unwrap();
+        let c2 = checkpoint_create(r.p(), "two", true).unwrap().unwrap();
+        let c3 = checkpoint_create(r.p(), "three", true).unwrap().unwrap();
+        assert!(c1.id != c2.id && c2.id != c3.id && c1.id != c3.id, "each checkpoint keeps its own ref");
+        assert_eq!(checkpoint_list(r.p()).unwrap().len(), 3);
+        r.write("a.txt", b"v2\n");
+        checkpoint_restore(r.p(), &c1.sha).unwrap();
+        assert_eq!(r.read("a.txt").unwrap(), b"v1\n");
+        // A space opened on a subfolder works on the whole repo.
+        r.write("sub/x.txt", b"x\n");
+        let sub = r.dir.join("sub");
+        assert!(checkpoint_create(sub.to_str().unwrap(), "from a subfolder", true).unwrap().is_some());
+        // Gone from the repo: a clear error, nothing changed.
+        assert!(checkpoint_restore(r.p(), "0123456789abcdef0123456789abcdef01234567").is_err());
+    }
+
+    #[test]
+    fn worktrees_keep_their_own_checkpoints() {
+        let r = Repo::new("wt");
+        r.write("a.txt", b"main\n");
+        r.run(&["add", "."]);
+        r.run(&["commit", "-q", "-m", "init"]);
+        let wt_dir = r.dir.with_file_name(format!("{}-agent", r.dir.file_name().unwrap().to_string_lossy()));
+        let wt = wt_dir.to_str().unwrap().to_string();
+        r.run(&["worktree", "add", "-q", "-b", "agent", &wt]);
+        let main_ck = checkpoint_create(r.p(), "main", true).unwrap().unwrap();
+        std::fs::write(wt_dir.join("a.txt"), b"worktree\n").unwrap();
+        let wt_ck = checkpoint_create(&wt, "in the worktree", true).unwrap().unwrap();
+        assert!(wt_ck.id.starts_with("refs/termium/worktrees/"), "{}", wt_ck.id);
+        let main_list: Vec<String> = checkpoint_list(r.p()).unwrap().into_iter().map(|c| c.id).collect();
+        let wt_list: Vec<String> = checkpoint_list(&wt).unwrap().into_iter().map(|c| c.id).collect();
+        assert_eq!(main_list, vec![main_ck.id.clone()], "the main folder sees only its checkpoints");
+        assert_eq!(wt_list, vec![wt_ck.id.clone()], "the worktree sees only its own");
+        // Shared refs: a gc from the main folder keeps the worktree's checkpoints.
+        r.run(&["gc", "-q", "--prune=now"]);
+        assert!(r.run(&["cat-file", "-t", &wt_ck.sha]).trim() == "commit");
+        checkpoint_delete(&wt, &wt_ck.id).unwrap();
+        assert!(checkpoint_list(&wt).unwrap().is_empty());
+        let _ = r.run(&["worktree", "remove", "--force", &wt]);
+        let _ = std::fs::remove_dir_all(&wt_dir);
+    }
+
+    /// "N files differ" compares with the files as they are, untracked ones included.
+    #[test]
+    fn checkpoint_stats_count_what_really_differs() {
+        let r = Repo::new("stat");
+        r.write("a.txt", b"one\n");
+        r.run(&["add", "."]);
+        r.run(&["commit", "-q", "-m", "init"]);
+        let c = checkpoint_create(r.p(), "c", true).unwrap().unwrap();
+        let st = checkpoint_stat(r.p(), &c.sha).unwrap();
+        assert_eq!((st.files, st.added, st.removed), (0, 0, 0), "matches now");
+        r.write("a.txt", b"one\ntwo\n");
+        r.write("new.txt", b"x\ny\n");
+        *TREE_CACHE.lock() = None;
+        let st = checkpoint_stat(r.p(), &c.sha).unwrap();
+        assert_eq!((st.files, st.added, st.removed), (2, 3, 0), "an untracked new file counts as added, not deleted");
+        // Right after a restore, the counts describe the restored files, not a cached snapshot.
+        checkpoint_restore(r.p(), &c.sha).unwrap();
+        let st = checkpoint_stat(r.p(), &c.sha).unwrap();
+        assert_eq!((st.files, st.added, st.removed), (1, 2, 0), "only the kept new file differs");
+    }
+
+    #[test]
+    fn checkpoint_ids_are_checked() {
+        assert!(valid_ckpt_id("refs/termium/checkpoints/1765000000000"));
+        assert!(valid_ckpt_id("refs/imterm/checkpoints/1"));
+        assert!(valid_ckpt_id("refs/termium/worktrees/fix-login/checkpoints/12"));
+        for bad in ["refs/heads/main", "refs/termium/checkpoints/", "refs/termium/checkpoints/1/../2", "refs/termium/worktrees/../checkpoints/1", "refs/termium/worktrees/a/b/checkpoints/1", "refs/termium/worktrees//checkpoints/1"] {
+            assert!(!valid_ckpt_id(bad), "{bad}");
+        }
     }
 
     #[test]

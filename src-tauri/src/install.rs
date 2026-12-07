@@ -81,19 +81,19 @@ pub fn recipe(agent: &str) -> Option<Recipe> {
         "droid" => Recipe {
             name: "Droid", bin: "droid", method: "script",
             source: "Factory's official installer (app.factory.ai/cli/windows)", package: "https://app.factory.ai/cli/windows",
-            node_min: 0, dirs: &[r"%USERPROFILE%in", r"%USERPROFILE%.factoryin"], docs: "https://docs.factory.ai/cli/getting-started/quickstart",
+            node_min: 0, dirs: &[r"%USERPROFILE%\bin", r"%USERPROFILE%\.factory\bin"], docs: "https://docs.factory.ai/cli/getting-started/quickstart",
             note: "Droid asks you to sign in to a (free) Factory account the first time.",
         },
         "kimi" => Recipe {
             name: "Kimi Code", bin: "kimi", method: "script",
             source: "Moonshot AI's official installer (code.kimi.com)", package: "https://code.kimi.com/kimi-code/install.ps1",
-            node_min: 0, dirs: &[r"%USERPROFILE%.localin"], docs: "https://www.kimi.com/code/docs/en/kimi-code-cli/guides/getting-started.html",
+            node_min: 0, dirs: &[r"%USERPROFILE%\.local\bin"], docs: "https://www.kimi.com/code/docs/en/kimi-code-cli/guides/getting-started.html",
             note: "Kimi Code uses Git Bash: install Git for Windows (winget install Git.Git) if you haven't.",
         },
         "kiro" => Recipe {
             name: "Kiro CLI", bin: "kiro-cli", method: "script",
             source: "Kiro's official installer (cli.kiro.dev/install.ps1)", package: "https://cli.kiro.dev/install.ps1",
-            node_min: 0, dirs: &[r"%USERPROFILE%.localin"], docs: "https://kiro.dev/docs/cli/installation/",
+            node_min: 0, dirs: &[r"%USERPROFILE%\.local\bin"], docs: "https://kiro.dev/docs/cli/installation/",
             note: "Kiro CLI needs Windows 11.",
         },
         "cline" => Recipe {
@@ -119,12 +119,12 @@ pub fn recipe(agent: &str) -> Option<Recipe> {
         "aider" => Recipe {
             name: "Aider", bin: "aider", method: "script",
             source: "Aider's official installer (aider.chat/install.ps1)", package: "https://aider.chat/install.ps1",
-            node_min: 0, dirs: &[r"%USERPROFILE%.localin"], docs: "https://aider.chat/docs/install.html", note: "",
+            node_min: 0, dirs: &[r"%USERPROFILE%\.local\bin"], docs: "https://aider.chat/docs/install.html", note: "",
         },
         "ollama" => Recipe {
             name: "Ollama", bin: "ollama", method: "script",
             source: "Ollama's official installer (ollama.com/install.ps1)", package: "https://ollama.com/install.ps1",
-            node_min: 0, dirs: &[r"%LOCALAPPDATA%ProgramsOllama"], docs: "https://docs.ollama.com/windows",
+            node_min: 0, dirs: &[r"%LOCALAPPDATA%\Programs\Ollama"], docs: "https://docs.ollama.com/windows",
             note: "Ollama runs in the background. Pull a model next: Settings → Models → Local models.",
         },
         _ => return None,
@@ -133,7 +133,7 @@ pub fn recipe(agent: &str) -> Option<Recipe> {
 }
 
 fn quote(s: &str) -> String {
-    format!("'{}'", s.replace('\'', "''"))
+    crate::profiles::ps_quote(s)
 }
 
 /// The full installer script for an agent: its recipe as variables, then install.ps1.
@@ -183,5 +183,16 @@ mod tests {
             assert!(args.iter().map(|a| a.len() + 1).sum::<usize>() < 30_000, "{id} command line too long");
         }
         assert_eq!(quote("it's"), "'it''s'");
+    }
+
+    /// These folders once lost their backslashes (`%USERPROFILE%.local<backspace>in`), so agents
+    /// installed but not yet on PATH were never found.
+    #[test]
+    fn install_folders_are_real_paths() {
+        for id in ["claude", "codex", "gemini", "opencode", "qwen", "copilot", "cursor", "antigravity", "pi", "amp", "droid", "kimi", "kiro", "cline", "kilo", "auggie", "crush", "aider", "ollama"] {
+            for d in recipe(id).unwrap().dirs {
+                assert!(crate::profiles::well_formed_dir(d), "{id}: bad folder {d:?}");
+            }
+        }
     }
 }

@@ -18,9 +18,9 @@ const BASES: &[&str] = &[
 
 /// Where the menu lived before the rename to Termium (pointing at the old imterm.exe).
 const OLD_BASES: &[&str] = &[
-    r"SoftwareClassesDirectoryshellImterm",
-    r"SoftwareClassesDirectoryBackgroundshellImterm",
-    r"SoftwareClassesDriveshellImterm",
+    r"Software\Classes\Directory\shell\Imterm",
+    r"Software\Classes\Directory\Background\shell\Imterm",
+    r"Software\Classes\Drive\shell\Imterm",
 ];
 
 #[derive(Deserialize)]

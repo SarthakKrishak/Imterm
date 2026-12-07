@@ -6,6 +6,9 @@ import { shortPath } from "@/lib/util";
 import { AgentGlyph, ShellGlyph, SpaceDot } from "@/ui/icons";
 import { Kbd } from "@/ui/primitives";
 import { Underline } from "@/ui/sketch";
+import { DotField } from "@/ui/DotField";
+
+const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 
 /** Start screen for a space with no open tabs: pick an agent or a shell. */
 export function EmptySpace() {
@@ -21,6 +24,9 @@ export function EmptySpace() {
 
   return (
     <div className="empty">
+      {/* Dots gather at the edges; the middle, where the lists are, stays clear. */}
+      <DotField seed={hash(space.id)} clear={[0.5, 0.4, 0.42, 0.5]} />
+      <div className="empty-scroll">
       <div className="empty-inner">
         <div className="empty-eyebrow"><SpaceDot color={space.color} /> Space</div>
         <h1><Underline seed={11}>{space.name}</Underline></h1>
@@ -77,6 +83,7 @@ export function EmptySpace() {
           <span><Kbd keys="Ctrl+Shift+J" /> Next agent that needs you</span>
           <span><Kbd keys="Ctrl+Shift+M" /> Overview</span>
         </div>
+      </div>
       </div>
     </div>
   );

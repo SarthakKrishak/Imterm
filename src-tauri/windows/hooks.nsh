@@ -12,8 +12,8 @@ SetFont "Segoe UI" 9
 !define MUI_FINISHPAGE_TEXT "Start it any time from the Start menu.$\r$\n$\r$\nWhen a new version is out, Termium shows an Update button and installs it when you say so."
 !define MUI_FINISHPAGE_RUN_TEXT "Open Termium now"
 !define MUI_FINISHPAGE_LINK "Read the docs"
-!define MUI_FINISHPAGE_LINK_LOCATION "https://imterm.vercel.app/docs/"
-!define MUI_FINISHPAGE_LINK_COLOR "4A55F0"
+!define MUI_FINISHPAGE_LINK_LOCATION "https://termium.imaginum.in/docs/"
+!define MUI_FINISHPAGE_LINK_COLOR "C2531D"
 
 ; Remove the per-user "Open in Termium" Explorer menu when Termium is uninstalled.
 !macro NSIS_HOOK_POSTUNINSTALL
@@ -38,4 +38,20 @@ SetFont "Segoe UI" 9
   DeleteRegKey HKCU "Software\Classes\Directory\shell\Imterm"
   DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\Imterm"
   DeleteRegKey HKCU "Software\Classes\Drive\shell\Imterm"
+
+  ; Start menu entry. Updates run this installer with /UPDATE, and Tauri's installer then only
+  ; refreshes shortcuts that already exist; it never creates one. Copies updated from Imterm had
+  ; no Termium shortcut (and the step above removes Imterm's), so Termium was missing from the
+  ; Start menu and Windows search. Create it when it's missing, unless /NS asked for none.
+  IntCmp $UpdateMode 1 0 termium_sm_done termium_sm_done
+  IntCmp $NoShortcutMode 1 termium_sm_done
+  IfFileExists "$SMPROGRAMS\${PRODUCTNAME}\${PRODUCTNAME}.lnk" termium_sm_done
+  IfFileExists "$SMPROGRAMS\${PRODUCTNAME}.lnk" termium_sm_done
+  CreateDirectory "$SMPROGRAMS\${PRODUCTNAME}"
+  CreateShortcut "$SMPROGRAMS\${PRODUCTNAME}\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+  ; The same app id Tauri gives its own shortcuts, so notifications and taskbar pins match.
+  !ifmacrodef SetLnkAppUserModelId
+    !insertmacro SetLnkAppUserModelId "$SMPROGRAMS\${PRODUCTNAME}\${PRODUCTNAME}.lnk"
+  !endif
+  termium_sm_done:
 !macroend

@@ -1,22 +1,19 @@
 import { shortCount } from "@/lib/agentusage";
-import { memo, useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { memo, useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { useShallow } from "zustand/react/shallow";
-import {
-  Bell, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardList, Folder, FolderGit2, FolderPlus, GitCompareArrows, Keyboard,
-  LayoutGrid, MessageSquareText, Pin, Plus, Settings as SettingsIcon, X, FileCode2,
-} from "lucide-react";
+import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Folder, FolderGit2, FolderPlus, Pin, Plus, Search, SquarePen, X } from "lucide-react";
 import { useStore, setUi, get, agentName } from "@/state/store";
 import * as A from "@/state/actions";
 import { api } from "@/lib/api";
 import { cleanTitle, elapsed, SPACE_COLORS } from "@/lib/util";
 import type { PaneInfo, Space } from "@/types";
 import { AgentGlyph } from "@/ui/icons";
-import { Badge, IconButton, Status, STATE_LABEL } from "@/ui/primitives";
+import { Badge, IconButton, Kbd, Status, STATE_LABEL } from "@/ui/primitives";
 
-// The sidebar, top to bottom: new session and open folder; tools; pinned spaces as tiles (like
-// Arc's favourites), with the agents of the pinned space you're in under them; every other space
-// as a row that folds its agents away; settings. Spaces are dragged to reorder, and dragged onto
-// the tiles to pin them.
+// The sidebar, top to bottom: search and a new session; pinned spaces; every other space. A
+// space is a row with its agents listed under it, one line each, with a dot when one needs you.
+// Spaces are dragged to reorder, and dragged into Pinned to pin them. The tools live on the icon
+// rail beside it (features/rail).
 
 function useNow(ms = 15_000) {
   const [now, setNow] = useState(Date.now());
@@ -25,17 +22,6 @@ function useNow(ms = 15_000) {
     return () => clearInterval(t);
   }, [ms]);
   return now;
-}
-
-// No tooltips on rows that already show their name: hover labels are for icon-only buttons.
-function NavItem({ icon, label, active, onClick, trail, kbd }: { icon: ReactNode; label: string; active?: boolean; onClick: () => void; trail?: ReactNode; kbd?: string }) {
-  return (
-    <button className={`nav-row ${active ? "active" : ""}`} onClick={onClick} aria-pressed={active} aria-keyshortcuts={kbd}>
-      {icon}
-      <span className="nav-label">{label}</span>
-      <span className="nav-trail">{trail}</span>
-    </button>
-  );
 }
 
 function openLauncher(e: MouseEvent, spaceId?: string) {
@@ -53,11 +39,17 @@ function usageTip(u: NonNullable<PaneInfo["usage"]>) {
   return lines.join(" · ");
 }
 
+function usageText(u: NonNullable<PaneInfo["usage"]>) {
+  const lines = [`${shortCount(u.tokens)} tokens`];
+  if (u.planPercent != null) lines.push(`plan ${Math.round(u.planPercent)}% used`);
+  return lines.join(" · ");
+}
+
 const spaceColor = (sp: Space) => SPACE_COLORS[sp.color % SPACE_COLORS.length];
 
 // ── Store slices ───────────────────────────────────────────────────────────
-// Each row subscribes to exactly what it shows, so an agent's live activity line re-renders
-// that agent's row, not every space.
+// Each row subscribes to exactly what it shows, so an agent's live state re-renders that
+// agent's row, not every space.
 
 /** Agent pane ids in a space, oldest first. */
 function useSpaceAgents(spaceId: string) {
@@ -85,12 +77,11 @@ function useSpaceSummary(spaceId: string): Summary {
 }
 
 /** What a space shows at its end: who needs you, else who's working, else how much is open. */
-function SpaceTrail({ sum }: { sum: Summary }) {
-  if (sum.needs) return <Badge n={sum.needs} tone="attention" />;
-  if (sum.working) return <span className="sp-working"><Status state="working" size={7} />{sum.working > 1 && <span className="count">{sum.working}</span>}</span>;
-  if (sum.agents) return <span className="count">{sum.agents}</span>;
-  if (sum.shells) return <span className="count">{sum.shells}</span>;
-  return null;
+function SpaceTrail({ sum, folded }: { sum: Summary; folded: boolean }) {
+  if (sum.needs && folded) return <Badge n={sum.needs} tone="attention" />;
+  if (sum.working && folded) return <Status state="working" size={7} />;
+  const n = sum.agents + sum.shells;
+  return n ? <span className="count">{n}</span> : null;
 }
 
 function spaceMenu(e: MouseEvent, space: Space) {
@@ -107,7 +98,7 @@ function spaceMenu(e: MouseEvent, space: Space) {
         ...(git?.isRepo ? [{ separator: true, label: "" }, ...installed.slice(0, 3).map((a) => ({ label: `New ${a.name} in worktree…`, action: () => A.newWorktreeAgent(a.id, space.id) }))] : []),
         { separator: true, label: "" },
         { label: space.pinned ? "Unpin" : "Pin to top", action: () => A.togglePinSpace(space.id) },
-        ...(space.pinned ? [] : [{ label: space.collapsed ? "Show agents" : "Fold agents", action: () => A.toggleSpaceCollapsed(space.id) }]),
+        { label: space.collapsed ? "Show agents" : "Fold agents", action: () => A.toggleSpaceCollapsed(space.id) },
         { label: "Rename…", action: () => A.renameSpace(space.id) },
         { separator: true, label: "" },
         { label: "Reveal in Explorer", action: () => api.openFolder(space.path).catch(() => {}) },
@@ -153,8 +144,7 @@ function useSpaceDrag() {
       target = null;
       if (item && item.dataset.spaceItem !== id) {
         const r = item.getBoundingClientRect();
-        const zone = item.dataset.zone as Zone;
-        target = { zone, id: item.dataset.spaceItem, after: zone === "pinned" ? ev.clientX > r.left + r.width / 2 : ev.clientY > r.top + r.height / 2 };
+        target = { zone: item.dataset.zone as Zone, id: item.dataset.spaceItem, after: ev.clientY > r.top + r.height / 2 };
       } else if (zoneEl) {
         target = { zone: zoneEl.dataset.dropZone as Zone, after: true };
       }
@@ -191,6 +181,14 @@ const dropClass = (drag: DragState | null, id: string) => {
 
 // ── Agents ─────────────────────────────────────────────────────────────────
 
+/** The mark at an agent row's end: a dot that says what it's doing. */
+function AgentMark({ state }: { state: PaneInfo["state"] }) {
+  if (state === "needs_you") return <span className="ar-dot needs" aria-label="Needs you" />;
+  if (state === "working") return <Status state="working" size={7} />;
+  if (state === "done") return <span className="ar-dot done" aria-label="Done" />;
+  return null;
+}
+
 const AgentRow = memo(function AgentRow({ id, now }: { id: string; now: number }) {
   const p = useStore((s) => s.panes[id]);
   const name = useStore((s) => (p ? agentName(s, p) : undefined));
@@ -200,7 +198,11 @@ const AgentRow = memo(function AgentRow({ id, now }: { id: string; now: number }
   if (!p) return null;
   const task = cleanTitle(p.title);
   const title = task && task !== name ? task : name;
-  const line = p.state === "needs_you" ? "Waiting for your input" : p.activity || (p.ptyId == null ? "Not started · click to resume" : STATE_LABEL[p.state] || "Idle");
+  const status = p.state === "needs_you" ? "Waiting for your input" : p.activity || (p.ptyId == null ? "Not started · click to resume" : STATE_LABEL[p.state] || "Idle");
+  const detail = [name !== title ? name : "", status, elapsed(p.stateSince, now), p.usage ? usageText(p.usage) : ""].filter(Boolean).join(" · ");
+  // One line normally; a second line only when there's something to act on: it wants you, or it
+  // hit its usage limit (with the time it resets).
+  const sub = p.state === "needs_you" ? status : p.activity?.startsWith("Usage limit") ? p.activity : "";
   const onEnter = (e: MouseEvent) => {
     if (document.body.classList.contains("dragging-space")) return;
     const y = (e.currentTarget as HTMLElement).getBoundingClientRect().top;
@@ -218,16 +220,15 @@ const AgentRow = memo(function AgentRow({ id, now }: { id: string; now: number }
       onMouseEnter={onEnter}
       onMouseLeave={onLeave}
       role="button"
+      aria-label={`${title}: ${detail}`}
     >
-      <AgentGlyph id={p.agentId} size={15} />
+      <AgentGlyph id={p.agentId} size={14} />
       <span className="ar-main">
         <span className="ar-title">{title}</span>
-        <span className={`ar-line ${p.state === "needs_you" ? "attention" : ""}`}>{line}</span>
+        {sub && <span className={`ar-sub ${p.state === "needs_you" ? "attention" : ""}`}>{sub}</span>}
       </span>
-      <span className="ar-trail">
-        <span className="ar-top"><Status state={p.state} size={7} /><span className="ar-time">{elapsed(p.stateSince, now)}</span></span>
-        {p.usage && <span className="ar-tokens" data-tip={usageTip(p.usage)}>{shortCount(p.usage.tokens)}</span>}
-      </span>
+      {p.usage && <span className="ar-tokens" data-tip={usageTip(p.usage)}>{shortCount(p.usage.tokens)}</span>}
+      <span className="ar-trail"><AgentMark state={p.state} /></span>
       <IconButton size="xs" className="ar-close" tip="Close agent" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); A.closePane(id); }}>
         <X size={12} />
       </IconButton>
@@ -241,56 +242,14 @@ function AgentLane({ space, now }: { space: Space; now: number }) {
   return <div className="sp-lane">{ids.map((id) => <AgentRow key={id} id={id} now={now} />)}</div>;
 }
 
-// ── Pinned tiles ───────────────────────────────────────────────────────────
-
-const SpaceTile = memo(function SpaceTile({ space, active, dropCls, onDragStart }: { space: Space; active: boolean; dropCls: string; onDragStart: (e: ReactPointerEvent, id: string) => void }) {
-  const git = useStore((s) => s.git[space.id]);
-  const sum = useSpaceSummary(space.id);
-  const Icon = git?.isRepo ? FolderGit2 : Folder;
-  const tip = git?.branch ? `${space.name} · ${git.branch}` : space.name;
-  return (
-    <button
-      className={`sp-tile ${active ? "active" : ""} ${sum.needs ? "needs" : ""} ${dropCls}`}
-      style={{ ["--sc" as string]: spaceColor(space) }}
-      data-space-item={space.id}
-      data-zone="pinned"
-      data-tip={tip}
-      aria-current={active}
-      onPointerDown={(e) => onDragStart(e, space.id)}
-      onClick={() => !consumedByDrag() && A.selectSpace(space.id)}
-      onContextMenu={(e) => spaceMenu(e, space)}
-    >
-      <Icon size={17} strokeWidth={1.9} />
-      <span className="tile-name">{space.name}</span>
-      <span className="tile-mark">
-        {sum.needs ? <Badge n={sum.needs} tone="attention" /> : sum.working ? <Status state="working" size={6} /> : null}
-      </span>
-    </button>
-  );
-});
-
-/** The pinned space you're in: its agents under the tiles. */
-function PinnedLane({ space, now }: { space: Space; now: number }) {
-  const ids = useSpaceAgents(space.id);
-  return (
-    <div className="pinned-lane" style={{ ["--sc" as string]: spaceColor(space) }}>
-      {ids.length ? (
-        <div className="sp-lane">{ids.map((id) => <AgentRow key={id} id={id} now={now} />)}</div>
-      ) : (
-        <button className="sp-start" onClick={(e) => openLauncher(e, space.id)}>
-          <Plus size={13} /> Start an agent in {space.name}
-        </button>
-      )}
-    </div>
-  );
-}
-
 // ── Space rows ─────────────────────────────────────────────────────────────
 
-const SpaceRow = memo(function SpaceRow({ space, active, now, dropCls, onDragStart }: { space: Space; active: boolean; now: number; dropCls: string; onDragStart: (e: ReactPointerEvent, id: string) => void }) {
+const SpaceRow = memo(function SpaceRow({ space, zone, active, now, dropCls, onDragStart }: {
+  space: Space; zone: Zone; active: boolean; now: number; dropCls: string; onDragStart: (e: ReactPointerEvent, id: string) => void;
+}) {
   const git = useStore((s) => s.git[space.id]);
   const sum = useSpaceSummary(space.id);
-  const Icon = git?.isRepo ? FolderGit2 : Folder;
+  const Icon = space.pinned ? Pin : git?.isRepo ? FolderGit2 : Folder;
   const open = !space.collapsed;
   const select = () => !consumedByDrag() && A.selectSpace(space.id);
   return (
@@ -298,7 +257,7 @@ const SpaceRow = memo(function SpaceRow({ space, active, now, dropCls, onDragSta
       className={`space ${active ? "active" : ""} ${open ? "open" : "folded"} ${dropCls}`}
       style={{ ["--sc" as string]: spaceColor(space) }}
       data-space-item={space.id}
-      data-zone="list"
+      data-zone={zone}
     >
       <div
         className="sp-head"
@@ -317,26 +276,21 @@ const SpaceRow = memo(function SpaceRow({ space, active, now, dropCls, onDragSta
             aria-label={open ? "Fold agents" : "Show agents"}
             onClick={(e) => { e.stopPropagation(); A.toggleSpaceCollapsed(space.id); }}
           >
-            <ChevronRight size={12} strokeWidth={2.4} />
+            <Icon size={14} strokeWidth={1.9} className="sp-icon" />
+            <ChevronRight size={12} strokeWidth={2.4} className="sp-chev-arrow" />
           </button>
-        ) : <span className="sp-chev-pad" />}
-        <Icon size={15} strokeWidth={1.9} className="sp-icon" />
+        ) : <span className="sp-chev"><Icon size={14} strokeWidth={1.9} className="sp-icon" /></span>}
         <span className="sp-text">
           <span className="sp-name">{space.name}</span>
           {git?.branch && <span className="sp-branch">{git.branch}</span>}
         </span>
-        <span className="sp-trail"><SpaceTrail sum={sum} /></span>
+        <span className="sp-trail"><SpaceTrail sum={sum} folded={!open} /></span>
         <span className="sp-actions">
-          <IconButton size="xs" tip="Pin to top" onClick={(e) => { e.stopPropagation(); A.togglePinSpace(space.id); }}><Pin size={12} /></IconButton>
+          <IconButton size="xs" tip={space.pinned ? "Unpin" : "Pin to top"} onClick={(e) => { e.stopPropagation(); A.togglePinSpace(space.id); }}><Pin size={12} /></IconButton>
           <IconButton size="xs" tip="New session here" onClick={(e) => { e.stopPropagation(); openLauncher(e, space.id); }}><Plus size={13} /></IconButton>
         </span>
       </div>
       {open && <AgentLane space={space} now={now} />}
-      {active && sum.agents === 0 && (
-        <button className="sp-start" onClick={(e) => openLauncher(e, space.id)}>
-          <Plus size={13} /> Start an agent here
-        </button>
-      )}
     </div>
   );
 });
@@ -348,25 +302,11 @@ export function Sidebar() {
   const activeSpaceId = useStore((s) => s.activeSpaceId);
   const width = useStore((s) => s.settings.sidebarWidth);
   const listFolded = useStore((s) => (s.settings.sidebarCollapsed ?? []).includes("spaces"));
-  const counts = useStore(useShallow((s) => {
-    let agents = 0, needs = 0;
-    for (const id in s.panes) {
-      if (!s.panes[id].agentId) continue;
-      agents++;
-      if (s.panes[id].state === "needs_you") needs++;
-    }
-    return { agents, needs };
-  }));
-  const changed = useStore((s) => s.git[s.activeSpaceId]?.changed ?? 0);
-  const ui = useStore(useShallow((s) => ({ changes: s.ui.changes, inbox: s.ui.inbox, clipboard: s.ui.clipboard, overview: s.ui.overview, composer: s.ui.composer, code: s.ui.code })));
-  const clipCount = useStore((s) => s.clips.length);
   const now = useNow();
   const { drag, start } = useSpaceDrag();
-  const panel = (k: "changes" | "inbox" | "clipboard") => setUi({ changes: false, inbox: false, clipboard: false, code: false, [k]: !ui[k] });
 
   const pinned = spaces.filter((x) => x.pinned);
   const others = spaces.filter((x) => !x.pinned);
-  const activePinned = pinned.find((x) => x.id === activeSpaceId);
   // Needs-you hidden inside a folded section still shows on its header.
   const hiddenNeeds = useStore((s) => {
     if (!listFolded) return 0;
@@ -378,32 +318,27 @@ export function Sidebar() {
     return n;
   });
   const allFolded = others.length > 0 && others.every((x) => x.collapsed);
-  // With a few spaces the empty pin zone stays put (and says what it is for), so it doesn't
-  // appear mid-drag and push the rows away from the pointer.
+  // Pinned shows once there is something to pin it among, or while a space is dragged.
   const showPinZone = pinned.length > 0 || spaces.length >= 3 || !!drag;
   const pinTarget = drag?.target?.zone === "pinned";
 
   return (
     <aside className={`sidebar ${drag ? "is-dragging" : ""}`} style={{ width }}>
       <div className="sb-top">
-        <button className="sb-new" onClick={(e) => openLauncher(e)} aria-keyshortcuts="Control+Shift+Space">
-          <Plus size={15} strokeWidth={2.2} />
-          <span>New session</span>
+        <button className="sb-search" onClick={() => setUi({ palette: true })} aria-keyshortcuts="Control+Shift+P">
+          <Search size={14} />
+          <span>Search</span>
+          <Kbd keys="Ctrl+Shift+P" />
         </button>
-        <button className="sb-open" onClick={() => A.addSpaceFromDialog()} aria-keyshortcuts="Control+Shift+O">
-          <FolderPlus size={15} />
-          <span>Open folder</span>
-        </button>
+        <IconButton size="sm" tip="New session|Ctrl+Shift+Space" onClick={(e) => openLauncher(e)}>
+          <SquarePen size={15} />
+        </IconButton>
       </div>
-
-      <nav className="sb-tools" aria-label="Tools">
-        <NavItem icon={<LayoutGrid size={15} />} label="Overview" active={ui.overview} onClick={() => setUi({ overview: !ui.overview })} trail={counts.agents ? <span className="count">{counts.agents}</span> : null} kbd="Ctrl+Shift+M" />
-        <NavItem icon={<Bell size={15} />} label="Inbox" active={ui.inbox} onClick={() => panel("inbox")} trail={<Badge n={counts.needs} tone="attention" />} kbd="Ctrl+Shift+A" />
-        <NavItem icon={<GitCompareArrows size={15} />} label="Changes" active={ui.changes} onClick={() => panel("changes")} trail={changed ? <span className="count">{changed}</span> : null} kbd="Ctrl+Shift+G" />
-        <NavItem icon={<FileCode2 size={15} />} label="Code" active={ui.code} onClick={() => setUi({ code: !ui.code, changes: false, inbox: false, clipboard: false })} kbd="Ctrl+Shift+I" />
-        <NavItem icon={<ClipboardList size={15} />} label="Clipboard" active={ui.clipboard} onClick={() => panel("clipboard")} trail={clipCount ? <span className="count">{clipCount}</span> : null} />
-        <NavItem icon={<MessageSquareText size={15} />} label="Composer" active={ui.composer} onClick={() => setUi({ composer: !ui.composer })} />
-      </nav>
+      <button className="sb-open" onClick={() => A.addSpaceFromDialog()} aria-keyshortcuts="Control+Shift+O">
+        <FolderPlus size={14} />
+        <span>Open folder</span>
+        <Kbd keys="Ctrl+Shift+O" />
+      </button>
 
       <div className="sb-scroll">
         {showPinZone && (
@@ -411,13 +346,12 @@ export function Sidebar() {
             <div className="sb-head">
               <span className="sb-head-label">Pinned</span>
             </div>
-            <div className={`pin-grid ${pinTarget ? "drop-active" : ""} ${pinned.length ? "" : "empty"}`} data-drop-zone="pinned">
+            <div className={`space-list ${pinTarget ? "drop-active" : ""} ${pinned.length ? "" : "empty"}`} data-drop-zone="pinned">
               {pinned.map((sp) => (
-                <SpaceTile key={sp.id} space={sp} active={sp.id === activeSpaceId} dropCls={dropClass(drag, sp.id)} onDragStart={start} />
+                <SpaceRow key={sp.id} space={sp} zone="pinned" active={sp.id === activeSpaceId} now={now} dropCls={dropClass(drag, sp.id)} onDragStart={start} />
               ))}
-              {!pinned.length && <span className="pin-hint"><Pin size={13} /> {drag ? "Drop here to pin" : "Drag a space here to pin it"}</span>}
+              {!pinned.length && <span className="pin-hint"><Pin size={12} /> {drag ? "Drop here to pin" : "Drag a space here to pin it"}</span>}
             </div>
-            {activePinned && <PinnedLane space={activePinned} now={now} />}
           </section>
         )}
 
@@ -427,7 +361,6 @@ export function Sidebar() {
               <span className="sb-head-label">Spaces</span>
               <ChevronRight size={11} strokeWidth={2.4} className={`sb-head-chev ${listFolded ? "" : "open"}`} />
             </button>
-            {others.length > 0 && <span className="count">{others.length}</span>}
             {listFolded && <Badge n={hiddenNeeds} tone="attention" />}
             <span className="sb-head-fill" />
             <span className="sb-head-actions">
@@ -436,13 +369,13 @@ export function Sidebar() {
                   {allFolded ? <ChevronsUpDown size={13} /> : <ChevronsDownUp size={13} />}
                 </IconButton>
               )}
-              <IconButton size="xs" tip="Open folder as space|Ctrl+Shift+O" onClick={() => A.addSpaceFromDialog()}><Plus size={13} /></IconButton>
+              <IconButton size="xs" tip="Open folder as space|Ctrl+Shift+O" onClick={() => A.addSpaceFromDialog()}><FolderPlus size={13} /></IconButton>
             </span>
           </div>
           {!listFolded && (
             <div className={`space-list ${drag?.target?.zone === "list" && !drag.target.id ? "drop-end" : ""}`} data-drop-zone="list">
               {others.map((sp) => (
-                <SpaceRow key={sp.id} space={sp} active={sp.id === activeSpaceId} now={now} dropCls={dropClass(drag, sp.id)} onDragStart={start} />
+                <SpaceRow key={sp.id} space={sp} zone="list" active={sp.id === activeSpaceId} now={now} dropCls={dropClass(drag, sp.id)} onDragStart={start} />
               ))}
               {!others.length && (
                 <div className="sb-empty">{pinned.length ? "Every space is pinned. Drag one here to unpin it." : "Open a folder to make a space."}</div>
@@ -451,12 +384,6 @@ export function Sidebar() {
           )}
         </section>
       </div>
-
-      <div className="sb-foot">
-        <NavItem icon={<SettingsIcon size={15} />} label="Settings" onClick={() => setUi({ settings: true })} kbd="Ctrl+," />
-        <IconButton size="sm" tip="Keyboard shortcuts" onClick={() => setUi({ settings: true, settingsSection: "shortcuts" })}><Keyboard size={15} /></IconButton>
-      </div>
     </aside>
   );
 }
-

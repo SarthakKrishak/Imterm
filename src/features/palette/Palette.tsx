@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { CornerDownLeft, GitBranch, RefreshCw, Search, SquareTerminal, Stethoscope, TextCursorInput } from "lucide-react";
+import { CornerDownLeft, GitBranch, Lightbulb, MessageSquare, RefreshCw, Search, SquareTerminal, Stethoscope, TextCursorInput } from "lucide-react";
+import { sendFeedback } from "@/lib/feedback";
 import { useStore, setUi, get, agentName } from "@/state/store";
 import * as A from "@/state/actions";
 import { BINDINGS, keyFor } from "@/app/keys";
@@ -50,6 +51,8 @@ function buildCommands(): Cmd[] {
   const extra: [string, ReactNode, () => void][] = [
     ["Re-detect shells and agents", <RefreshCw size={16} />, () => A.reloadProfiles()],
     ["Run diagnostics", <Stethoscope size={16} />, () => setUi({ diagnostics: true, settings: false })],
+    ["Send feedback (report a bug)", <MessageSquare size={16} />, () => void sendFeedback("bug")],
+    ["Suggest a feature", <Lightbulb size={16} />, () => void sendFeedback("idea")],
     ["Rename current tab…", <TextCursorInput size={16} />, () => { const t = get().spaces.find((x) => x.id === get().activeSpaceId)?.activeTabId; if (t) A.renameTab(t); }],
     ["Rename current space…", <TextCursorInput size={16} />, () => A.renameSpace(get().activeSpaceId)],
     ["Restart current pane", <RefreshCw size={16} />, () => { const id = get().focusedPaneId; if (id) reg.restart(id); }],

@@ -19,7 +19,7 @@
 #>
 param(
   [string]$KeyPath = (Join-Path $env:USERPROFILE '.tauri\imterm.key'),
-  [string]$SiteUrl = 'https://imterm.vercel.app'
+  [string]$SiteUrl = 'https://termium.imaginum.in'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot

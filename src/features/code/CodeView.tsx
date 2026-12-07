@@ -25,9 +25,21 @@ type Tab = {
   dirty: boolean;
   /** Changed on disk while you had unsaved edits. */
   conflict: boolean;
-  note?: string; // binary or too large
+  note?: string; // binary, too large, not UTF-8, or deleted
+  /** The file's line ending. The editor always holds "\n"; a save writes this one back. */
+  eol: "\n" | "\r\n";
 };
 type Edit = { path: string; kind: string; at: number; count: number };
+
+const DELETED = "Deleted on disk";
+/** CRLF files (most files on Windows) stay CRLF: saving one mustn't rewrite every line. */
+const eolOf = (text: string): Tab["eol"] => (text.includes("\r\n") ? "\r\n" : "\n");
+const toLf = (text: string) => text.replace(/\r\n?/g, "\n");
+const noteFor = (f: { binary: boolean; notUtf8?: boolean; text: string | null; size: number }) =>
+  f.binary ? "Binary file"
+  : f.notUtf8 ? "Not UTF-8 text: open it in your editor, which keeps its encoding"
+  : f.text == null ? `Too large to open (${(f.size / 1024 / 1024).toFixed(1)} MB)`
+  : undefined;
 
 const base = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
@@ -120,11 +132,11 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
     }
     try {
       const f = await api.codeRead(root, path);
-      const note = f.binary ? "Binary file" : f.text == null ? `Too large to open (${(f.size / 1024 / 1024).toFixed(1)} MB)` : undefined;
-      const state = f.text != null ? await ed.createState(base(path), f.text) : await ed.createState("", "");
+      const note = noteFor(f);
+      const state = f.text != null ? await ed.createState(base(path), toLf(f.text)) : await ed.createState("", "");
       const cur = activeRef.current;
       if (cur) patchTab(cur, { state: ed.view.state });
-      const tab: Tab = { path, state, mtime: f.mtime, dirty: false, conflict: false, note };
+      const tab: Tab = { path, state, mtime: f.mtime, dirty: false, conflict: false, note, eol: eolOf(f.text ?? "") };
       setTabs((ts) => [...ts, tab]);
       tabsRef.current = [...tabsRef.current, tab];
       ed.view.setState(state);
@@ -167,7 +179,8 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
     if (!ed || !path || !t || t.note) return;
     try {
       ownSaves.current.set(path, Date.now());
-      const mtime = await api.codeWrite(root, path, ed.view.state.doc.toString(), force ? null : t.mtime);
+      const text = ed.view.state.doc.toString();
+      const mtime = await api.codeWrite(root, path, t.eol === "\r\n" ? text.replace(/\n/g, "\r\n") : text, force ? null : t.mtime);
       patchTab(path, { mtime, dirty: false, conflict: false, state: ed.view.state });
     } catch (e) {
       ownSaves.current.delete(path);
@@ -214,15 +227,18 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
       for (const c of changes) {
         const t = tabsRef.current.find((x) => x.path === c.path);
         if (!t || !ed) continue;
-        if (c.kind === "remove") { patchTab(c.path, { note: "Deleted on disk" }); continue; }
+        if (c.kind === "remove") { patchTab(c.path, { note: DELETED }); continue; }
         if (t.dirty) { patchTab(c.path, { conflict: true }); continue; }
         try {
           const f = await api.codeRead(root, c.path);
           if (f.text == null) continue;
           const st = activeRef.current === c.path ? ed.view.state : t.state;
           if (!st) continue;
-          const r = ed.applyExternal(st, f.text);
-          patchTab(c.path, { state: r?.state ?? st, mtime: f.mtime, conflict: false });
+          // The editor's text is "\n"-only: compare like with like, or the change lands at the wrong place.
+          const r = ed.applyExternal(st, toLf(f.text));
+          // Written again after being deleted (agents often delete and rewrite): editable again.
+          const back = t.note === DELETED ? { note: undefined } : {};
+          patchTab(c.path, { state: r?.state ?? st, mtime: f.mtime, conflict: false, eol: eolOf(f.text), ...back });
         } catch { /* gone again */ }
       }
       // Follow: open the most recent edited text file, at the change.

@@ -3,6 +3,7 @@ import { useStore } from "@/state/store";
 import { handleKey } from "@/app/keys";
 import { TitleBar } from "@/features/titlebar/TitleBar";
 import { Sidebar } from "@/features/sidebar/Sidebar";
+import { Rail } from "@/features/rail/Rail";
 import { Workspace } from "@/features/workspace/Workspace";
 import { ChangesPanel } from "@/features/changes/ChangesPanel";
 import { InboxPanel } from "@/features/inbox/InboxPanel";
@@ -58,6 +59,7 @@ export function App() {
     <div className={`app ${focused ? "" : "window-inactive"} ${sidebar ? "" : "no-sidebar"}`}>
       <TitleBar />
       <div className="frame">
+        <Rail />
         {sidebar && <Sidebar />}
         <div className="content">
           <div className="work-col">

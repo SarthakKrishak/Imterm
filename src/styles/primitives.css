@@ -105,7 +105,7 @@
 /* ── Status ─────────────────────────────────────────────────────────────── */
 
 .st { display: inline-block; flex-shrink: 0; border-radius: 50%; }
-.st-needs_you { background: var(--st-needs); box-shadow: 0 0 0 3px rgba(245, 165, 36, 0.16); }
+.st-needs_you { background: var(--st-needs); box-shadow: 0 0 0 3px rgba(240, 132, 76, 0.16); }
 .st-done { background: var(--st-done); }
 .st-idle { background: transparent; box-shadow: inset 0 0 0 1.5px var(--st-idle); }
 .st-working {
@@ -134,19 +134,18 @@
   white-space: nowrap;
 }
 .pill.ok { color: var(--st-done); background: rgba(62, 207, 142, 0.08); box-shadow: inset 0 0 0 1px rgba(62, 207, 142, 0.22); }
-.pill.warn { color: var(--st-needs-text); background: rgba(245, 165, 36, 0.08); box-shadow: inset 0 0 0 1px rgba(245, 165, 36, 0.24); }
+.pill.warn { color: var(--st-needs-text); background: rgba(240, 132, 76, 0.08); box-shadow: inset 0 0 0 1px rgba(240, 132, 76, 0.24); }
 
 /* ── Tooltip ────────────────────────────────────────────────────────────── */
 
 .tooltip {
   position: fixed; z-index: 1000; transform: translate(-50%, -100%); pointer-events: none;
   display: flex; align-items: center; gap: 8px; max-width: 360px; padding: 5px 8px;
-  background: #1b1c21; color: var(--fg); font-size: 12px; font-weight: 500; line-height: 1.35;
+  background: #1e1e1e; color: var(--fg); font-size: 12px; font-weight: 500; line-height: 1.35;
   border-radius: 7px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 24px -6px rgba(0, 0, 0, 0.6);
   animation: in-fade var(--dur-fast) var(--ease);
 }
-.tooltip.below { transform: translate(-50%, 0); }
-.tooltip .kbd kbd { background: rgba(255, 255, 255, 0.06); }
+.tooltip.below { transform: translate(-50%, 0); }.tooltip .kbd kbd { background: rgba(255, 255, 255, 0.06); }
 
 /* ── Overlay scaffolding ────────────────────────────────────────────────── */
 

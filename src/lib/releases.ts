@@ -13,6 +13,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.2.7",
+    date: "December 2026",
+    items: [
+      { title: "A new look and logo", text: "Termium is now graphite and calm, with a new logo, and Settings and every panel match. Colour means something again: an orange dot is an agent that needs you." },
+      { title: "A cleaner sidebar and an icon rail", text: "Overview, Inbox, Changes, Code, Clipboard and Settings moved to a rail at the left edge; hover it for names and shortcuts. Open folder sits under the search box, and each agent is one tidy line." },
+      { title: "Checkpoints you can count on", text: "There's now always a checkpoint from before an agent started, even on a freshly committed repo. Restores give back your files byte for byte, every restore can be undone from a clearly named checkpoint, and each git worktree keeps its own." },
+      { title: "Fix: Termium is back in the Start menu", text: "If you updated from Imterm, Termium was missing from the Start menu and Windows search. This update puts it back." },
+      { title: "Safer with untrusted output", text: "A program could close Termium with one crafted escape sequence, or make it contact a network share the next time it started. Both are fixed, and pasted file names are always quoted safely in PowerShell." },
+      { title: "The Code view keeps your files intact", text: "Saving no longer changes Windows line endings, files in other encodings open read-only instead of being rewritten, and an interrupted save can't leave a half-written file." },
+      { title: "More fixes", text: "Agents installed but not yet on your PATH are found again, a damaged session no longer stops Termium from starting, and updates now come from the new website address." },
+    ],
+  },
+  {
     version: "0.2.6",
     date: "December 2026",
     items: [

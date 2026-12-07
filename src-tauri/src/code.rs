@@ -41,6 +41,9 @@ pub struct FileText {
     /// Last write time in ms since the epoch: saving checks it hasn't changed since.
     pub mtime: u64,
     pub binary: bool,
+    /// Text in another encoding (Windows-1252, UTF-16…): not opened, because saving it back as
+    /// UTF-8 would change every non-ASCII character in the file.
+    pub not_utf8: bool,
 }
 
 #[derive(Serialize, Clone)]
@@ -124,14 +127,16 @@ pub fn read(root: &str, rel: &str) -> Result<FileText, String> {
     let size = meta.len();
     let mt = mtime(&p);
     if size > MAX_READ {
-        return Ok(FileText { text: None, size, mtime: mt, binary: false });
+        return Ok(FileText { text: None, size, mtime: mt, binary: false, not_utf8: false });
     }
     let bytes = std::fs::read(&p).map_err(|e| format!("Couldn't read {rel}: {e}"))?;
     if bytes.iter().take(8000).any(|&b| b == 0) {
-        return Ok(FileText { text: None, size, mtime: mt, binary: true });
+        return Ok(FileText { text: None, size, mtime: mt, binary: true, not_utf8: false });
     }
-    let text = String::from_utf8(bytes).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned());
-    Ok(FileText { text: Some(text), size, mtime: mt, binary: false })
+    match String::from_utf8(bytes) {
+        Ok(text) => Ok(FileText { text: Some(text), size, mtime: mt, binary: false, not_utf8: false }),
+        Err(_) => Ok(FileText { text: None, size, mtime: mt, binary: false, not_utf8: true }),
+    }
 }
 
 /// Save `text`, unless the file changed on disk since it was read at `expected` (an agent wrote
@@ -144,9 +149,21 @@ pub fn write(root: &str, rel: &str, text: &str, expected: Option<u64>) -> Result
             return Err("changed-on-disk".into());
         }
     }
-    std::fs::write(&p, text).map_err(|e| format!("Couldn't save {rel}: {e}"))?;
+    // Written next to the file, then moved over it: a crash or a full disk mid-save leaves the
+    // old file, never a truncated one.
+    let name = p.file_name().ok_or("That path is outside this space.")?.to_string_lossy().into_owned();
+    // If the file can't be replaced (another program holds it open), it's written in place.
+    let tmp = p.with_file_name(format!(".{name}{SAVE_SUFFIX}"));
+    let atomic = std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, &p));
+    if atomic.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+        std::fs::write(&p, text).map_err(|e| format!("Couldn't save {rel}: {e}"))?;
+    }
     Ok(mtime(&p))
 }
+
+/// Ending of the temporary file a save writes first (left out of the change stream).
+const SAVE_SUFFIX: &str = ".termium-save";
 
 // ── Watching ───────────────────────────────────────────────────────────────
 
@@ -176,6 +193,9 @@ fn ignore_rules(root: &Path) -> Gitignore {
 fn skipped(rules: &Gitignore, root: &Path, p: &Path) -> bool {
     let Ok(rel) = p.strip_prefix(root) else { return true };
     if rel.components().any(|c| c.as_os_str() == ".git") {
+        return true;
+    }
+    if p.file_name().is_some_and(|n| n.to_string_lossy().ends_with(SAVE_SUFFIX)) {
         return true;
     }
     rules.matched_path_or_any_parents(rel, p.is_dir()).is_ignore()
@@ -273,6 +293,13 @@ mod tests {
         assert_eq!(f.text.as_deref(), Some("let a = 1;\n"));
         assert!(write(&root, "src/a.ts", "let a = 2;\n", Some(f.mtime.wrapping_sub(5000))).is_err());
         assert!(write(&root, "src/a.ts", "let a = 2;\n", Some(f.mtime)).is_ok());
+        assert_eq!(std::fs::read_to_string(dir.join("src/a.ts")).unwrap(), "let a = 2;\n");
+        assert!(!dir.join("src/.a.ts.termium-save").exists(), "the temporary file is gone");
+
+        // Text in another encoding isn't opened: saving it as UTF-8 would rewrite its characters.
+        std::fs::write(dir.join("latin1.txt"), b"caf\xe9\r\n").unwrap();
+        let l = read(&root, "latin1.txt").unwrap();
+        assert!(l.text.is_none() && l.not_utf8 && !l.binary);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

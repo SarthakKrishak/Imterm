@@ -10,7 +10,7 @@ import { unseenReleases } from "@/lib/updates";
 import type { Release } from "@/lib/releases";
 import { Button, IconButton } from "@/ui/primitives";
 
-const RELEASE_NOTES_URL = "https://imterm.vercel.app/releases/";
+const RELEASE_NOTES_URL = "https://termium.imaginum.in/releases/";
 
 /** An icon for a release item, picked from words in its title. */
 const ICONS: [RegExp, LucideIcon][] = [

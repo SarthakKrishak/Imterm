@@ -1,6 +1,6 @@
 <#
-  Draws the installer artwork in the website's style: indigo, the Termium logo, and hand-drawn
-  (sketch) strokes. Rendered at 2x so it stays sharp on high-DPI screens (NSIS scales it down).
+  Draws the installer artwork in the app's style: graphite, a dot grid, the Termium mark, and
+  hand-drawn (sketch) strokes. Rendered at 2x so it stays sharp on high-DPI screens (NSIS scales it down).
     powershell -ExecutionPolicy Bypass -File scripts\installer-art.ps1
   Writes src-tauri/windows/installer-sidebar.bmp (Welcome/Finish pages) and installer-header.bmp.
 #>
@@ -28,16 +28,27 @@ function SketchBox($g, $pen, [float]$x, [float]$y, [float]$w, [float]$h) {
   Sketch $g $pen $x $y ($x + $w) $y; Sketch $g $pen ($x + $w) $y ($x + $w) ($y + $h)
   Sketch $g $pen ($x + $w) ($y + $h) $x ($y + $h); Sketch $g $pen $x ($y + $h) $x $y
 }
-function Logo($g, [float]$x, [float]$y, [float]$s, $tile, $ink) {
+# The Termium mark, as in src-tauri/icons/source.svg: graphite tile, a "T" whose stem is a block
+# cursor, and the orange light.
+function Logo($g, [float]$x, [float]$y, [float]$s) {
   $k = $s / 64
-  $g.FillPath((New-Object System.Drawing.SolidBrush $tile), (RoundRect $x $y $s $s (15 * $k)))
-  $pen = New-Object System.Drawing.Pen($ink, (6 * $k)); $pen.StartCap = 'Round'; $pen.EndCap = 'Round'; $pen.LineJoin = 'Round'
-  $g.DrawLines($pen, [System.Drawing.PointF[]]@((New-Object System.Drawing.PointF(($x + 16.5 * $k), ($y + 21.5 * $k))), (New-Object System.Drawing.PointF(($x + 28 * $k), ($y + 32 * $k))), (New-Object System.Drawing.PointF(($x + 16.5 * $k), ($y + 42.5 * $k)))))
-  $b = New-Object System.Drawing.SolidBrush $ink
-  # the "t": stem, crossbar and foot, as in src-tauri/icons/source.svg
-  $g.FillPath($b, (RoundRect ($x + 38.8 * $k) ($y + 14 * $k) (7.4 * $k) (31 * $k) (2 * $k)))
-  $g.FillPath($b, (RoundRect ($x + 33 * $k) ($y + 22.4 * $k) (19 * $k) (6.4 * $k) (2 * $k)))
-  $g.FillPath($b, (RoundRect ($x + 38.8 * $k) ($y + 38.6 * $k) (13.4 * $k) (6.4 * $k) (2 * $k)))
+  $tileRect = New-Object System.Drawing.RectangleF($x, $y, $s, $s)
+  $g.FillPath((New-Object System.Drawing.Drawing2D.LinearGradientBrush($tileRect, (& $C 255 48 48 53), (& $C 255 11 11 13), 90)), (RoundRect $x $y $s $s (15 * $k)))
+  $sheenRect = New-Object System.Drawing.RectangleF($x, $y, $s, ($s * 0.45))
+  $g.FillPath((New-Object System.Drawing.Drawing2D.LinearGradientBrush($sheenRect, (& $C 36 255 255 255), (& $C 0 255 255 255), 90)), (RoundRect $x $y $s ($s * 0.45) (15 * $k)))
+  $g.DrawPath((New-Object System.Drawing.Pen((& $C 36 255 255 255), (1.5 * $k))), (RoundRect ($x + 0.75 * $k) ($y + 0.75 * $k) ($s - 1.5 * $k) ($s - 1.5 * $k) (14.25 * $k)))
+  $glyphRect = New-Object System.Drawing.RectangleF($x, ($y + 16 * $k), $s, (34 * $k))
+  $glyph = New-Object System.Drawing.Drawing2D.LinearGradientBrush($glyphRect, (& $C 255 255 255 255), (& $C 255 200 200 208), 90)
+  $g.FillPath($glyph, (RoundRect ($x + 13.5 * $k) ($y + 17 * $k) (26.5 * $k) (7.5 * $k) (3.75 * $k)))
+  $g.FillPath($glyph, (RoundRect ($x + 21 * $k) ($y + 28 * $k) (11.5 * $k) (20.5 * $k) (3 * $k)))
+  # the light: a soft glow, then the dot
+  $cx = $x + 46.5 * $k; $cy = $y + 20.75 * $k
+  $glowPath = New-Object System.Drawing.Drawing2D.GraphicsPath; $glowPath.AddEllipse(($cx - 9 * $k), ($cy - 9 * $k), (18 * $k), (18 * $k))
+  $glow = New-Object System.Drawing.Drawing2D.PathGradientBrush($glowPath)
+  $glow.CenterColor = (& $C 115 255 122 61); $glow.SurroundColors = [System.Drawing.Color[]]@((& $C 0 255 122 61))
+  $g.FillPath($glow, $glowPath)
+  $emberRect = New-Object System.Drawing.RectangleF(($cx - 4.6 * $k), ($cy - 4.6 * $k), (9.2 * $k), (9.2 * $k))
+  $g.FillEllipse((New-Object System.Drawing.Drawing2D.LinearGradientBrush($emberRect, (& $C 255 255 181 130), (& $C 255 238 90 34), 45)), $emberRect)
 }
 function Save($bmp, $name) {
   $out = New-Object System.Drawing.Bitmap($bmp.Width, $bmp.Height, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
@@ -52,13 +63,19 @@ $W = 328; $H = 628
 $bmp = New-Object System.Drawing.Bitmap $W, $H
 $g = [System.Drawing.Graphics]::FromImage($bmp); $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'AntiAliasGridFit'
 $rect = New-Object System.Drawing.Rectangle 0, 0, $W, $H
-$g.FillRectangle((New-Object System.Drawing.Drawing2D.LinearGradientBrush($rect, (& $C 255 96 106 255), (& $C 255 52 61 205), 90)), $rect)
-# graph paper, very faint, like the website's hero
-$grid = New-Object System.Drawing.Pen((& $C 22 255 255 255), 1)
-for ($x = 0; $x -le $W; $x += 32) { $g.DrawLine($grid, $x, 0, $x, $H) }
-for ($y = 0; $y -le $H; $y += 32) { $g.DrawLine($grid, 0, $y, $W, $y) }
+$g.FillRectangle((New-Object System.Drawing.Drawing2D.LinearGradientBrush($rect, (& $C 255 30 30 33), (& $C 255 12 12 13), 90)), $rect)
+# a dot grid that thickens toward the bottom corners, like the app's empty space
+for ($y = 0; $y -lt $H; $y += 10) {
+  for ($x = 0; $x -lt $W; $x += 10) {
+    $d = [Math]::Max(0, ($y / $H) - 0.3) * (0.35 + [Math]::Abs(($x / $W) - 0.5) * 1.6) + 0.04 * $rng.NextDouble()
+    if ($d -gt 0.06 + 0.12 * $rng.NextDouble()) {
+      $a = [int][Math]::Min(90, 25 + $d * 180)
+      $g.FillRectangle((New-Object System.Drawing.SolidBrush (& $C $a 255 255 255)), $x, $y, 2.4, 2.4)
+    }
+  }
+}
 
-Logo $g 44 64 104 $white (& $C 255 63 72 224)
+Logo $g 44 64 104
 $title = New-Object System.Drawing.Font('Segoe UI Semibold', 40, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
 $body = New-Object System.Drawing.Font('Segoe UI', 21, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
 $g.DrawString('Termium', $title, (New-Object System.Drawing.SolidBrush $white), 38, 196)
@@ -89,10 +106,10 @@ $W = 300; $H = 114
 $bmp = New-Object System.Drawing.Bitmap $W, $H
 $g = [System.Drawing.Graphics]::FromImage($bmp); $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'AntiAliasGridFit'
 $g.Clear($white)
-Logo $g 26 25 64 (& $C 255 79 90 242) $white
+Logo $g 26 25 64
 $name = New-Object System.Drawing.Font('Segoe UI Semibold', 30, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
 $g.DrawString('Termium', $name, (New-Object System.Drawing.SolidBrush (& $C 255 17 17 20)), 104, 30)
-$under = New-Object System.Drawing.Pen((& $C 255 74 85 240), 2.6); $under.StartCap = 'Round'; $under.EndCap = 'Round'
+$under = New-Object System.Drawing.Pen((& $C 255 240 132 76), 2.6); $under.StartCap = 'Round'; $under.EndCap = 'Round'
 Sketch $g $under 110 80 214 77 1.6
 $g.Dispose()
 Save $bmp 'installer-header.bmp'

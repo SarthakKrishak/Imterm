@@ -31,7 +31,10 @@ export function formatPathForShell(p: string, kind: string, isAgent: boolean): s
     return needsQuote ? `'${x.replace(/'/g, `'\\''`)}'` : x;
   }
   if (!isAgent && (kind === "pwsh" || kind === "powershell")) {
-    return needsQuote ? `'${p.replace(/'/g, "''")}'` : p;
+    // Anything but plain path characters is quoted (PowerShell also reads , { } @ # [ ] specially).
+    // PowerShell treats the curly quotes ‘ ’ ‚ ‛ as single quotes too: a file named x’;calc;’.png
+    // would end the string early and run `calc`. Each one is doubled, like '.
+    return /[^A-Za-z0-9_\-.:\\/]/.test(p) ? `'${p.replace(/['‘’‚‛]/g, "$&$&")}'` : p;
   }
   return needsQuote ? `"${p}"` : p;
 }

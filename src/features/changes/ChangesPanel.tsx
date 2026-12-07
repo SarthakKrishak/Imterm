@@ -242,7 +242,7 @@ function Checkpoints({ path }: { path: string }) {
     setUi({
       prompt: {
         title: `Restore “${c.label}”?`,
-        message: "Files go back to how they were at this checkpoint. Your current state is checkpointed first, so you can undo this. Files created after the checkpoint are kept.",
+        message: "Changed and deleted files go back to how they were at this checkpoint. Your current files are checkpointed first, so you can undo this. Files created since are kept, ignored files (like .env) aren't touched, and your commits and staging area stay as they are.",
         confirmOnly: true,
         danger: true,
         confirmLabel: "Restore files",
@@ -250,7 +250,10 @@ function Checkpoints({ path }: { path: string }) {
           setBusy(true);
           try {
             const r = await api.checkpointRestore(path, c.sha);
-            toast(`Restored “${c.label}” — ${r.keptNewFiles.length ? `${r.keptNewFiles.length} newer file${r.keptNewFiles.length > 1 ? "s were" : " was"} kept. ` : ""}Undo with the “Before restore” checkpoint.`, "success");
+            const kept = r.keptNewFiles.length ? `${r.keptNewFiles.length} newer file${r.keptNewFiles.length > 1 ? "s were" : " was"} kept. ` : "";
+            // The undo point: made just now, or the newest checkpoint when the files already matched it.
+            const undo = r.safety ? `To undo, restore “${r.safety.label}”${r.safetyNew ? ", now at the top of the list" : ""}.` : "";
+            toast(`Restored “${c.label}” — ${kept}${undo}`, "success");
             load();
           } catch (e) {
             toast(`Couldn't restore — ${e}`, "error");

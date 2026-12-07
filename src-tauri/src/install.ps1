@@ -59,7 +59,7 @@ function Node-Major {
 }
 
 Write-Host ''
-Write-Host "$esc[1;38;5;105m>i  Installing $Name$esc[0m"
+Write-Host "$esc[1;38;5;209m>i  Installing $Name$esc[0m"
 Say "    with $Source" 'DarkGray'
 
 $existing = Find-Bin

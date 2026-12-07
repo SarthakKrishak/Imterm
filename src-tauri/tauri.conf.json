@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Termium",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "identifier": "dev.termium.app",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -70,6 +70,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDBDM0MwRTBEOEQyODg3MjQKUldRa2h5aU5EUTQ4RENTakJ0blBoUDZiQjY0emRvSW5VUEdCTm5YSk96QTdOaVYrSW94dHE2Z1QK",
       "endpoints": [
+        "https://termium.imaginum.in/updates/latest.json",
         "https://imterm.vercel.app/updates/latest.json"
       ],
       "windows": {

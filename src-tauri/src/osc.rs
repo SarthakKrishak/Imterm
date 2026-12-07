@@ -110,7 +110,7 @@ impl OscScanner {
             "9" => {
                 if let Some(p) = rest.strip_prefix("9;") {
                     let p = p.trim().trim_matches('"');
-                    if !p.is_empty() {
+                    if !p.is_empty() && !remote_path(p) {
                         out.push(Meta::Cwd(posix_to_windows(p).unwrap_or_else(|| p.to_string())));
                     }
                 } else if let Some(p) = rest.strip_prefix("4;") {
@@ -158,14 +158,26 @@ impl OscScanner {
     }
 }
 
+/// A network (UNC) or device path. Any program can report a folder, and Termium opens the
+/// pane's folder later (a split, the next start), so `\\attacker\share` would make Windows
+/// connect to that server and offer the user's sign-in (an NTLM hash). Such reports are ignored,
+/// except WSL's own `\\wsl$\` and `\\wsl.localhost\` paths, which never leave the PC.
+fn remote_path(p: &str) -> bool {
+    let l = p.replace('/', "\\").to_ascii_lowercase();
+    l.starts_with("\\\\") && !(l.starts_with("\\\\wsl$\\") || l.starts_with("\\\\wsl.localhost\\"))
+}
+
+/// Works on bytes: the input is program output, and slicing the `str` after a `%` could cut a
+/// multi-byte character in half and panic (which, with panic = "abort", ends Termium).
 fn percent_decode(s: &str) -> String {
     let bytes = s.as_bytes();
+    let hex = |b: u8| (b as char).to_digit(16).map(|d| d as u8);
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
         if bytes[i] == b'%' && i + 2 < bytes.len() {
-            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
-                out.push(v);
+            if let (Some(hi), Some(lo)) = (hex(bytes[i + 1]), hex(bytes[i + 2])) {
+                out.push(hi << 4 | lo);
                 i += 3;
                 continue;
             }
@@ -239,6 +251,28 @@ mod tests {
         assert_eq!(scan(b"\x1b]7;file://PC/c/Users/me%20x\x07"), vec![Meta::Cwd("C:\\Users\\me x".into())]);
         assert_eq!(posix_to_windows("/mnt/d/code"), Some("D:\\code".into()));
         assert_eq!(posix_to_windows("/home/me"), None);
+    }
+
+    #[test]
+    fn hostile_cwd_urls_never_panic() {
+        // A '%' followed by a multi-byte character used to slice through it and panic.
+        for url in ["file://h/c/x/%€", "file://h/c/%€%", "file://h/c/%e", "file://h/c/%", "file://h/c/%zz/é%41"] {
+            let mut sc = OscScanner::default();
+            let mut out = vec![];
+            sc.feed(format!("\x1b]7;{url}\x07").as_bytes(), &mut out);
+        }
+        assert_eq!(percent_decode("/c/a%41%e2%82%ac"), "/c/aA€");
+        assert_eq!(percent_decode("/c/%€"), "/c/%€");
+    }
+
+    #[test]
+    fn network_cwds_are_ignored_but_wsl_is_kept() {
+        assert!(scan(b"\x1b]9;9;\\\\attacker\\share\x07").is_empty());
+        assert!(scan(b"\x1b]9;9;//attacker/share\x07").is_empty());
+        assert!(scan(b"\x1b]9;9;\\\\?\\UNC\\attacker\\share\x07").is_empty());
+        assert_eq!(scan(b"\x1b]9;9;\\\\wsl$\\Ubuntu\\home\x07"), vec![Meta::Cwd("\\\\wsl$\\Ubuntu\\home".into())]);
+        assert_eq!(scan(b"\x1b]9;9;\\\\wsl.localhost\\Ubuntu\x07"), vec![Meta::Cwd("\\\\wsl.localhost\\Ubuntu".into())]);
+        assert_eq!(scan(b"\x1b]9;9;D:\\code\x07"), vec![Meta::Cwd("D:\\code".into())]);
     }
 
     #[test]

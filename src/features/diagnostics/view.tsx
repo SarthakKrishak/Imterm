@@ -30,7 +30,7 @@ export function mountDiagnostics(el: HTMLElement, onClose: () => void, onRerun: 
     cursorBlink: false,
     cursorInactiveStyle: "none",
     customGlyphs: true,
-    theme: { background: bg, foreground: "#ededf0", cursor: bg, cursorAccent: bg, selectionBackground: "#8f97ff33" },
+    theme: { background: bg, foreground: "#ededf0", cursor: bg, cursorAccent: bg, selectionBackground: "#ffffff26" },
   });
   const fit = new FitAddon();
   term.loadAddon(fit);
