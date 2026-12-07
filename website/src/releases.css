@@ -6,10 +6,10 @@
 
 .rel-intro { position: relative; }
 .rel-intro::before {
-  /* graph paper behind the heading, as on the home page */
+  /* the dot texture behind the heading, as on the home page */
   content: ""; position: absolute; inset: -72px -20% -40px; z-index: -1; pointer-events: none;
-  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size: 32px 32px;
+  background-image: radial-gradient(var(--dots) 1.1px, transparent 1.5px);
+  background-size: 7px 7px;
   -webkit-mask-image: radial-gradient(ellipse 60% 70% at 30% 40%, #000 15%, transparent 75%);
   mask-image: radial-gradient(ellipse 60% 70% at 30% 40%, #000 15%, transparent 75%);
 }

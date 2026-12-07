@@ -198,10 +198,27 @@ const LUCIDE: Record<string, string> = {
   branch: `<svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 4-6 3-11 6"/></svg>`,
   file: `<svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>`,
 };
+// The app's icon rail and sidebar glyphs (Lucide, as in the app).
+const svg = (d: string) => `<svg viewBox="0 0 24 24">${d}</svg>`;
+const RAIL: Record<string, string> = {
+  layers: svg(`<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>`),
+  grid: svg(`<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>`),
+  bell: svg(`<path d="M10.27 21a2 2 0 0 0 3.46 0"/><path d="M3.26 15.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 13.96 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.41 5.96-2.74 7.33"/>`),
+  diff: svg(`<circle cx="5" cy="6" r="3"/><path d="M12 6h5a2 2 0 0 1 2 2v7"/><path d="m15 9-3-3 3-3"/><circle cx="19" cy="18" r="3"/><path d="M12 18H7a2 2 0 0 1-2-2V9"/><path d="m9 15 3 3-3 3"/>`),
+  code: svg(`<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m10 13-2 2 2 2"/><path d="m14 17 2-2-2-2"/>`),
+  clip: svg(`<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/>`),
+  msg: svg(`<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M13 8H7M17 12H7"/>`),
+  keys: svg(`<path d="M10 8h.01M12 12h.01M14 8h.01M16 12h.01M18 8h.01M6 8h.01M7 16h10M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/>`),
+  gear: svg(`<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>`),
+  folder: svg(`<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>`),
+  folderPlus: svg(`<path d="M12 10v6M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>`),
+  pen: svg(`<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.38 2.63a1 1 0 0 1 3 3l-9.02 9a2 2 0 0 1-.85.51l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.85z"/>`),
+  panel: svg(`<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/>`),
+};
 const paletteHtml = (query: string) => {
   const q = query.toLowerCase();
   const items = PAL_ITEMS.filter(([, , label]) => !q || label.toLowerCase().includes(q));
-  let html = `<div class="pal-in">${LUCIDE.search}${query ? esc(query) + `<span class="cur" style="display:inline-block;width:1.5px;height:16px;background:#8f97ff;margin-left:-8px;animation:blink 1.1s steps(1) infinite"></span>` : `<span class="ph-t">Search agents, spaces and commands</span>`}</div>`;
+  let html = `<div class="pal-in">${LUCIDE.search}${query ? esc(query) + `<span class="cur" style="display:inline-block;width:1.5px;height:16px;background:#e4e4e4;margin-left:-8px;animation:blink 1.1s steps(1) infinite"></span>` : `<span class="ph-t">Search agents, spaces and commands</span>`}</div>`;
   let group = "";
   html += `<div class="pal-list">`;
   items.forEach(([g, icon, label, kbd], i) => {
@@ -365,8 +382,8 @@ export class Demo {
 
   constructor(root: HTMLElement) {
     this.root = root;
-    root.innerHTML = `<div class="w"><div class="tb"></div><div class="bd"><div class="sb"></div><div class="panes"></div></div><div class="sbar"></div></div><div class="ov"></div><div class="toasts"></div><div class="ptr hide"><svg viewBox="0 0 18 22" width="18" height="22"><path d="M2 2v15.5l4.2-3.9 2.7 6.2 2.8-1.2-2.7-6.1H15z" fill="#fff" stroke="#000" stroke-width="1.2" stroke-linejoin="round"/></svg></div>`;
-    for (const k of ["tb", "sb", "panes", "sbar", "ov", "toasts", "ptr"]) this.el[k] = root.querySelector(`.${k}`)!;
+    root.innerHTML = `<div class="w"><div class="tb"></div><div class="bd"><div class="rl"></div><div class="sb"></div><div class="panes"></div></div><div class="sbar"></div></div><div class="ov"></div><div class="toasts"></div><div class="ptr hide"><svg viewBox="0 0 18 22" width="18" height="22"><path d="M2 2v15.5l4.2-3.9 2.7 6.2 2.8-1.2-2.7-6.1H15z" fill="#fff" stroke="#000" stroke-width="1.2" stroke-linejoin="round"/></svg></div>`;
+    for (const k of ["tb", "rl", "sb", "panes", "sbar", "ov", "toasts", "ptr"]) this.el[k] = root.querySelector(`.${k}`)!;
     this.fast = matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.render();
   }
@@ -455,19 +472,30 @@ export class Demo {
   private render() {
     const s = this.s;
     const active = SPACES[0];
-    // Title bar
+    // Title bar: the mark and name over the rail and sidebar, then the tabs as pills
     this.put("tb", this.el.tb,
-      `<img class="tb-logo" src="${ICON.logo}" alt=""><div class="tb-space"><span class="dot" style="width:7px;height:7px;border-radius:2px;background:${active.color}"></span>${active.name}<span class="br">${active.branch}</span></div>` +
+      `<div class="tb-brand"><img class="tb-logo" src="${ICON.logo}" alt=""><span class="tb-name">Termium</span></div>` +
       `<div class="tb-tabs">${s.tabs.map((t) => `<div class="tab ${t.on ? "on" : ""}">${img(t.icon).replace("<img", '<img width="14" height="14"').replace("<svg", '<svg width="14" height="14"')}${esc(t.title)}<span class="x">×</span></div>`).join("")}<span class="tb-plus">+</span></div>` +
+      `<span class="tb-ico">${RAIL.panel}</span>` +
       `<div class="tb-win"><span><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></span><span><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" rx="1.5"/></svg></span><span><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0 0 10"/></svg></span></div>`);
-    // Sidebar
+    // Icon rail, as in the app
+    const needs = s.agents.filter((a) => a.status === "needs").length;
+    const railBtn = (icon: string, on = false, badge = "") => `<span class="rl-b ${on ? "on" : ""}">${icon}${badge}</span>`;
+    this.put("rl", this.el.rl,
+      railBtn(RAIL.layers, true) + railBtn(RAIL.grid) +
+      railBtn(RAIL.bell, false, needs ? `<i class="rl-n">${needs}</i>` : "") +
+      railBtn(RAIL.diff, false, s.changes ? `<i class="rl-c">${s.changes}</i>` : "") +
+      railBtn(RAIL.code) + railBtn(RAIL.clip) + railBtn(RAIL.msg) +
+      `<span class="rl-fill"></span>` + railBtn(RAIL.keys) + railBtn(RAIL.gear));
+    // Sidebar: search and open folder, then spaces with their agents one line each
     const statusMark = (st: Status) => `<span class="st st-${st}"></span>`;
-    let sb = `<div class="sb-h">Spaces<span>+</span></div>`;
+    const mark = (st: Status) => st === "needs" ? `<span class="mk needs"></span>` : st === "done" ? `<span class="mk done"></span>` : st === "working" ? `<span class="st st-working"></span>` : "";
+    let sb = `<div class="sb-top"><div class="sb-search">${LUCIDE.search}Search</div><span class="sb-new">${RAIL.pen}</span></div>` +
+      `<div class="sb-open">${RAIL.folderPlus}Open folder</div><div class="sb-h">Spaces</div>`;
     for (const space of SPACES) {
-      sb += `<div class="sp ${space === active ? "on" : ""}"><span class="dot" style="background:${space.color}"></span>${space.name}<span class="br">${space.branch}</span></div>`;
+      sb += `<div class="sp ${space === active ? "on" : ""}">${RAIL.folder}<span class="sn">${space.name}</span><span class="br">${space.branch}</span></div>`;
       for (const a of s.agents.filter((x) => x.space === space.name)) {
-        const lbl = a.status === "needs" ? `<span class="st-lbl needs">Needs you</span>` : a.status === "done" ? `<span class="st-lbl done">Done</span>` : statusMark(a.status);
-        sb += `<div class="ag ${a.status === "needs" ? "hl" : a.status === "done" ? "dn" : ""}"><img src="${a.icon}" alt=""><span class="nm">${a.name}</span>${lbl}<span class="act">${esc(a.activity)}</span></div>`;
+        sb += `<div class="ag ${a.status === "needs" ? "hl" : ""}"><img src="${a.icon}" alt=""><span class="nm">${a.name}</span>${mark(a.status)}</div>`;
       }
     }
     this.put("sb", this.el.sb, sb);
@@ -719,14 +747,14 @@ export const SCENES: Scene[] = [
       c.layer("drawer", "drawer", drawerHtml("checkpoints", "", 0, true));
       await c.click();
       c.layer("scrim", "scrim", "");
-      c.layer("confirm", "confirm", `<div class="t">Restore “Before Codex”?</div><div class="s">4 files go back to how they were 2 minutes ago. Your current changes are saved as a new checkpoint first.</div><div class="btns"><span>Cancel</span><span class="p" data-ok>Restore</span></div>`);
+      c.layer("confirm", "confirm", `<div class="t">Restore “Before Codex”?</div><div class="s">4 files go back to how they were 2 minutes ago. Your current files are checkpointed first, so you can undo this. Files created since are kept.</div><div class="btns"><span>Cancel</span><span class="p" data-ok>Restore files</span></div>`);
       await c.wait(900);
       await c.move("[data-ok]", 0.5);
       await c.click();
       c.drop("confirm"); c.drop("scrim");
       c.layer("drawer", "drawer", drawerHtml("checkpoints", "", -1));
       c.set((s) => { s.changes = 2; });
-      c.toast("r", toastHtml(ICON.logo, "Restored “Before Codex”", "acme-web · 4 files"));
+      c.toast("r", toastHtml(ICON.logo, "Restored “Before Codex”", "To undo, restore “Before restoring ‘Before Codex’”"));
       c.hidePtr();
       await c.wait(2600);
       c.untoast("r");

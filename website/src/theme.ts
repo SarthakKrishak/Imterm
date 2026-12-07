@@ -1,4 +1,4 @@
-// Light by default; the toggle in the nav switches to dark and remembers it.
+// Dark (graphite, like the app) by default; the toggle in the nav switches to light and remembers it.
 // The inline script in each page's <head> applies the saved choice before first paint.
 
 import { scrollPageTo, smoothScrolling } from "./smooth";
@@ -58,7 +58,7 @@ export function initTheme() {
 
   const sync = () => {
     const dark = root.dataset.theme === "dark";
-    meta?.setAttribute("content", dark ? "#07080a" : "#fbfbfa");
+    meta?.setAttribute("content", dark ? "#0d0d0d" : "#fbfbfa");
     const label = dark ? "Switch to light theme" : "Switch to dark theme";
     for (const b of buttons) { b.setAttribute("aria-label", label); b.title = label; }
   };

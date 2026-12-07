@@ -1,11 +1,11 @@
 {
-    "version":  "0.2.6",
-    "notes":  "- File icons in the Code view\n- A text cursor in the editor\n- A clearer first-run setup\n- A new What\u0027s new",
-    "pub_date":  "2026-12-06T12:26:49Z",
+    "version":  "0.2.7",
+    "notes":  "- A new look and logo\n- A cleaner sidebar and an icon rail\n- Checkpoints you can count on\n- Fix: Termium is back in the Start menu\n- Safer with untrusted output\n- The Code view keeps your files intact\n- More fixes",
+    "pub_date":  "2026-12-07T20:37:27Z",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRa2h5aU5EUTQ4REVtS3VkdWRZTTh0TEhwbW4xeVdaOGdPMS9TZUhVaWFzOGp3UkE4NmVweEdNQXJuY0hDM1hGcWRiYURId2c3czR4elVYWUtiNHlWcHg1bmxKZmNGOFE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTYwMDA5CWZpbGU6VGVybWl1bV8wLjIuNl94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4yLjYKalFybzFoejR2L0d5UmV6QmQzSzIwTUl3V0h5V0R4REJpTzVUKzhFMjZCTWUzRUExWXVEMzhDZmNHQktsVkp1dnFBT0FXL1YwZ2JSclFFWXVnY3FyQ0E9PQo=",
-                                             "url":  "https://imterm.vercel.app/download/Termium_0.2.6_x64-setup.exe"
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRa2h5aU5EUTQ4RFBYTTFNanN1RmxCZ0hiQ2YvQWJjbzU5MWIweWRUT25HSGlKaHkxTUV3dHJjcE5YQjV5a1RWNVd1ME5NeHlhaEJMTTROWTZzcTQ1RzBJOVdkVzBjU0FZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2Njc1ODQ3CWZpbGU6VGVybWl1bV8wLjIuN194NjQtc2V0dXAuZXhlCXZlcnNpb246MC4yLjcKdmoyWUZhUDZvbkk0ZzVORWlyeEczNlRKNFlZTXRpZmc0alpqN2Zkajlqcm5aODZTQ1krK21iVEtNQW40djc1ejdpYTBxZnlGdjhYbndRS1hiVmVKQ0E9PQo=",
+                                             "url":  "https://termium.imaginum.in/download/Termium_0.2.7_x64-setup.exe"
                                          }
                   }
 }

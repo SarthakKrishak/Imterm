@@ -80,6 +80,20 @@
 .callout-doc { padding: 14px 18px; border-radius: 12px; background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); font-size: 15px; line-height: 1.7; color: var(--fg-2); }
 * + .callout-doc { margin-top: 16px; }
 
+/* Worked examples: a titled card with numbered steps and what happens. */
+.example { margin-top: 18px; padding: 18px 20px 20px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-2); }
+.example .ex-t { display: flex; align-items: center; gap: 10px; font-size: 15.5px; font-weight: 600; color: var(--fg); }
+.example .ex-t span { flex: none; font: 500 11px/1 var(--mono); padding: 4px 7px; border-radius: 6px; color: var(--accent); background: var(--accent-soft); }
+.example ol { margin: 12px 0 0; padding-left: 22px; list-style: decimal; display: grid; gap: 7px; color: var(--fg-2); }
+.example ol li::marker { color: var(--fg-4); }
+.example p { margin-top: 12px; }
+/* Terminal snippets: dark in both site themes, like the app. */
+.doc pre { margin-top: 14px; padding: 14px 16px; border-radius: 10px; overflow-x: auto; font: 400 13px/1.65 var(--mono); background: #111111; color: #e4e4e4; box-shadow: inset 0 0 0 1px var(--line-2); }
+.doc pre code { padding: 0; background: none; box-shadow: none; font: inherit; color: inherit; white-space: pre; }
+/* Options read as typed: no ligature turning -- into a dash. */
+.doc pre, .doc code, .doc kbd { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+.doc pre .c { color: #7a7a7a; }
+
 .doc table { width: 100%; border-collapse: separate; border-spacing: 0; border-radius: 12px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line-2); background: var(--surface); }
 .doc th { text-align: left; font: 500 12px/1 var(--mono); color: var(--fg-4); padding: 12px 16px; border-bottom: 1px solid var(--line-2); background: var(--surface-2); }
 .doc td { padding: 11px 16px; border-bottom: 1px solid var(--line); vertical-align: middle; }
