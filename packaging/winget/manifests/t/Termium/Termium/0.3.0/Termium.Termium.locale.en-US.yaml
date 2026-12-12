@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+
+PackageIdentifier: Termium.Termium
+PackageVersion: 0.3.0
+PackageLocale: en-US
+Publisher: Termium
+PublisherUrl: https://termium.imaginum.in/
+PublisherSupportUrl: https://termium.imaginum.in/docs/
+Author: Sarthak Krishak
+PackageName: Termium
+PackageUrl: https://termium.imaginum.in/
+License: Freeware
+Copyright: © 2026 Termium
+ShortDescription: A Windows-native terminal for AI coding agents
+Description: |-
+  Termium runs Claude Code, Codex, Gemini CLI and every other coding agent side by side,
+  shows which one needs you, and checkpoints your code before they touch it.
+  It works with PowerShell, Git Bash, Command Prompt and WSL, and can run agents on
+  OpenRouter models or local Ollama models.
+Moniker: termium
+Tags:
+  - terminal
+  - ai
+  - agents
+  - claude-code
+  - codex
+  - gemini
+  - developer-tools
+  - powershell
+  - wsl
+ReleaseNotesUrl: https://termium.imaginum.in/releases/
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

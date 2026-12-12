@@ -15,7 +15,7 @@ initSketches();
 // Download buttons go to /api/download, which counts the download and redirects to the current
 // installer (see api/download.ts). The dev server has no /api, so it links the file directly.
 // VITE_DOWNLOAD_WINDOWS (for example a GitHub release asset) overrides both.
-const DIRECT_INSTALLER = "/download/Termium_0.2.8_x64-setup.exe";
+const DIRECT_INSTALLER = "/download/Termium_0.3.0_x64-setup.exe";
 const WINDOWS_INSTALLER: string = import.meta.env.VITE_DOWNLOAD_WINDOWS || (import.meta.env.MODE === "development" ? DIRECT_INSTALLER : "/api/download/");
 for (const a of document.querySelectorAll<HTMLAnchorElement>('[data-download="windows"]')) a.href = a.hasAttribute("data-dl-retry") ? (import.meta.env.VITE_DOWNLOAD_WINDOWS || DIRECT_INSTALLER) : WINDOWS_INSTALLER;
 

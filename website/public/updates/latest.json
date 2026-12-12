@@ -1,11 +1,11 @@
 {
-    "version":  "0.2.8",
-    "notes":  "- A smoother working spinner\n- Less memory in the background\n- Fix: the new icon everywhere",
-    "pub_date":  "2026-12-07T22:19:06Z",
+    "version":  "0.3.0",
+    "notes":  "- Colour your spaces\n- Group spaces, like browser tab groups\n- Skills for Claude Code\n- Skills show up by themselves\n- A tab for each agent in a team\n- Lighter while you\u0027re not looking\n- Your work is safer\n- Fix: no processes left behind",
+    "pub_date":  "2026-12-12T11:01:23Z",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRa2h5aU5EUTQ4REU0WitFT0dKVkpYa2RVQXUvdThzQ0x5WVFmZVBxYTBqaGxDdHNJempFMTZnRmpyMjJld3JjVXlSWVRhV1NNSDFvakFLdFEyRnZNZVl5eStRZGw5RFFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NjgxOTQ2CWZpbGU6VGVybWl1bV8wLjIuOF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4yLjgKTWQ2UEorRVpaMXp5Z1plTlRZcDdsVEJvbHhxWUxxb0NtTG1TeU1wRHBjcG41UG5iM1hiR0ZiNWs2KzZuaHZtTFM4cnNZTDJjcGVjZjNvYnBja25TQUE9PQo=",
-                                             "url":  "https://termium.imaginum.in/download/Termium_0.2.8_x64-setup.exe"
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRa2h5aU5EUTQ4REVWM1ZnZmVFWEpFa1VOVUtZWS9pZjUxR3JsTnl4K2hJTlhRTmZxQXRIT09Ga3NpaTZ3cGI4QjFFdmVXZSswbjlTUmlUS1BWdXNZYUFNTWhlN0p1UGdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDczMjgzCWZpbGU6VGVybWl1bV8wLjMuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4zLjAKMzRGNFczdmNnK2RRclU2NnV3U1B4aERLMnNFVllSSno1VzBIcnFuOGRtbmpJRitpU1U5RzFpUmUwOUhVYTlCeFFrWXZURTR0VldXNHdqMkRUajhvQ1E9PQo=",
+                                             "url":  "https://termium.imaginum.in/download/Termium_0.3.0_x64-setup.exe"
                                          }
                   }
 }
