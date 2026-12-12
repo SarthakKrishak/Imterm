@@ -69,18 +69,28 @@ const tracks = new Map<string, Track>();
 
 // Reading the screen and running the rules adds up with many panes, and most polls happen
 // while nothing was drawn. Each result is kept until the pane's screen changes.
-const screenCache = new Map<string, { v: number; text: string }>();
+const screenCache = new Map<string, { v: number; text: string; needs?: boolean; working?: boolean }>();
 const activityCache = new Map<string, number>();
 const sniffCache = new Map<string, number>();
 
-function screenText(paneId: string): string {
+function screen(paneId: string) {
   const v = screenVersion(paneId);
   const c = screenCache.get(paneId);
-  if (c && c.v === v) return c.text;
+  if (c && c.v === v) return c;
   // Ignore blank lines; prompts live near the bottom
   const text = screenTail(paneId, 28).filter((l) => l.trim().length > 0).slice(-18).join("\n");
-  screenCache.set(paneId, { v, text });
-  return text;
+  const fresh: { v: number; text: string; needs?: boolean; working?: boolean } = { v, text };
+  screenCache.set(paneId, fresh);
+  return fresh;
+}
+/** The screen rules, run once per screen change rather than on every poll. */
+function screenNeedsYou(paneId: string) {
+  const c = screen(paneId);
+  return (c.needs ??= NEEDS_YOU.some((re) => re.test(c.text)));
+}
+function screenWorking(paneId: string) {
+  const c = screen(paneId);
+  return (c.working ??= WORKING.some((re) => re.test(c.text)));
 }
 const track = (id: string) => {
   let t = tracks.get(id);
@@ -150,7 +160,6 @@ export function isWatched(paneId: string) {
 
 function classify(p: PaneInfo, t: Track, now: number): AgentState {
   if (p.ptyId == null) return p.exited != null ? "idle" : p.state;
-  const text = screenText(p.id);
 
   // explicit reports win while they're fresh (agents re-report on change)
   if (t.explicit && now - t.explicit.at < 10 * 60_000) {
@@ -159,8 +168,8 @@ function classify(p: PaneInfo, t: Track, now: number): AgentState {
     return st;
   }
 
-  if (NEEDS_YOU.some((re) => re.test(text))) return "needs_you";
-  const working = p.titleSpinning || WORKING.some((re) => re.test(text));
+  if (screenNeedsYou(p.id)) return "needs_you";
+  const working = p.titleSpinning || screenWorking(p.id);
   if (working) {
     t.lastWorkingAt = now;
     return "working";

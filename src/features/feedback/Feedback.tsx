@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { useStore, setUi, get, dismissToast } from "@/state/store";
 import * as reg from "@/terminal/registry";
 import { Button, IconButton, Kbd } from "@/ui/primitives";
+import { SPACE_COLOR_NAMES, SPACE_COLORS } from "@/lib/util";
 
 // ── Prompt / confirm dialog ────────────────────────────────────────────────
 
@@ -52,14 +53,28 @@ export function ContextMenu() {
   const menu = useStore((s) => s.ui.menu);
   if (!menu) return null;
   const W = 240;
-  const h = menu.items.reduce((n, it) => n + (it.separator ? 11 : 30), 10);
-  const style = { left: Math.min(menu.x, window.innerWidth - W - 8), top: Math.min(menu.y, window.innerHeight - h - 8), width: W };
+  const h = menu.items.reduce((n, it) => n + (it.separator ? 11 : it.swatches ? 36 : 30), 10);
+  const style = { left: Math.min(menu.x, window.innerWidth - W - 8), top: Math.max(8, Math.min(menu.y, window.innerHeight - h - 8)), width: W };
   return (
     <>
       <div className="scrim ctx" onMouseDown={() => setUi({ menu: null })} onContextMenu={(e) => { e.preventDefault(); setUi({ menu: null }); }} />
       <div className="menu ctx anim-menu" style={style} role="menu">
         {menu.items.map((it, i) =>
-          it.separator ? <div key={i} className="menu-sep" /> : (
+          it.separator ? <div key={i} className="menu-sep" /> : it.swatches ? (
+            <div key={i} className="menu-swatches" role="group" aria-label={it.label}>
+              <span className="ms-label">{it.label}</span>
+              {it.swatches.allowNone && (
+                <button role="menuitemradio" aria-checked={it.swatches.value < 0} aria-label="No colour" data-tip="No colour"
+                  className={`swatch none ${it.swatches.value < 0 ? "on" : ""}`}
+                  onClick={() => { setUi({ menu: null }); it.swatches!.onPick(-1); }} />
+              )}
+              {SPACE_COLORS.map((c, n) => (
+                <button key={c} role="menuitemradio" aria-checked={it.swatches!.value === n} aria-label={SPACE_COLOR_NAMES[n]} data-tip={SPACE_COLOR_NAMES[n]}
+                  className={`swatch ${it.swatches!.value === n ? "on" : ""}`} style={{ ["--sw" as string]: c }}
+                  onClick={() => { setUi({ menu: null }); it.swatches!.onPick(n); }} />
+              ))}
+            </div>
+          ) : (
             <button key={i} role="menuitem" className={`menu-item ${it.danger ? "danger" : ""}`} disabled={it.disabled}
               onClick={() => { setUi({ menu: null }); it.action?.(); }}>
               <span className="mi-main"><span className="mi-title">{it.label}</span></span>

@@ -94,9 +94,9 @@ async function install() {
       }
     });
     patch({ state: "installing", progress: 1 });
-    const { saveSessionNow } = await import("@/state/actions");
-    await saveSessionNow().catch(() => {});
-    await api.prepareForUpdate().catch(() => {});
+    const { flushAll } = await import("@/state/actions");
+    await flushAll();
+    await api.prepareForUpdate();
     await u.install(); // the installer closes Termium and opens the new version
     await relaunch();
   } catch (e) {

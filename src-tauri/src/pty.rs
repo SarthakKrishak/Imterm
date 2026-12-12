@@ -15,7 +15,7 @@ use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty, Pt
 use serde::Serialize;
 use std::collections::HashMap;
 use std::io::Read;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -81,6 +81,10 @@ struct Pane {
     killer: Mutex<Box<dyn ChildKiller + Send + Sync>>,
     flow: Arc<Flow>,
     pid: Option<u32>,
+    job: Option<crate::proctree::PaneJob>,
+    /// Bytes of output sent to the UI so far. The UI counts the same bytes as it parses them,
+    /// so a phone joining mid-stream (remote.rs) gets the screen plus exactly what came after.
+    seq: Arc<AtomicU64>,
 }
 
 impl Pane {
@@ -89,6 +93,7 @@ impl Pane {
         if let Some(pid) = self.pid {
             crate::proctree::kill_tree(pid);
         }
+        if let Some(job) = &self.job { job.terminate(); }
         let _ = self.killer.lock().kill();
         self.flow.closed.store(true, Ordering::Relaxed);
         self.flow.cv.notify_all();
@@ -225,6 +230,7 @@ impl PtyState {
 
         let mut cmd = CommandBuilder::new(&a.program);
         cmd.args(&a.args);
+        if let Some(path) = a.cwd.as_deref() { crate::code::local_path(path)?; }
         let cwd = a
             .cwd
             .clone()
@@ -255,11 +261,13 @@ impl PtyState {
         let mut child = pair.slave.spawn_command(cmd).map_err(|e| format!("failed to start {}: {e}", a.program))?;
         drop(pair.slave);
         let pid = child.process_id();
+        let job = crate::proctree::PaneJob::attach(child.as_ref());
 
         let reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
         let mut writer = pair.master.take_writer().map_err(|e| e.to_string())?;
         let killer = child.clone_killer();
         let flow = Arc::new(Flow::new());
+        let seq = Arc::new(AtomicU64::new(0));
 
         // ── writer ── (ends when the pane is dropped and its Sender with it)
         let (input, input_rx) = mpsc::channel::<Vec<u8>>();
@@ -285,6 +293,8 @@ impl PtyState {
             killer: Mutex::new(killer),
             flow: flow.clone(),
             pid,
+            job,
+            seq: seq.clone(),
         });
         self.panes.lock().insert(id, pane.clone());
 
@@ -371,6 +381,11 @@ impl PtyState {
                             let _ = app.emit("pane-meta", meta_to_event(id, m));
                         }
 
+                        // Counted before the phone check (see remote::output for why the order
+                        // matters). With no phone watching, this is one atomic add and one load.
+                        let at = seq.fetch_add(batch.len() as u64, Ordering::SeqCst);
+                        crate::remote::output(id, at, &batch);
+
                         flow.wait_room();
                         flow.add(batch.len());
                         if on_data.send(InvokeResponseBody::Raw(batch)).is_err() {
@@ -438,6 +453,11 @@ impl PtyState {
         Ok(())
     }
 
+    /// Output bytes sent to the UI so far (see `Pane::seq`).
+    pub fn seq(&self, id: u32) -> Option<u64> {
+        self.panes.lock().get(&id).map(|p| p.seq.load(Ordering::SeqCst))
+    }
+
     pub fn ack(&self, id: u32, bytes: usize) {
         if let Ok(p) = self.get(id) {
             p.flow.ack(bytes);
@@ -454,6 +474,18 @@ impl PtyState {
     /// (pty id, shell pid) for every live pane.
     pub fn pane_pids(&self) -> Vec<(u32, u32)> {
         self.panes.lock().iter().filter_map(|(&id, p)| p.pid.map(|pid| (id, pid))).collect()
+    }
+
+    pub fn usage_pids(&self) -> Vec<(u32, u32)> {
+        let panes = self.panes.lock().iter().map(|(&id, p)| (id, p.clone())).collect::<Vec<_>>();
+        let mut result = Vec::new();
+        for (id, pane) in panes {
+            if let Some(pid) = pane.pid { result.push((id, pid)); }
+            if let Some(job) = &pane.job {
+                result.extend(job.members().into_iter().map(|pid| (id, pid)));
+            }
+        }
+        result
     }
 
     pub fn kill_all(&self) {

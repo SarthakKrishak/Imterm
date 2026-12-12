@@ -42,8 +42,32 @@ fn same_folder(a: &str, b: &str) -> bool {
 /// Claude Code names a project's folder after its path with every other character as '-':
 /// E:\Production_Projects\Terry → E--Production-Projects-Terry.
 pub fn claude_project_dir(home: &Path, cwd: &str) -> PathBuf {
-    let name: String = cwd.trim_end_matches(['\\', '/']).chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
-    home.join(".claude").join("projects").join(name)
+    home.join(".claude").join("projects").join(claude_folder_name(cwd))
+}
+
+pub fn claude_folder_name(cwd: &str) -> String {
+    cwd.trim_end_matches(['\\', '/']).chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect()
+}
+
+/// Claude Code's own folder: ~/.claude, or wherever CLAUDE_CONFIG_DIR points.
+pub fn claude_home() -> Option<PathBuf> {
+    match std::env::var_os("CLAUDE_CONFIG_DIR") {
+        Some(d) if !d.is_empty() => Some(PathBuf::from(d)),
+        _ => dirs::home_dir().map(|h| h.join(".claude")),
+    }
+}
+
+/// The newest conversation log in a Claude project folder written to since `since_ms`.
+pub fn latest_claude_log(dir: &Path, since_ms: u64) -> Option<PathBuf> {
+    fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "jsonl"))
+        .map(|p| (modified_ms(&p), p))
+        .filter(|(m, _)| *m + SLACK_MS >= since_ms)
+        .max_by_key(|(m, _)| *m)
+        .map(|(_, p)| p)
 }
 
 #[derive(Default)]
@@ -80,17 +104,12 @@ fn tally_claude(t: &mut Tally, chunk: &str) {
 }
 
 pub fn claude(home: &Path, cwd: &str, since_ms: u64) -> Option<AgentUsage> {
-    let dir = claude_project_dir(home, cwd);
-    let file = fs::read_dir(&dir)
-        .ok()?
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "jsonl"))
-        .map(|p| (modified_ms(&p), p))
-        .filter(|(m, _)| *m + SLACK_MS >= since_ms)
-        .max_by_key(|(m, _)| *m)?
-        .1;
+    let dir = std::env::var_os("CLAUDE_CONFIG_DIR").filter(|v| !v.is_empty())
+        .map(|v| PathBuf::from(v).join("projects").join(claude_folder_name(cwd)))
+        .unwrap_or_else(|| claude_project_dir(home, cwd));
+    let file = latest_claude_log(&dir, since_ms)?;
     let mut cache = CLAUDE.lock();
+    if cache.len() >= 128 && !cache.contains_key(&file) { cache.clear(); }
     let t = cache.entry(file.clone()).or_default();
     let len = fs::metadata(&file).ok()?.len();
     if len < t.offset {
@@ -126,13 +145,25 @@ fn codex_cwd(file: &Path) -> Option<String> {
 fn codex_tail_usage(file: &Path) -> Option<AgentUsage> {
     let mut f = fs::File::open(file).ok()?;
     let len = f.metadata().ok()?.len();
-    let start = len.saturating_sub(512 * 1024);
-    f.seek(SeekFrom::Start(start)).ok()?;
-    let mut buf = Vec::new();
-    f.read_to_end(&mut buf).ok()?;
-    let text = String::from_utf8_lossy(&buf);
-    let line = text.lines().rev().find(|l| l.contains("\"token_count\""))?;
-    let v: serde_json::Value = serde_json::from_str(line).ok()?;
+    let mut end = len;
+    let mut carry = Vec::new();
+    let v = loop {
+        if end == 0 { return None; }
+        let start = end.saturating_sub(512 * 1024);
+        f.seek(SeekFrom::Start(start)).ok()?;
+        let mut buf = vec![0; (end - start) as usize];
+        f.read_exact(&mut buf).ok()?;
+        buf.append(&mut carry);
+        let split = if start == 0 { 0 } else { buf.iter().position(|b| *b == b'\n').unwrap_or(buf.len()) };
+        if let Some(event) = String::from_utf8_lossy(&buf[split..]).lines().rev()
+            .filter(|l| l.contains("\"token_count\""))
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+            .find(|v| v["payload"]["info"]["total_token_usage"].is_object())
+        { break event; }
+        buf.truncate(split.min(512 * 1024));
+        carry = buf;
+        end = start;
+    };
     let p = &v["payload"];
     let total = &p["info"]["total_token_usage"];
     let primary = &p["rate_limits"]["primary"];
@@ -145,7 +176,8 @@ fn codex_tail_usage(file: &Path) -> Option<AgentUsage> {
 }
 
 pub fn codex(home: &Path, cwd: &str, since_ms: u64) -> Option<AgentUsage> {
-    let root = home.join(".codex").join("sessions");
+    let root = std::env::var_os("CODEX_HOME").filter(|v| !v.is_empty()).map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".codex")).join("sessions");
     // Rollouts live in day folders; a session can only be in the last few days' folders.
     let mut candidates = vec![];
     for year in fs::read_dir(&root).ok()?.flatten().map(|e| e.path()) {
@@ -211,6 +243,8 @@ mod tests {
             r#"{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":250,"output_tokens":30}},"rate_limits":{"primary":{"used_percent":14.0,"resets_at":1796760546}}}}"#, "\n",
         )).unwrap();
         assert_eq!(codex_cwd(&f).as_deref(), Some(r"E:\code\app"));
+        use std::io::Write;
+        fs::OpenOptions::new().append(true).open(&f).unwrap().write_all(&vec![b'x'; 600_000]).unwrap();
         let u = codex_tail_usage(&f).unwrap();
         assert_eq!((u.tokens, u.output, u.plan_percent, u.plan_resets_at), (250, 30, Some(14.0), Some(1_796_760_546_000)));
         assert!(same_folder(r"E:\code\app\", "e:/code/app"));

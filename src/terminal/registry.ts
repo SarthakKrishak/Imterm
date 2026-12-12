@@ -27,6 +27,7 @@ interface Entry {
   host: HTMLDivElement;
   container: HTMLElement | null;
   ptyId: number | null;
+  generation: number;
   spawning: boolean;
   pendingAck: number;
   ackTimer: number | null;
@@ -46,6 +47,10 @@ interface Entry {
    * answers: dropping that answer leaves the pane blank forever.
    */
   early: { data: string; binary: boolean }[];
+  /** Output bytes parsed since the PTY started: matches the backend's count (pty.rs `seq`). */
+  parsed: number;
+  /** Set while a phone has this terminal sized to itself (lib/remote.ts): fitting is paused. */
+  remoteSize: { cols: number; rows: number } | null;
 }
 
 const entries = new Map<string, Entry>();
@@ -122,8 +127,9 @@ function ensure(paneId: string): Entry {
   const host = document.createElement("div");
   host.className = "term-host";
   e = {
-    paneId, term, fit, search, webgl: null, host, container: null, ptyId: null, spawning: false,
+    paneId, term, fit, search, webgl: null, host, container: null, ptyId: null, generation: 0, spawning: false,
     pendingAck: 0, ackTimer: null, cols: 0, rows: 0, resizeTimer: null, ro: null, lastOutputAt: 0, lastInputAt: 0, screenVersion: 0, exited: false, early: [],
+    parsed: 0, remoteSize: null,
   };
   entries.set(paneId, e);
   const entry = e;
@@ -131,8 +137,11 @@ function ensure(paneId: string): Entry {
   term.open(host);
   registerFileLinks(entry);
 
+  const markInput = () => { entry.lastInputAt = performance.now(); };
+  term.onKey(markInput);
+  host.addEventListener("paste", markInput, true);
+  host.addEventListener("compositionend", markInput, true);
   term.onData((d) => {
-    entry.lastInputAt = performance.now();
     if (entry.exited) {
       if (d === "\r" && !exitedEnter(paneId)) restart(paneId);
       return;
@@ -272,6 +281,7 @@ function scheduleFit(e: Entry) {
 }
 
 function doFit(e: Entry) {
+  if (e.remoteSize) return; // a phone sized it; released by setRemoteSize(…, null)
   if (!e.container || e.container.clientWidth < 20 || e.container.clientHeight < 20) return;
   const dims = e.fit.proposeDimensions();
   if (!dims || !Number.isFinite(dims.cols) || !Number.isFinite(dims.rows)) return;
@@ -286,8 +296,96 @@ function doFit(e: Entry) {
   if (e.resizeTimer) clearTimeout(e.resizeTimer);
   e.resizeTimer = window.setTimeout(() => {
     e.resizeTimer = null;
-    if (e.ptyId != null) api.resize(e.ptyId, e.cols, e.rows).catch(() => {});
+    if (e.ptyId != null) {
+      api.resize(e.ptyId, e.cols, e.rows).catch(() => {});
+      resizeHook(e.ptyId, e.cols, e.rows);
+    }
   }, 60);
+}
+
+let resizeHook: (ptyId: number, cols: number, rows: number) => void = () => {};
+/** Told when the PC resizes a terminal (phones mirroring it follow; see lib/remote.ts). */
+export const setResizeHook = (f: typeof resizeHook) => { resizeHook = f; };
+
+// ── Phones (lib/remote.ts) ─────────────────────────────────────────────────
+
+/**
+ * Size a terminal to a phone that's controlling it, or (null) give it back to its pane. The PTY
+ * is resized at once (no debounce): the program redraws for the phone's screen.
+ */
+export function setRemoteSize(paneId: string, size: { cols: number; rows: number } | null) {
+  const e = entries.get(paneId) ?? (size ? ensure(paneId) : undefined);
+  if (!e) return;
+  if (size) {
+    e.remoteSize = size;
+    if (e.resizeTimer) { clearTimeout(e.resizeTimer); e.resizeTimer = null; }
+    if (e.term.cols !== size.cols || e.term.rows !== size.rows) {
+      e.term.resize(size.cols, size.rows);
+      e.screenVersion++;
+    }
+    e.cols = size.cols;
+    e.rows = size.rows;
+    if (e.ptyId != null) api.resize(e.ptyId, size.cols, size.rows).catch(() => {});
+    patchPane(paneId, { remote: true });
+  } else if (e.remoteSize) {
+    e.remoteSize = null;
+    e.cols = 0; // makes the next fit resize the PTY even if xterm's size happens to match
+    patchPane(paneId, { remote: false });
+    if (e.container) doFit(e);
+  }
+}
+
+/**
+ * Start a terminal that isn't on screen (a phone opened it). Resolves to its PTY id, or null
+ * when it has ended or couldn't start.
+ */
+export async function startHeadless(paneId: string): Promise<number | null> {
+  if (!get().panes[paneId]) return null;
+  const e = ensure(paneId);
+  if (e.ptyId != null) return e.ptyId;
+  if (e.exited) return null;
+  if (!e.spawning) void spawn(e);
+  const until = Date.now() + 15_000;
+  while (Date.now() < until && entries.get(paneId) === e) {
+    if (e.ptyId != null) return e.ptyId;
+    if (!e.spawning && e.exited) return null;
+    await new Promise((r) => setTimeout(r, 30));
+  }
+  return null;
+}
+
+type Serializer = { serialize(o?: { scrollback?: number }): string };
+const serializers = new WeakMap<Terminal, Serializer>();
+
+/**
+ * The screen (plus some scrollback) as escape sequences that redraw it, once at least `seq`
+ * output bytes are parsed. Taken inside a write callback, where xterm is between chunks: the
+ * screen and the parsed count then describe the same moment. Waits at most `timeoutMs`.
+ */
+export async function snapshotAfter(paneId: string, seq: number, timeoutMs = 1500): Promise<{ data: string; parsed: number; cols: number; rows: number } | null> {
+  const e = entries.get(paneId);
+  if (!e) return null;
+  let ser = serializers.get(e.term);
+  if (!ser) {
+    const { SerializeAddon } = await import("@xterm/addon-serialize");
+    const addon = new SerializeAddon();
+    e.term.loadAddon(addon as never);
+    ser = addon;
+    serializers.set(e.term, ser);
+  }
+  const s = ser;
+  const until = Date.now() + timeoutMs;
+  for (;;) {
+    const snap = await new Promise<{ data: string; parsed: number; cols: number; rows: number } | null>((resolve) => {
+      e.term.write("", () => {
+        if (e.parsed < seq && Date.now() < until) return resolve(null);
+        resolve({ data: s.serialize({ scrollback: 400 }), parsed: e.parsed, cols: e.term.cols, rows: e.term.rows });
+      });
+    });
+    if (snap) return snap;
+    if (entries.get(paneId) !== e) return null;
+    await new Promise((r) => setTimeout(r, 16));
+  }
 }
 
 function flushAck(e: Entry) {
@@ -302,15 +400,24 @@ function flushAck(e: Entry) {
 async function spawn(e: Entry) {
   const pane = get().panes[e.paneId];
   if (!pane) return;
+  const generation = ++e.generation;
+  const current = () => entries.get(e.paneId) === e && e.generation === generation;
+  if (e.ackTimer) clearTimeout(e.ackTimer);
+  e.ackTimer = null;
+  e.pendingAck = 0;
   e.spawning = true;
   e.exited = false;
   e.early = [];
+  e.parsed = 0;
   const ch = new Channel<ArrayBuffer>();
   ch.onmessage = (buf) => {
+    if (!current()) return;
     const data = buf instanceof ArrayBuffer ? new Uint8Array(buf) : new Uint8Array(buf as ArrayLike<number>);
     const n = data.length;
     e.lastOutputAt = performance.now();
     e.term.write(data, () => {
+      if (!current()) return;
+      e.parsed += n;
       e.screenVersion++;
       e.pendingAck += n;
       if (e.pendingAck >= ACK_BATCH) flushAck(e);
@@ -318,6 +425,16 @@ async function spawn(e: Entry) {
     });
   };
   try {
+    if (pane.launchedAgent && pane.agentId && get().settings.autoCheckpoint) {
+      const info = await api.gitInfo(pane.cwd);
+      if (!current()) return;
+      if (info.isRepo) {
+        const label = get().profiles.agents.find((a) => a.id === pane.agentId)?.name ?? pane.agentId;
+        const saved = await api.checkpointCreate(pane.cwd, "Before " + label, false);
+        if (!current()) return;
+        if (saved) toast("Checkpoint saved. Restore it from Changes → Checkpoints.", "success");
+      }
+    }
     const id = await api.spawn(
       {
         profileId: pane.profileId,
@@ -332,6 +449,10 @@ async function spawn(e: Entry) {
       },
       ch,
     );
+    if (!current()) {
+      await api.kill(id).catch(() => {});
+      return;
+    }
     e.ptyId = id;
     for (const x of e.early.splice(0)) (x.binary ? api.writeBinary(id, x.data) : api.write(id, x.data)).catch(() => {});
     ptyToPane.set(id, e.paneId);
@@ -339,11 +460,12 @@ async function spawn(e: Entry) {
     // In case the size changed while spawning
     if (e.cols && e.rows && (e.cols !== e.term.cols || e.rows !== e.term.rows)) api.resize(id, e.term.cols, e.term.rows).catch(() => {});
   } catch (err) {
+    if (!current()) return;
     e.exited = true;
     e.term.write(`\r\n\x1b[31mFailed to start: ${String(err)}\x1b[0m\r\n\x1b[2mPress Enter to retry.\x1b[0m\r\n`);
     patchPane(e.paneId, { exited: -1 });
   } finally {
-    e.spawning = false;
+    if (current()) e.spawning = false;
   }
 }
 
@@ -392,9 +514,15 @@ export function restart(paneId: string) {
     ptyToPane.delete(e.ptyId);
     e.ptyId = null;
   }
-  e.term.reset();
-  e.screenVersion++;
-  spawn(e);
+  const restartId = ++e.generation;
+  e.spawning = true;
+  // Drain xterm writes from the old PTY before resetting its parser.
+  e.term.write("", () => {
+    if (entries.get(paneId) !== e || e.generation !== restartId) return;
+    e.term.reset();
+    e.screenVersion++;
+    void spawn(e);
+  });
 }
 
 export function dispose(paneId: string) {
@@ -422,7 +550,8 @@ export function sendText(paneId: string, text: string) {
 
 /** Paste with bracketed-paste semantics (xterm handles it). */
 export function pasteText(paneId: string, text: string) {
-  entries.get(paneId)?.term.paste(text);
+  const e = entries.get(paneId);
+  if (e) { e.lastInputAt = performance.now(); e.term.paste(text); }
 }
 
 export async function pasteFromClipboard(paneId: string) {
@@ -431,6 +560,7 @@ export async function pasteFromClipboard(paneId: string) {
   try {
     const c = await api.clipboardRead();
     if (c.text) {
+      e.lastInputAt = performance.now();
       e.term.paste(c.text);
     } else if (c.imagePath) {
       // Screenshot on the clipboard → save as PNG and paste its path (agents attach it).

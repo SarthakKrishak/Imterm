@@ -4,9 +4,9 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { sendNotification } from "@tauri-apps/plugin-notification";
 
-import { api } from "@/lib/api";
+import { api, finishWrites, protectStore } from "@/lib/api";
 import { leaves, neighbor, nudge, removeLeaf, splitLeaf } from "@/lib/layout";
-import { basename, cleanTitle, isSpinnerTitle, uid } from "@/lib/util";
+import { basename, cleanTitle, isSpinnerTitle, nextColor, uid } from "@/lib/util";
 import {
   activeSpace, activeTab, closeOverlays, DEFAULT_SETTINGS, get, patchPane, patchSpace, patchTab, set, setUi, spaceTabs, toast, useStore, flash,
 } from "@/state/store";
@@ -15,7 +15,7 @@ import { evaluate, forgetPane, isPathLikeTitle, isWatched, markVisibleSeen, repo
 import { handleKey } from "@/app/keys";
 import { flushClips, loadClips, recordTermiumCopy, startClipboardWatch } from "@/lib/clip";
 import { flushSnippets, loadSnippets } from "@/lib/snippets";
-import type { LayoutNode, OpenRequest, PaneInfo, Provider, Settings, Space, Tab } from "@/types";
+import type { LayoutNode, OpenRequest, PaneInfo, Provider, Settings, Space, SpaceGroup, Tab } from "@/types";
 
 // ── profiles ───────────────────────────────────────────────────────────────
 
@@ -38,23 +38,24 @@ export async function reloadProfiles() {
 
 // ── spaces ─────────────────────────────────────────────────────────────────
 
-export function addSpace(path: string, name?: string): Space {
+export function addSpace(path: string, name?: string, groupId?: string): Space {
   const s = get();
   const existing = s.spaces.find((x) => x.path.toLowerCase() === path.toLowerCase());
   if (existing) {
     selectSpace(existing.id);
     return existing;
   }
-  const space: Space = { id: uid(), name: name || basename(path), path, color: s.spaces.length % 8 };
+  const space: Space = { id: uid(), name: name || basename(path), path, color: nextColor(s.spaces.map((x) => x.color)) };
   set({ spaces: [...s.spaces, space], activeSpaceId: space.id, focusedPaneId: null });
+  if (groupId) addToGroup(space.id, groupId);
   refreshGit(space.id);
   return space;
 }
 
-export async function addSpaceFromDialog() {
+export async function addSpaceFromDialog(groupId?: string) {
   const dir = await openDialog({ directory: true, multiple: false, title: "Open a folder as a space" });
   if (typeof dir === "string" && dir) {
-    const sp = addSpace(dir);
+    const sp = addSpace(dir, undefined, groupId);
     if (!spaceTabs(get(), sp.id).length) openPane({ spaceId: sp.id });
   }
 }
@@ -70,35 +71,180 @@ export function selectSpace(id: string) {
   afterFocusChange();
 }
 
-// Pinned spaces always come first in `spaces`, so the array is the sidebar's order and
-// Ctrl+PageUp/PageDown (cycleSpace) walks spaces the way you see them.
-const pinnedFirst = (list: Space[]) => [...list.filter((x) => x.pinned), ...list.filter((x) => !x.pinned)];
+/**
+ * The sidebar's order is the array's order, so Ctrl+PageUp/PageDown (cycleSpace) walks spaces
+ * the way you see them: pinned spaces first, then the rest with each group's members together
+ * (where its first member is). Pinned spaces leave their group, and a group with no members
+ * left is gone, as in a browser.
+ */
+function arrange(list: Space[], groups: SpaceGroup[] = get().groups): { spaces: Space[]; groups: SpaceGroup[] } {
+  const known = new Set(groups.map((g) => g.id));
+  const clean = list.map((x) => (x.groupId && (x.pinned || !known.has(x.groupId)) ? { ...x, groupId: undefined } : x));
+  const rest: Space[] = [];
+  const members = new Map<string, Space[]>();
+  for (const item of clean) {
+    if (!item.groupId || item.pinned) continue;
+    if (!members.has(item.groupId)) members.set(item.groupId, []);
+    members.get(item.groupId)!.push(item);
+  }
+  const placed = new Set<string>();
+  for (const x of clean) {
+    if (x.pinned || placed.has(x.id)) continue;
+    const block = x.groupId ? members.get(x.groupId)! : [x];
+    for (const y of block) { rest.push(y); placed.add(y.id); }
+  }
+  const used = new Set(rest.map((x) => x.groupId));
+  return { spaces: [...clean.filter((x) => x.pinned), ...rest], groups: groups.filter((g) => used.has(g.id)) };
+}
 
-/** Pin a space to the tiles at the top of the sidebar, or unpin it (to the top of the list). */
+const setSpaces = (list: Space[], groups?: SpaceGroup[]) => set(arrange(list, groups));
+
+/** Pin a space to the top of the sidebar (out of its group), or unpin it (to the top of the list). */
 export function togglePinSpace(id: string) {
   const s = get();
   const sp = s.spaces.find((x) => x.id === id);
   if (!sp) return;
   const rest = s.spaces.filter((x) => x.id !== id);
-  const next = { ...sp, pinned: !sp.pinned };
-  set({ spaces: [...rest.filter((x) => x.pinned), next, ...rest.filter((x) => !x.pinned)] });
+  const next = { ...sp, pinned: !sp.pinned, groupId: undefined };
+  setSpaces([...rest.filter((x) => x.pinned), next, ...rest.filter((x) => !x.pinned)]);
 }
 
 /**
- * Drag and drop in the sidebar: put `id` before or after `targetId` (or at the end of its group
- * when there is no target), pinned or not.
+ * Drag and drop in the sidebar: put `id` before or after `targetId` (or at the end of its
+ * section when there is no target), pinned or not, in group `groupId` or in none.
  */
-export function moveSpace(id: string, pinned: boolean, targetId?: string, after = false) {
+export function moveSpace(id: string, pinned: boolean, targetId?: string, after = false, groupId?: string) {
   const s = get();
   const sp = s.spaces.find((x) => x.id === id);
   if (!sp || id === targetId) return;
-  const moved = { ...sp, pinned };
+  const moved = { ...sp, pinned, groupId: pinned ? undefined : groupId };
   const rest = s.spaces.filter((x) => x.id !== id);
   let at = targetId ? rest.findIndex((x) => x.id === targetId) : -1;
-  if (at < 0) at = pinned ? rest.filter((x) => x.pinned).length : rest.length;
-  else if (after) at++;
+  if (at < 0) {
+    const members = groupId ? rest.map((x, i) => (x.groupId === groupId ? i : -1)).filter((i) => i >= 0) : [];
+    at = members.length ? members[members.length - 1] + 1 : pinned ? rest.filter((x) => x.pinned).length : rest.length;
+  } else if (after) at++;
   rest.splice(at, 0, moved);
-  set({ spaces: pinnedFirst(rest) });
+  setSpaces(rest);
+}
+
+export function setSpaceColor(id: string, color: number) {
+  patchSpace(id, { color });
+}
+
+// ── groups (spaces clubbed together, like browser tab groups) ──────────────
+
+/** Ask for a name, then club `spaceIds` into a new group. */
+export function newGroup(spaceIds: string[]) {
+  const ids = spaceIds.filter((id) => get().spaces.some((x) => x.id === id));
+  if (!ids.length) return;
+  setUi({
+    prompt: {
+      title: "New group",
+      message: "Club spaces together under one name and colour. Click the group to fold it away.",
+      placeholder: "Group name, e.g. Client work",
+      confirmLabel: "Create group",
+      onSubmit: (v) => createGroup(ids, v.trim()),
+    },
+  });
+}
+
+export function createGroup(spaceIds: string[], name: string): string {
+  const s = get();
+  const group: SpaceGroup = { id: uid(), name: name || "Group", color: nextColor(s.groups.map((g) => g.color)) };
+  const first = s.spaces.findIndex((x) => spaceIds.includes(x.id));
+  const members = s.spaces.filter((x) => spaceIds.includes(x.id)).map((x) => ({ ...x, pinned: false, groupId: group.id }));
+  const rest = s.spaces.filter((x) => !spaceIds.includes(x.id));
+  // The group takes the place of its first member (after the pinned spaces).
+  const at = Math.max(rest.filter((x) => x.pinned).length, Math.min(first, rest.length));
+  rest.splice(at, 0, ...members);
+  setSpaces(rest, [...s.groups, group]);
+  return group.id;
+}
+
+/** Move a space into a group, at the group's end. */
+export function addToGroup(spaceId: string, groupId: string) {
+  const s = get();
+  const sp = s.spaces.find((x) => x.id === spaceId);
+  if (!sp || !s.groups.some((g) => g.id === groupId)) return;
+  const rest = s.spaces.filter((x) => x.id !== spaceId);
+  const last = rest.map((x, i) => (x.groupId === groupId ? i : -1)).filter((i) => i >= 0).pop();
+  rest.splice(last == null ? rest.length : last + 1, 0, { ...sp, pinned: false, groupId });
+  setSpaces(rest);
+}
+
+/** Take a space out of its group: it lands right after the group. */
+export function removeFromGroup(spaceId: string) {
+  const s = get();
+  const sp = s.spaces.find((x) => x.id === spaceId);
+  if (!sp?.groupId) return;
+  const rest = s.spaces.filter((x) => x.id !== spaceId);
+  const last = rest.map((x, i) => (x.groupId === sp.groupId ? i : -1)).filter((i) => i >= 0).pop();
+  rest.splice(last == null ? rest.length : last + 1, 0, { ...sp, groupId: undefined });
+  setSpaces(rest);
+}
+
+/** Drag a whole group before or after a space or another group (no target: to the end). */
+export function moveGroup(groupId: string, targetId?: string, after = false) {
+  const s = get();
+  const block = s.spaces.filter((x) => x.groupId === groupId);
+  if (!block.length) return;
+  const rest = s.spaces.filter((x) => x.groupId !== groupId);
+  // A target inside a group (or the group itself) means "beside that group".
+  const tGroup = s.groups.find((g) => g.id === targetId)?.id ?? rest.find((x) => x.id === targetId)?.groupId;
+  let at: number;
+  if (tGroup) {
+    const idx = rest.map((x, i) => (x.groupId === tGroup ? i : -1)).filter((i) => i >= 0);
+    at = after ? idx[idx.length - 1] + 1 : idx[0];
+  } else {
+    const i = targetId ? rest.findIndex((x) => x.id === targetId) : -1;
+    at = i < 0 ? rest.length : after ? i + 1 : i;
+  }
+  at = Math.max(at, rest.filter((x) => x.pinned).length);
+  rest.splice(at, 0, ...block);
+  setSpaces(rest);
+}
+
+const patchGroup = (id: string, patch: Partial<SpaceGroup>) => set((s) => ({ groups: s.groups.map((g) => (g.id === id ? { ...g, ...patch } : g)) }));
+
+export function toggleGroupCollapsed(id: string) {
+  const g = get().groups.find((x) => x.id === id);
+  if (g) patchGroup(id, { collapsed: !g.collapsed });
+}
+
+export function setGroupColor(id: string, color: number) {
+  patchGroup(id, { color });
+}
+
+export function renameGroup(id: string) {
+  const g = get().groups.find((x) => x.id === id);
+  if (!g) return;
+  setUi({ prompt: { title: "Rename group", initial: g.name, confirmLabel: "Rename", onSubmit: (v) => v.trim() && patchGroup(id, { name: v.trim() }) } });
+}
+
+/** Dissolve a group; its spaces stay where they are. */
+export function ungroup(id: string) {
+  const s = get();
+  setSpaces(s.spaces.map((x) => (x.groupId === id ? { ...x, groupId: undefined } : x)), s.groups.filter((g) => g.id !== id));
+}
+
+/** Remove a group and every space in it (after one confirmation). */
+export function closeGroup(id: string) {
+  const s = get();
+  const g = s.groups.find((x) => x.id === id);
+  const ids = s.spaces.filter((x) => x.groupId === id).map((x) => x.id);
+  if (!g || !ids.length) return;
+  const tabs = s.tabs.filter((t) => ids.includes(t.spaceId)).length;
+  setUi({
+    prompt: {
+      title: `Close the “${g.name}” group?`,
+      message: `This removes its ${ids.length} space${ids.length > 1 ? "s" : ""}${tabs ? `, closes ${tabs} tab${tabs > 1 ? "s" : ""} and ends their processes` : ""}. Files on disk are not touched.`,
+      confirmOnly: true,
+      danger: true,
+      confirmLabel: "Close group",
+      onSubmit: () => removeSpaces(ids),
+    },
+  });
 }
 
 export function toggleSpaceCollapsed(id: string, collapsed?: boolean) {
@@ -116,20 +262,35 @@ export function toggleSidebarSection(key: string) {
   updateSettings({ sidebarCollapsed: cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key] });
 }
 
+/** Remove spaces now, ending their tabs' processes (no confirmation). */
+const dirtyRoots = new Set<string>();
+export function markDraft(root: string, dirty: boolean) {
+  if (dirty) dirtyRoots.add(root);
+  else dirtyRoots.delete(root);
+}
+
+function removeSpaces(ids: string[]) {
+  const s = get();
+  if (s.spaces.some((sp) => ids.includes(sp.id) && dirtyRoots.has(sp.path))) {
+    toast("Save or discard your changes in Code before closing this space.", "error");
+    return;
+  }
+  for (const t of s.tabs) if (ids.includes(t.spaceId)) for (const p of leaves(t.root)) destroyPane(p);
+  const st = get();
+  setSpaces(st.spaces.filter((x) => !ids.includes(x.id)));
+  set({ tabs: st.tabs.filter((t) => !ids.includes(t.spaceId)) });
+  const spaces = get().spaces;
+  if (ids.includes(st.activeSpaceId) && spaces[0]) selectSpace(spaces[0].id);
+  if (!spaces.length) {
+    const home = addSpace(get().home, "Home");
+    openPane({ spaceId: home.id });
+  }
+}
+
 export function removeSpace(id: string) {
   const s = get();
   const tabs = spaceTabs(s, id);
-  const doRemove = () => {
-    for (const t of tabs) for (const p of leaves(t.root)) destroyPane(p);
-    const st = get();
-    const spaces = st.spaces.filter((x) => x.id !== id);
-    set({ spaces, tabs: st.tabs.filter((t) => t.spaceId !== id) });
-    if (st.activeSpaceId === id && spaces[0]) selectSpace(spaces[0].id);
-    if (!spaces.length) {
-      const home = addSpace(get().home, "Home");
-      openPane({ spaceId: home.id });
-    }
-  };
+  const doRemove = () => removeSpaces([id]);
   if (tabs.length) {
     setUi({
       prompt: {
@@ -222,11 +383,11 @@ export function openPane(o: OpenOpts = {}): string {
   return id;
 }
 
-export function launchAgent(agentId: string, o: OpenOpts = {}) {
+/** Start an agent. Returns its pane, or undefined when it couldn't start (a toast says why). */
+export function launchAgent(agentId: string, o: OpenOpts = {}): string | undefined {
   const agent = get().profiles.agents.find((a) => a.id === agentId);
   if (agent && !agent.installed) {
-    installAgent(agentId, o);
-    return;
+    return installAgent(agentId, o);
   }
   const s = get();
   let provider = o.provider ?? s.settings.defaultProvider;
@@ -243,14 +404,7 @@ export function launchAgent(agentId: string, o: OpenOpts = {}) {
     setUi({ settings: true, settingsSection: "models" });
     return;
   }
-  const space = s.spaces.find((x) => x.id === o.spaceId) ?? activeSpace(s);
-  if (space && s.settings.autoCheckpoint && s.git[space.id]?.isRepo) {
-    // Safety net: snapshot the working tree before the agent touches it (skipped when unchanged).
-    api.checkpointCreate(o.cwd || space.path, `Before ${agent?.name ?? agentId}`, false)
-      .then((cp) => cp && toast("Checkpoint saved — Restore this state any time from Changes → Checkpoints.", "success"))
-      .catch(() => {});
-  }
-  openPane({ ...o, agentId, provider, model: provider === "account" ? undefined : model });
+  return openPane({ ...o, agentId, provider, model: provider === "account" ? undefined : model }) || undefined;
 }
 
 /**
@@ -258,16 +412,16 @@ export function launchAgent(agentId: string, o: OpenOpts = {}) {
  * install.ps1 in the backend: fixed recipes, Node.js checked first, the command verified
  * after). When it succeeds, Enter starts the agent in the same tab.
  */
-export function installAgent(agentId: string, o: OpenOpts = {}) {
+export function installAgent(agentId: string, o: OpenOpts = {}): string | undefined {
   const s = get();
   const agent = s.profiles.agents.find((a) => a.id === agentId);
   if (!agent) return;
   const running = Object.values(s.panes).find((p) => p.installAgent === agentId && p.ptyId != null);
   if (running) {
     focusPane(running.id);
-    return;
+    return running.id;
   }
-  openPane({ ...o, agentId: undefined, tabName: `Install ${agent.name}`, installAgent: agentId });
+  return openPane({ ...o, agentId: undefined, tabName: `Install ${agent.name}`, installAgent: agentId }) || undefined;
 }
 
 const installsDone = new Set<string>();
@@ -629,6 +783,8 @@ interface SessionFile {
   version: 1;
   activeSpaceId: string;
   spaces: Space[];
+  /** Added in 0.3.0; older builds ignore it (their spaces just show ungrouped). */
+  groups?: SpaceGroup[];
   tabs: { id: string; spaceId: string; name?: string; root: LayoutNode; activePaneId: string }[];
   panes: { id: string; tabId: string; spaceId: string; profileId: string; agentId?: string; launchedAgent?: boolean; cwd: string; provider?: string; model?: string; used?: boolean }[];
 }
@@ -639,6 +795,7 @@ function sessionSnapshot(): SessionFile {
     version: 1,
     activeSpaceId: s.activeSpaceId,
     spaces: s.spaces,
+    groups: s.groups,
     tabs: s.tabs.map((t) => ({ id: t.id, spaceId: t.spaceId, name: t.name, root: t.root, activePaneId: t.activePaneId })),
     panes: Object.values(s.panes).map((p) => ({
       id: p.id, tabId: p.tabId, spaceId: p.spaceId, profileId: p.profileId,
@@ -665,8 +822,10 @@ export function saveSessionNow(): Promise<void> {
 }
 
 /** Everything that's waiting on a debounce timer, written now (before quitting). */
-function flushAll() {
-  return Promise.all([saveSessionNow(), flushSettings(), flushClips(), flushSnippets()]);
+export async function flushAll() {
+  await Promise.all([saveSessionNow(), flushSettings(), flushClips(), flushSnippets()]);
+  await finishWrites();
+  if (dirtyRoots.size) throw new Error("Save or discard changes in Code first. Open " + [...dirtyRoots].join(", "));
 }
 
 function restoreSession(sess: SessionFile): boolean {
@@ -682,11 +841,17 @@ function restoreSession(sess: SessionFile): boolean {
   }
   // keep only tabs whose panes all exist
   const tabs: Tab[] = sess.tabs.filter((t) => leaves(t.root).every((id) => panes[id]));
-  const spaces = pinnedFirst(sess.spaces).map((sp) => ({ ...sp, activeTabId: tabs.some((t) => t.id === sp.activeTabId) ? sp.activeTabId : tabs.find((t) => t.spaceId === sp.id)?.id }));
+  if (tabs.length !== sess.tabs.length || sess.spaces.some((sp) => !sp.id || typeof sp.path !== "string")) {
+    throw new Error("The session contains incomplete tabs or spaces.");
+  }
+  const { spaces, groups } = arrange(
+    sess.spaces.map((sp) => ({ ...sp, color: typeof sp.color === "number" ? sp.color : 0, activeTabId: tabs.some((t) => t.id === sp.activeTabId) ? sp.activeTabId : tabs.find((t) => t.spaceId === sp.id)?.id })),
+    Array.isArray(sess.groups) ? sess.groups : [],
+  );
   const activeSpaceId = spaces.some((x) => x.id === sess.activeSpaceId) ? sess.activeSpaceId : spaces[0].id;
   const asp = spaces.find((x) => x.id === activeSpaceId)!;
   const atab = tabs.find((t) => t.id === asp.activeTabId);
-  set({ spaces, tabs, panes, activeSpaceId, focusedPaneId: atab?.activePaneId ?? null });
+  set({ spaces, groups, tabs, panes, activeSpaceId, focusedPaneId: atab?.activePaneId ?? null });
   return true;
 }
 
@@ -698,28 +863,57 @@ let gitPoll: Promise<void> | null = null;
  * never overlapping a poll that's still running on a big repo. Coming back to the window
  * refreshes straight away.
  */
-// The space you're in is checked every 5 s; the others every 30 s (each check runs git).
+// The space you're in is checked every 5 s; the others every 30 s (each check runs git). A
+// space whose terminals drew nothing since its last check is skipped (nothing ran there to
+// change its files) for up to a minute, so an idle Termium runs git about once a minute, not
+// every 5 s. Coming back to the window checks straight away, for edits made elsewhere.
 let gitPolls = 0;
-function pollGit() {
+const gitSeen = new Map<string, { v: number; at: number }>(); // spaceId → activity at the last check
+const GIT_IDLE_MAX_MS = 60_000;
+
+function spaceActivity(spaceId: string) {
+  let v = 0;
+  const panes = get().panes;
+  for (const id in panes) if (panes[id].spaceId === spaceId) v += reg.screenVersion(id) + 2;
+  return v;
+}
+
+function pollGit(force = false) {
   if (gitPoll || !get().windowFocused || document.visibilityState !== "visible") return;
+  const s = get();
   const all = gitPolls++ % 6 === 0;
-  gitPoll = refreshGit(all ? undefined : get().activeSpaceId).finally(() => { gitPoll = null; });
+  const now = Date.now();
+  const due = (all ? s.spaces : s.spaces.filter((x) => x.id === s.activeSpaceId)).filter((sp) => {
+    const v = spaceActivity(sp.id);
+    const seen = gitSeen.get(sp.id);
+    if (!force && seen && seen.v === v && now - seen.at < GIT_IDLE_MAX_MS) return false;
+    gitSeen.set(sp.id, { v, at: now });
+    return true;
+  });
+  for (const id of gitSeen.keys()) if (!s.spaces.some((x) => x.id === id)) gitSeen.delete(id);
+  if (!due.length) return;
+  gitPoll = checkGit(due).finally(() => { gitPoll = null; });
 }
 
 export async function refreshGit(spaceId?: string) {
   const s = get();
-  const list = spaceId ? s.spaces.filter((x) => x.id === spaceId) : s.spaces;
-  await Promise.all(
-    list.map(async (sp) => {
+  await checkGit(spaceId ? s.spaces.filter((x) => x.id === spaceId) : s.spaces);
+}
+
+async function checkGit(list: Space[]) {
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(list.length, 4) }, async () => {
+    while (next < list.length) {
+      const sp = list[next++];
       try {
         const info = await api.gitInfo(sp.path);
         const prev = get().git[sp.id];
-        if (!prev || prev.branch !== info.branch || prev.changed !== info.changed || prev.isRepo !== info.isRepo) {
+        if (!prev || prev.root !== info.root || prev.branch !== info.branch || prev.changed !== info.changed || prev.isRepo !== info.isRepo) {
           set((st) => ({ git: { ...st.git, [sp.id]: info } }));
         }
-      } catch { /* ignore */ }
-    }),
-  );
+      } catch { gitSeen.delete(sp.id); }
+    }
+  }));
 }
 
 // ── boot ───────────────────────────────────────────────────────────────────
@@ -730,11 +924,16 @@ export async function boot() {
   const [home, osBuild, savedSettings, session] = await Promise.all([
     api.homeDir(),
     api.osBuild().catch(() => 0),
-    api.loadJson<Partial<Settings>>("settings").catch(() => null),
-    api.loadJson<SessionFile>("session").catch(() => null),
+    api.loadJson<Partial<Settings>>("settings").catch((e) => { protectStore("settings", e); return null; }),
+    api.loadJson<SessionFile>("session").catch((e) => { protectStore("session", e); return null; }),
   ]);
   if (osBuild && osBuild < 22000) document.documentElement.classList.add("no-mica");
-  const saved = (savedSettings ?? {}) as Partial<Settings> & { settingsVersion?: number };
+  const supported = savedSettings == null || (
+    typeof savedSettings === "object" && !Array.isArray(savedSettings) &&
+    (savedSettings.settingsVersion == null || (Number.isInteger(savedSettings.settingsVersion) && savedSettings.settingsVersion <= 4))
+  );
+  if (!supported) protectStore("settings", "Unsupported settings format.");
+  const saved: Partial<Settings> = supported ? savedSettings ?? {} : {};
   // v2 = the redesign: move appearance settings saved by earlier builds to the new defaults.
   if (savedSettings && (saved.settingsVersion ?? 1) < 2) {
     for (const k of ["theme", "fontFamily", "fontSize", "lineHeight", "sidebarWidth"] as const) delete saved[k];
@@ -744,7 +943,7 @@ export async function boot() {
   // v4 = the graphite redesign: whoever still has the previous default moves to the new one.
   // A theme someone picked themselves is kept.
   if (savedSettings && (saved.settingsVersion ?? 1) < 4 && saved.theme === "termium-ink") delete saved.theme;
-  const settings = { ...DEFAULT_SETTINGS, ...saved, settingsVersion: 4 } as Settings;
+  const settings = { ...DEFAULT_SETTINGS, ...saved, remoteEnabled: false, settingsVersion: 4 } as Settings;
   if (savedSettings && (savedSettings as { settingsVersion?: number }).settingsVersion !== 4) api.saveJson("settings", settings).catch(() => {});
   const info = await api.appInfo().catch(() => null);
   set({ home, osBuild, settings, profile: info?.profile ?? null });
@@ -761,9 +960,10 @@ export async function boot() {
   let restored = false;
   try {
     restored = settings.restoreSession && session ? restoreSession(session) : false;
+    if (settings.restoreSession && session && !restored) protectStore("session", "Unsupported session format.");
   } catch (e) {
-    console.error("couldn't restore the session", e);
-    set({ spaces: [], tabs: [], panes: {}, focusedPaneId: null });
+    protectStore("session", e);
+    set({ spaces: [], groups: [], tabs: [], panes: {}, focusedPaneId: null });
     toast("Your last session couldn't be restored, so Termium started fresh.", "error");
   }
   if (!restored) {
@@ -789,7 +989,10 @@ export async function boot() {
   void import("@/lib/updates").then((u) => u.startUpdateChecks());
   startDetection();
   void import("@/lib/agentusage").then((m) => m.startAgentUsage());
-  setInterval(pollGit, 5000);
+  void import("@/lib/team").then((m) => m.startTeams());
+  // A moment after start, so the first paint and the terminals come first.
+  setTimeout(() => void import("@/lib/skills").then((m) => m.startSkills()), 2500);
+  setInterval(() => pollGit(), 5000);
   setInterval(saveSessionNow, 15000);
 }
 
@@ -879,7 +1082,18 @@ function wireEvents() {
   });
 
   listen<{ id: number; code: number | null }>("pane-exit", ({ payload }) => reg.onExit(payload.id, payload.code));
-  listen<OpenRequest>("open-request", ({ payload }) => handleOpenRequest(payload));
+  // Register first and then drain any requests queued during boot.
+  let draining = Promise.resolve();
+  const drainRequests = () => {
+    draining = draining.then(async () => {
+      for (;;) {
+        const req = await api.takeLaunchRequest();
+        if (!req) break;
+        handleOpenRequest(req);
+      }
+    }).catch((e) => { toast(String(e), "error"); });
+  };
+  void listen("open-request", drainRequests).then(drainRequests);
 
   const win = getCurrentWindow();
   win.onFocusChanged(({ payload }) => {
@@ -887,7 +1101,7 @@ function wireEvents() {
     reg.setWindowActive(payload);
     if (payload) {
       markVisibleSeen();
-      pollGit();
+      pollGit(true);
       // Typing should go straight to the terminal whenever the window comes forward.
       const id = get().focusedPaneId;
       const active = document.activeElement as HTMLElement | null;
@@ -897,7 +1111,8 @@ function wireEvents() {
   });
   win.onCloseRequested(async (ev) => {
     // Awaited: the window is destroyed as soon as this handler returns.
-    await flushAll();
+    try { await flushAll(); }
+    catch (e) { ev.preventDefault(); toast(String(e), "error"); return; }
     const s = get();
     const busy = Object.values(s.panes).filter((p) => p.state === "working");
     if (busy.length && s.settings.confirmCloseWorking) {
@@ -909,7 +1124,7 @@ function wireEvents() {
           confirmOnly: true,
           danger: true,
           confirmLabel: "Quit",
-          onSubmit: () => { win.destroy().catch(() => {}); },
+          onSubmit: () => { void flushAll().then(() => win.destroy()).catch((e) => toast(String(e), "error")); },
         },
       });
     }
@@ -922,15 +1137,23 @@ function wireEvents() {
     reg.pasteText(id, ev.payload.paths.map((p) => reg.formatForPane(id, p)).join(" ") + " ");
   });
 
-  // Autosave the layout when structure changes.
-  let prevSig = "";
+  // Autosave the layout when structure changes. Spaces, groups and tabs are replaced (never
+  // mutated) on every change, so comparing references is enough for them. Panes change many
+  // times a second while agents work (state, activity, tokens), and only their id, folder and
+  // agent are saved, so only those are compared. (This used to serialize every tab's layout
+  // tree on each of those changes.)
+  let prev: { spaces?: unknown; groups?: unknown; tabs?: unknown; active?: string; panes?: unknown; paneSig?: string } = {};
   useStoreSubscribe(() => {
     const s = get();
-    const sig = `${s.activeSpaceId}|${s.spaces.map((x) => x.id + x.name + x.activeTabId + (x.pinned ? "^p" : "") + (x.collapsed ? "^c" : "")).join()}|${s.tabs.map((t) => t.id + (t.name ?? "") + JSON.stringify(t.root)).join()}|${Object.values(s.panes).map((p) => p.id + p.cwd + (p.agentId ?? "")).join()}`;
-    if (sig !== prevSig) {
-      prevSig = sig;
-      saveSessionSoon();
+    let changed = s.spaces !== prev.spaces || s.groups !== prev.groups || s.tabs !== prev.tabs || s.activeSpaceId !== prev.active;
+    if (s.panes !== prev.panes) {
+      let sig = "";
+      for (const id in s.panes) { const p = s.panes[id]; sig += `${id}\u0001${p.cwd}\u0001${p.agentId ?? ""}\u0002`; }
+      if (sig !== prev.paneSig) changed = true;
+      prev.paneSig = sig;
     }
+    prev = { ...prev, spaces: s.spaces, groups: s.groups, tabs: s.tabs, active: s.activeSpaceId, panes: s.panes };
+    if (changed) saveSessionSoon();
     updateWindowTitle();
   });
 }

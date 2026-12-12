@@ -17,7 +17,7 @@ initSketches();
 // VITE_DOWNLOAD_WINDOWS (for example a GitHub release asset) overrides both.
 const DIRECT_INSTALLER = "/download/Termium_0.2.8_x64-setup.exe";
 const WINDOWS_INSTALLER: string = import.meta.env.VITE_DOWNLOAD_WINDOWS || (import.meta.env.MODE === "development" ? DIRECT_INSTALLER : "/api/download/");
-for (const a of document.querySelectorAll<HTMLAnchorElement>('[data-download="windows"]')) a.href = WINDOWS_INSTALLER;
+for (const a of document.querySelectorAll<HTMLAnchorElement>('[data-download="windows"]')) a.href = a.hasAttribute("data-dl-retry") ? (import.meta.env.VITE_DOWNLOAD_WINDOWS || DIRECT_INSTALLER) : WINDOWS_INSTALLER;
 
 // A Download click also drops down a card under that button: the installer isn't code-signed
 // yet, so Chrome's scan and Windows SmartScreen may warn, and people who aren't told abandon it.

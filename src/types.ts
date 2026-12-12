@@ -10,11 +10,26 @@ export interface Space {
   id: string;
   name: string;
   path: string;
+  /** Index into SPACE_COLORS, or -1 for no colour. */
   color: number;
+  /** The group it's clubbed into (see SpaceGroup). Pinned spaces are never grouped. */
+  groupId?: string;
   activeTabId?: string;
   /** Pinned to the tiles at the top of the sidebar. Pinned spaces come first in `spaces`. */
   pinned?: boolean;
   /** Its agents are folded away in the sidebar. */
+  collapsed?: boolean;
+}
+
+/**
+ * Spaces clubbed together, like a browser's tab groups: a named, coloured label in the
+ * sidebar that folds its spaces away. Its members always sit next to each other in `spaces`.
+ */
+export interface SpaceGroup {
+  id: string;
+  name: string;
+  /** Index into SPACE_COLORS. */
+  color: number;
   collapsed?: boolean;
 }
 
@@ -56,6 +71,8 @@ export interface PaneInfo {
   used?: boolean;
   /** Set while this pane runs Termium's installer for that agent (not saved in the session). */
   installAgent?: string;
+  /** Sized to a phone that's controlling it (lib/remote.ts); not saved. */
+  remote?: boolean;
 }
 
 export interface ShellProfile {
@@ -148,6 +165,19 @@ export interface Settings {
   /** Local model (Ollama) agents start on when the provider is "ollama". */
   ollamaModel: string;
   customAgents: CustomAgent[];
+  /** Phones on the network may control Termium (src-tauri/src/remote.rs). */
+  remoteEnabled: boolean;
+  remotePort: number;
+}
+
+/** Remote access, as the backend reports it (remote.rs → Status). */
+export interface RemotePhone { id: number; device: string; addr: string; since: number }
+export interface RemoteStatus {
+  running: boolean;
+  port: number;
+  addresses: { ip: string; name: string; kind: "lan" | "tailscale" | "virtual" | "other" }[];
+  phones: RemotePhone[];
+  host: string;
 }
 
 export interface OpenRequest {
@@ -218,6 +248,47 @@ export interface OrModel {
   context?: number | null;
   promptPrice?: number | null;
   completionPrice?: number | null;
+}
+
+/** A subagent or teammate of a Claude Code session (backend: src-tauri/src/team.rs). */
+export interface TeamAgent {
+  id: string;
+  kind: string;
+  description: string;
+  model?: string | null;
+  finished: boolean;
+  active: boolean;
+  started: number;
+  modified: number;
+}
+export interface Team { session: string; agents: TeamAgent[] }
+export interface TeamLogEntry { kind: "prompt" | "text" | "tool" | "result"; text: string; detail?: string | null; error: boolean; at?: string | null }
+export interface TeamLogChunk { entries: TeamLogEntry[]; next: number; size: number; reset: boolean }
+
+/** Claude Code skills (backend: src-tauri/src/skills.rs). */
+export interface InstalledSkill {
+  name: string;
+  description: string;
+  scope: "personal" | "claude.ai" | "plugin" | "project";
+  plugin?: string | null;
+  path: string;
+  removable: boolean;
+  origin?: string | null;
+}
+export interface FoundSkill { id: string; source: string; skillId: string; name: string; installs: number }
+export interface SkillPreview {
+  commit: string;
+  name: string;
+  description: string;
+  source: string;
+  skillId: string;
+  repoPath: string;
+  url: string;
+  files: number;
+  bytes: number;
+  hasScripts: boolean;
+  content: string;
+  installed: boolean;
 }
 
 /** Termium's resource usage (backend: src-tauri/src/usage.rs). CPU is % of the whole machine. */

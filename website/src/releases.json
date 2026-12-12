@@ -1,5 +1,43 @@
 [
   {
+    "version": "0.3.0",
+    "date": "December 2026",
+    "items": [
+      {
+        "title": "Colour your spaces",
+        "text": "Right-click a space and pick one of nine colours. Its folder icon takes the colour, and the space you're in gets a soft tint, so you can tell projects apart at a glance."
+      },
+      {
+        "title": "Group spaces, like browser tab groups",
+        "text": "Right-click a space and choose Add to new group, or drag spaces onto a group's label. Groups have a name and a colour, fold away with a click, and still show when an agent inside needs you."
+      },
+      {
+        "title": "Skills for Claude Code",
+        "text": "The new Skills page (Ctrl+Shift+L) lists every skill Claude Code can use: yours, the project's, your plugins' and claude.ai's. Browse popular skills or search thousands on skills.sh, read one, and add it in one click."
+      },
+      {
+        "title": "Skills show up by themselves",
+        "text": "A skill you copy in, one Claude Code writes for you, or one a plugin brings appears in Skills within a second, with a note that it's new."
+      },
+      {
+        "title": "A tab for each agent in a team",
+        "text": "When Claude Code starts subagents, a tab for each one appears under its pane. Open one to follow its task, the tools it runs and what they return, live, while the main session keeps running."
+      },
+      {
+        "title": "Lighter while you're not looking",
+        "text": "Termium no longer runs git every few seconds in spaces where nothing is happening, and checks an agent's screen only when it changes, so it uses less CPU while idle."
+      },
+      {
+        "title": "Your work is safer",
+        "text": "Unsaved edits in the Code view survive switching spaces and closing the panel, and Termium won't quit, update or close their space until you save or discard them. If a settings or session file can't be read, Termium keeps it instead of saving over it."
+      },
+      {
+        "title": "Fix: no processes left behind",
+        "text": "Closing a pane, or quitting, now ends every program it started, even ones whose parent had already exited."
+      }
+    ]
+  },
+  {
     "version": "0.2.8",
     "date": "December 2026",
     "items": [

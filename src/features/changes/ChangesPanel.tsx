@@ -204,16 +204,28 @@ function Checkpoints({ path }: { path: string }) {
   const [stats, setStats] = useState<Record<string, { files: number; added: number; removed: number }>>({});
   const [now, setNow] = useState(Date.now());
 
+  const batch = useRef(0);
   const load = useCallback(() => {
-    api.checkpointList(path).then((l) => {
+    const token = ++batch.current;
+    void api.checkpointList(path).then(async (l) => {
+      if (token !== batch.current) return;
       setList(l);
-      l.slice(0, 20).forEach((c) => api.checkpointStat(path, c.sha).then((st) => setStats((s) => ({ ...s, [c.id]: st }))).catch(() => {}));
-    }).catch(() => setList([]));
+      setStats({});
+      const queue = l.slice(0, 20);
+      await Promise.all(Array.from({ length: 2 }, async () => {
+        while (token === batch.current) {
+          const c = queue.shift();
+          if (!c) return;
+          const st = await api.checkpointStat(path, c.sha).catch(() => null);
+          if (st && token === batch.current) setStats((s) => ({ ...s, [c.id]: st }));
+        }
+      }));
+    }).catch(() => { if (token === batch.current) setList([]); });
   }, [path]);
   useEffect(() => {
     load();
     const t = setInterval(() => setNow(Date.now()), 20000);
-    return () => clearInterval(t);
+    return () => { batch.current++; clearInterval(t); };
   }, [load]);
 
   const create = () =>
@@ -242,7 +254,7 @@ function Checkpoints({ path }: { path: string }) {
     setUi({
       prompt: {
         title: `Restore “${c.label}”?`,
-        message: "Changed and deleted files go back to how they were at this checkpoint. Your current files are checkpointed first, so you can undo this. Files created since are kept, ignored files (like .env) aren't touched, and your commits and staging area stay as they are.",
+        message: "Changed and deleted files go back to how they were at this checkpoint. Your current files are checkpointed first, so you can undo this. New untracked files are kept. Git attributes and filters apply. Your commits and staging area stay as they are.",
         confirmOnly: true,
         danger: true,
         confirmLabel: "Restore files",

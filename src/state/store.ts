@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { ClipItem, GitInfo, PaneInfo, Profiles, Settings, Snippet, Space, Tab } from "@/types";
+import type { ClipItem, GitInfo, PaneInfo, Profiles, RemoteStatus, Settings, Snippet, Space, SpaceGroup, Tab } from "@/types";
 
 export const DEFAULT_SETTINGS: Settings = {
   fontFamily: '"JetBrains Mono Variable", "JetBrains Mono", "Cascadia Code", Consolas, "Segoe UI Symbol", "Segoe UI Emoji", monospace',
@@ -40,6 +40,8 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultProvider: "account",
   ollamaModel: "",
   customAgents: [],
+  remoteEnabled: false,
+  remotePort: 7790,
 };
 
 export interface PromptRequest {
@@ -61,6 +63,8 @@ export interface MenuItem {
   disabled?: boolean;
   separator?: boolean;
   action?: () => void;
+  /** A row of colour swatches instead of a label (space and group colours). */
+  swatches?: { value: number; onPick: (color: number) => void; allowNone?: boolean };
 }
 
 export interface Toast {
@@ -91,6 +95,8 @@ export interface UiState {
   onboarding: boolean;
   modelPicker: boolean;
   usage: boolean;
+  /** The Skills page (src/features/skills). */
+  skills: boolean;
   diagnostics: boolean;
   /** An update found by the updater, and how far installing it has got. */
   update: { version: string; notes: string; state: "available" | "downloading" | "installing" | "error"; progress?: number; error?: string } | null;
@@ -108,6 +114,7 @@ export interface AppState {
   profiles: Profiles;
   settings: Settings;
   spaces: Space[];
+  groups: SpaceGroup[];
   tabs: Tab[];
   panes: Record<string, PaneInfo>;
   activeSpaceId: string;
@@ -116,6 +123,8 @@ export interface AppState {
   git: Record<string, GitInfo>;
   clips: ClipItem[];
   snippets: Snippet[];
+  /** Remote access from phones (lib/remote.ts); null until first asked. */
+  remote: RemoteStatus | null;
   ui: UiState;
 }
 
@@ -126,6 +135,7 @@ export const useStore = create<AppState>()(() => ({
   profiles: { shells: [], agents: [], editor: null },
   settings: DEFAULT_SETTINGS,
   spaces: [],
+  groups: [],
   tabs: [],
   panes: {},
   activeSpaceId: "",
@@ -134,6 +144,7 @@ export const useStore = create<AppState>()(() => ({
   git: {},
   clips: [],
   snippets: [],
+  remote: null,
   ui: {
     sidebar: true,
     launcher: null,
@@ -153,6 +164,7 @@ export const useStore = create<AppState>()(() => ({
     onboarding: false,
     modelPicker: false,
     usage: false,
+    skills: false,
     diagnostics: false,
     update: null,
     updateOpen: false,

@@ -24,12 +24,14 @@ import { WhatsNew } from "@/features/updates/WhatsNew";
 
 // Loaded the first time it's opened: CodeMirror never costs anything before that.
 const CodeView = lazy(() => import("@/features/code/CodeView"));
+const Skills = lazy(() => import("@/features/skills/Skills"));
 
 export function App() {
   const ready = useStore((s) => s.ready);
   const sidebar = useStore((s) => s.ui.sidebar);
   const focused = useStore((s) => s.windowFocused);
   const code = useStore((s) => s.ui.code);
+  const skills = useStore((s) => s.ui.skills);
 
   // Shortcuts when focus isn't inside a terminal (xterm routes its own keys via the registry).
   useEffect(() => {
@@ -66,6 +68,7 @@ export function App() {
             {ready ? <Workspace /> : <div className="boot" />}
             <Composer />
             <Overview />
+            {skills && <Suspense fallback={null}><Skills /></Suspense>}
           </div>
           {code && <Suspense fallback={null}><CodeView /></Suspense>}
           <ChangesPanel />

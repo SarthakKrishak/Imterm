@@ -12,7 +12,7 @@
       3. powershell -ExecutionPolicy Bypass -File scripts\release.ps1
       4. Commit and push. Vercel publishes the site; installed copies see the update within hours.
 
-  What it does: checks the bundled ConPTY and the key, writes the public key into tauri.conf.json,
+  What it does: checks the bundled ConPTY and the existing updater key,
   builds the installer and its signature, copies the installer to website/public/download/,
   writes website/public/updates/latest.json, and updates the version, size and SHA-256 shown on
   the download card (through website/src/installer.json).
@@ -33,8 +33,20 @@ function Read-Text([string]$path) { [IO.File]::ReadAllText((Resolve-Path $path).
 $conf = Read-Text 'src-tauri\tauri.conf.json' | ConvertFrom-Json
 $version = $conf.version
 Write-Host "Termium $version" -ForegroundColor Cyan
-foreach ($f in 'src-tauri\vendor\conpty\conpty.dll', 'src-tauri\vendor\conpty\OpenConsole.exe') {
-  if (-not (Test-Path $f)) { throw "$f is missing. Run: powershell -ExecutionPolicy Bypass -File scripts\fetch-conpty.ps1" }
+$conpty = @{
+  'conpty.dll' = 'E971856F89748DC3B458125E9AFDD79B5E9574A7C937676116D3CBBD3B71F492'
+  'OpenConsole.exe' = 'B17E48B07EF153B420F0A6E178BACD31FB4C3390E21AE746586213FC0719A775'
+}
+foreach ($f in $conpty.Keys) {
+  if ((Get-FileHash -LiteralPath (Join-Path 'src-tauri\vendor\conpty' $f) -Algorithm SHA256).Hash -ne $conpty[$f]) {
+    throw "Unexpected $f. Run scripts\fetch-conpty.ps1 to restore the pinned binaries."
+  }
+}
+foreach ($file in 'package.json', 'website\package.json') {
+  if ((Read-Text $file | ConvertFrom-Json).version -ne $version) { throw "Version mismatch in $file" }
+}
+if ([regex]::Match((Read-Text 'src-tauri\Cargo.toml'), '(?m)^version\s*=\s*"([^"]+)"').Groups[1].Value -ne $version) {
+  throw 'Version mismatch in Cargo.toml'
 }
 if (-not (Test-Path $KeyPath)) { throw "No signing key at $KeyPath. Create it once with: pnpm tauri signer generate -w `"$KeyPath`"" }
 if (-not (Test-Path "$KeyPath.pub")) { throw "The public key $KeyPath.pub is missing." }
@@ -50,13 +62,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Copying the release notes to the website faile
 
 # The public key goes into the app, so installed copies can verify what they download.
 $pub = (Read-Text "$KeyPath.pub").Trim()
-$confText = Read-Text 'src-tauri\tauri.conf.json'
-$current = $conf.plugins.updater.pubkey
-if ($current -ne $pub) {
-  if ($current -ne 'REPLACE_WITH_PUBLIC_KEY') { Write-Warning 'Replacing a different public key: copies built with the old one will not accept this update.' }
-  $confText = $confText.Replace("`"pubkey`": `"$current`"", "`"pubkey`": `"$pub`"")
-  [IO.File]::WriteAllText((Join-Path $root 'src-tauri\tauri.conf.json'), $confText, $utf8)
-  Write-Host 'Public key written to src-tauri/tauri.conf.json'
+if ($conf.plugins.updater.pubkey -cne $pub) {
+  throw 'Updater key mismatch. Existing installations must be able to verify the release.'
 }
 
 # -- Build --------------------------------------------------------------------------------
@@ -72,12 +79,17 @@ $name = "Termium_${version}_x64-setup.exe"
 $exe = Join-Path $root "src-tauri\target\release\bundle\nsis\$name"
 $sig = "$exe.sig"
 if (-not (Test-Path $exe) -or -not (Test-Path $sig)) { throw "Expected $exe and its .sig after the build." }
+node scripts/verify-installer.mjs $exe
+if ($LASTEXITCODE -ne 0) { throw 'Installer verification failed. The website files were left unchanged.' }
 
 # -- Website ------------------------------------------------------------------------------
 $download = Join-Path $root 'website\public\download'
 New-Item -ItemType Directory -Force $download | Out-Null
-# Imterm_*: installers from before the rename to Termium.
-Get-ChildItem -Path (Join-Path $download '*') -Include 'Termium_*_x64-setup.exe', 'Imterm_*_x64-setup.exe' | Where-Object Name -ne $name | Remove-Item
+# Keep prior versions reachable from cached update offers and WinGet.
+$existing = Join-Path $download $name
+if ((Test-Path $existing) -and (Get-FileHash $existing).Hash -ne (Get-FileHash $exe).Hash) {
+  throw "Refusing to replace a published installer. Bump the version first."
+}
 Copy-Item $exe $download -Force
 
 $updates = Join-Path $root 'website\public\updates'
@@ -99,6 +111,8 @@ $sha = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
 # (%TERMIUM_INSTALLER%, %TERMIUM_SIZE%, %TERMIUM_SHA256% in website/vite.config.ts).
 $installerInfo = [ordered]@{ version = $version; file = $name; sha256 = $sha; size = $size } | ConvertTo-Json
 [IO.File]::WriteAllText((Join-Path $root 'website\src\installer.json'), $installerInfo + "`n", $utf8)
+# Generate WinGet files only from the release artifact.
+& (Join-Path $PSScriptRoot 'sync-winget.ps1') -SiteUrl $SiteUrl
 # The dev server links the installer file directly; keep that name current.
 $mainTs = Join-Path $root 'website\src\main.ts'
 $t = [regex]::Replace((Read-Text $mainTs), '(Termium|Imterm)_[0-9.]+_x64-setup\.exe', $name)

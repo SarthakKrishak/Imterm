@@ -1,6 +1,6 @@
 // Reusable prompts for the composer. Stored in %APPDATA%\Termium\snippets.json.
 
-import { api } from "@/lib/api";
+import { api, protectStore } from "@/lib/api";
 import { uid } from "@/lib/util";
 import { get, set } from "@/state/store";
 import type { Snippet } from "@/types";
@@ -28,7 +28,10 @@ export function flushSnippets(): Promise<void> {
 }
 
 export async function loadSnippets() {
-  const data = await api.loadAny<{ items?: Snippet[] }>("snippets").catch(() => null);
+  const data = await api.loadAny<{ items?: Snippet[] }>("snippets").catch((e) => { protectStore("snippets", e); return null; });
+  if (data && (!Array.isArray(data.items) || data.items.some((s) => typeof s?.text !== "string"))) {
+    return protectStore("snippets", "Unsupported snippets format.");
+  }
   set({ snippets: data?.items ?? DEFAULT_SNIPPETS });
 }
 

@@ -1,0 +1,11 @@
+{
+  "name": "Termium Remote",
+  "short_name": "Termium",
+  "description": "Control Termium on your PC from your phone.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0d0d0d",
+  "theme_color": "#0d0d0d",
+  "icons": [{ "src": "/remote/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

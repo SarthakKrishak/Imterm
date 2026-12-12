@@ -2,7 +2,7 @@ import { fileURLToPath, URL } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 // Lets Ink (and so the Glyph terminal components in vendor/glyph) run in the webview.
-import { glyphBrowser } from "./vendor/glyph/browser-runtime/vite";
+import { glyphBrowser } from "./vendor/glyph/browser-runtime/vite.ts";
 
 const path = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 

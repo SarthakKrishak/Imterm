@@ -1,7 +1,7 @@
 //! Clipboard, git, editor, file and settings helpers.
 
 use crate::profiles::{find_in_path, hidden};
-use parking_lot::{Condvar, Mutex};
+use parking_lot::Mutex;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
@@ -79,6 +79,7 @@ fn git_cmd(dir: &str) -> Command {
 }
 
 fn git(dir: &str, args: &[&str]) -> Result<String, String> {
+    crate::code::local_path(dir)?;
     let out = hidden(git_cmd(dir).args(args)).output().map_err(|e| format!("git not available: {e}"))?;
     if !out.status.success() {
         return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
@@ -96,12 +97,32 @@ pub struct GitInfo {
 }
 
 /// Polled every few seconds for every space, so it costs two git processes, not three.
+/// Usually one: `status` alone tells a repo from a folder that isn't one, and a repo's root is
+/// remembered for thirty seconds rather than asked for on every poll.
 pub fn git_info(path: &str) -> GitInfo {
-    let Ok(root) = git(path, &["rev-parse", "--show-toplevel"]) else {
-        return GitInfo { is_repo: false, root: None, branch: None, changed: 0 };
+    static ROOTS: std::sync::LazyLock<parking_lot::Mutex<std::collections::HashMap<String, (std::time::Instant, String)>>> =
+        std::sync::LazyLock::new(Default::default);
+    let not_repo = GitInfo { is_repo: false, root: None, branch: None, changed: 0 };
+    let Ok(status) = git(path, &["status", "--porcelain=v1", "--branch"]) else {
+        ROOTS.lock().remove(path);
+        return not_repo;
     };
-    let (branch, changed) = git(path, &["status", "--porcelain=v1", "--branch"]).map(|s| parse_status_branch(&s)).unwrap_or((None, 0));
-    GitInfo { is_repo: true, root: Some(root.trim().replace('/', "\\")), branch, changed }
+    let cached = ROOTS.lock().get(path).filter(|(at, _)| at.elapsed() < Duration::from_secs(30)).map(|(_, r)| r.clone());
+    let root = match cached {
+        Some(r) => r,
+        None => {
+            let Ok(r) = git(path, &["rev-parse", "--show-toplevel"]) else { return not_repo };
+            let r = r.trim().replace('/', "\\");
+            let mut roots = ROOTS.lock();
+            if roots.len() > 200 {
+                roots.clear();
+            }
+            roots.insert(path.to_string(), (std::time::Instant::now(), r.clone()));
+            r
+        }
+    };
+    let (branch, changed) = parse_status_branch(&status);
+    GitInfo { is_repo: true, root: Some(root), branch, changed }
 }
 
 /// `git status --porcelain --branch`: the `## …` header names the branch and every other
@@ -192,10 +213,11 @@ fn repo_relative(file: &str) -> Result<&Path, String> {
 /// Paths from `git status --porcelain` are relative to the repo root, not to the space
 /// folder (which can be a subfolder of the repo), so the diff runs from the root.
 pub fn git_diff(path: &str, file: &str, untracked: bool) -> Result<String, String> {
-    let rel = repo_relative(file)?;
+    repo_relative(file)?;
     let root = git(path, &["rev-parse", "--show-toplevel"])?.trim().to_string();
     if untracked {
-        let full = Path::new(&root).join(rel);
+        let _parents = crate::code::pin_parents(&root, file)?;
+        let full = crate::code::resolve(&root, file)?;
         let meta = std::fs::symlink_metadata(&full).map_err(|e| e.to_string())?;
         if !meta.is_file() {
             return Ok("(not a regular file)".into());
@@ -241,6 +263,10 @@ pub fn git_worktree_add(repo: &str, branch: &str) -> Result<String, String> {
     let root_path = PathBuf::from(&root);
     let name = root_path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "repo".into());
     let safe: String = branch.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.' { c } else { '-' }).collect();
+    let safe = if safe == branch && branch == branch.to_lowercase() { safe } else {
+        let hash = branch.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
+        format!("{safe}-{hash:016x}")
+    };
     let parent = root_path.parent().unwrap_or(&root_path);
     let dir = parent.join(format!("{name}.worktrees")).join(&safe);
     let dir_s = dir.to_string_lossy().into_owned();
@@ -267,6 +293,7 @@ pub fn git_worktree_add(repo: &str, branch: &str) -> Result<String, String> {
 // (seen with git 2.39), which would silently destroy checkpoints.
 
 fn git_env(dir: &str, args: &[&str], env: &[(&str, &str)]) -> Result<String, String> {
+    crate::code::local_path(dir)?;
     let mut c = git_cmd(dir);
     c.args(args);
     for (k, v) in env {
@@ -309,34 +336,46 @@ fn safe_ref_part(s: &str) -> String {
     if t.is_empty() { "worktree".into() } else { t }
 }
 
-/// The ref folder for the checkpoints of the working tree at `root`, and whether it's the main
-/// one (only the main working tree also lists the pre-rename checkpoints).
-fn ckpt_ns(root: &str) -> (String, bool) {
-    let dirs = git(root, &["rev-parse", "--git-dir", "--git-common-dir"]).unwrap_or_default();
+/// Return the namespace for new writes and any unambiguous older namespace.
+fn ckpt_ns(root: &str) -> Result<(String, Option<String>), String> {
+    let dirs = git(root, &["rev-parse", "--git-dir", "--git-common-dir"])?;
     let mut it = dirs.lines().map(str::trim);
-    match (it.next(), it.next()) {
-        // A linked worktree: its git dir is <common>/worktrees/<name>.
-        (Some(own), Some(common)) if own != common => {
-            let name = own.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next().unwrap_or("worktree");
-            (format!("refs/termium/worktrees/{}/checkpoints", safe_ref_part(name)), false)
+    let own = it.next().ok_or("Missing Git directory")?;
+    let common = it.next().ok_or("Missing Git common directory")?;
+    if own == common { return Ok((MAIN_NS.into(), Some(OLD_NS.into()))); }
+    let path = Path::new(own);
+    let name = path.file_name().and_then(|n| n.to_str()).ok_or("Invalid worktree name")?;
+    let old = safe_ref_part(name);
+    let legacy = format!("refs/termium/worktrees/{old}/checkpoints");
+    // Older versions replaced punctuation with '-'. Don't expose a legacy
+    // namespace when another registered worktree maps to the same name.
+    let entries = std::fs::read_dir(path.parent().ok_or("Missing worktree parent")?).map_err(|e| e.to_string())?;
+    let mut ambiguous = false;
+    for entry in entries {
+        let peer = entry.map_err(|e| e.to_string())?.file_name();
+        let peer = peer.to_string_lossy();
+        if peer != name && safe_ref_part(&peer).eq_ignore_ascii_case(&old) {
+            ambiguous = true;
+            break;
         }
-        _ => (MAIN_NS.to_string(), true),
     }
+    let hash = name.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
+    let unique = format!("refs/termium/worktrees/v2-{hash:016x}/checkpoints");
+    Ok((unique, (!ambiguous).then_some(legacy)))
 }
 
 /// This working tree's checkpoints, newest first.
 fn list_refs(root: &str) -> Result<Vec<Checkpoint>, String> {
-    let (ns, main) = ckpt_ns(root);
+    let (ns, legacy) = ckpt_ns(root)?;
     let mut args = vec!["for-each-ref", "--format=%(refname)%09%(objectname)%09%(contents:subject)", ns.as_str()];
-    if main {
-        args.push(OLD_NS);
-    }
+    if let Some(old) = legacy.as_deref() { args.push(old); }
     let out = git(root, &args)?;
     let mut v: Vec<Checkpoint> = out
         .lines()
         .filter_map(|l| {
             let mut it = l.split('\t');
             let id = it.next()?.to_string();
+            if !valid_ckpt_id(&id) { return None; }
             let sha = it.next()?.to_string();
             let label = it.next().unwrap_or("").trim_start_matches("Termium checkpoint: ").trim_start_matches("Imterm checkpoint: ").to_string();
             let at = id.rsplit('/').next()?.parse().ok()?;
@@ -378,7 +417,7 @@ pub fn checkpoint_create(path: &str, label: &str, force: bool) -> Result<Option<
         let sha = git_env(&root, &args, &ident)?;
         // Each checkpoint gets its own ref, created only if free ("" = must not exist yet), so
         // two in the same millisecond can't overwrite each other: the second moves on a little.
-        let (ns, _) = ckpt_ns(&root);
+        let (ns, _) = ckpt_ns(&root)?;
         for ms in (now_ms()..).take(50) {
             let id = format!("{ns}/{ms}");
             if git(&root, &["update-ref", &id, &sha, ""]).is_ok() {
@@ -390,9 +429,8 @@ pub fn checkpoint_create(path: &str, label: &str, force: bool) -> Result<Option<
 }
 
 /// The working tree as a git tree object (tracked and untracked files, .gitignore honoured),
-/// built in a temporary index so the real staging area is never touched. Files are stored byte
-/// for byte (no line-ending conversion), so a restore gives back exactly what was there: with
-/// core.autocrlf on, CRLF files would otherwise come back as LF, or LF files as CRLF.
+/// built in a temporary index so the user's staging area stays intact. Repository
+/// attributes still apply, including any explicit line-ending conversions.
 fn snapshot_tree(root: &str, head: Option<&str>) -> Result<String, String> {
     // Unique per call: two snapshots in the same millisecond must not share an index file.
     static SEQ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
@@ -416,14 +454,15 @@ fn snapshot_tree(root: &str, head: Option<&str>) -> Result<String, String> {
 static TREE_CACHE: LazyLock<Mutex<Option<(String, std::time::Instant, String)>>> = LazyLock::new(|| Mutex::new(None));
 
 fn current_tree(root: &str) -> Result<String, String> {
-    if let Some((r, at, tree)) = TREE_CACHE.lock().as_ref() {
+    let mut cache = TREE_CACHE.lock();
+    if let Some((r, at, tree)) = cache.as_ref() {
         if r == root && at.elapsed() < Duration::from_secs(3) {
             return Ok(tree.clone());
         }
     }
     let head = git(root, &["rev-parse", "--verify", "--quiet", "HEAD"]).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
     let tree = snapshot_tree(root, head.as_deref())?;
-    *TREE_CACHE.lock() = Some((root.to_string(), std::time::Instant::now(), tree.clone()));
+    *cache = Some((root.to_string(), std::time::Instant::now(), tree.clone()));
     Ok(tree)
 }
 
@@ -455,7 +494,9 @@ fn z_list(s: &str) -> Vec<String> {
 pub fn checkpoint_restore(path: &str, sha: &str) -> Result<RestoreResult, String> {
     check_sha(sha)?;
     let root = git(path, &["rev-parse", "--show-toplevel"])?.trim().to_string();
-    git(&root, &["cat-file", "-e", &format!("{sha}^{{commit}}")]).map_err(|_| "This checkpoint no longer exists in the repository.".to_string())?;
+    if !list_refs(&root)?.iter().any(|c| c.sha == sha) {
+        return Err("Checkpoint does not belong to this working tree.".into());
+    }
     // The undo point is named after what's being restored, so a list with several is clear.
     let label = git(&root, &["log", "-1", "--format=%s", sha]).unwrap_or_default();
     let label = label.trim().trim_start_matches("Termium checkpoint: ").trim_start_matches("Imterm checkpoint: ");
@@ -471,10 +512,26 @@ pub fn checkpoint_restore(path: &str, sha: &str) -> Result<RestoreResult, String
         Some(c) => Some(c),
         None => list_refs(&root)?.into_iter().next(),
     };
+    // Files that became ignored since this checkpoint can be absent from
+    // the undo tree. Refuse to overwrite those files without a recovery copy.
+    let target_paths = z_list(&git(&root, &["ls-tree", "-r", "-z", "--name-only", sha])?);
+    let ignored = z_list(&git(&root, &["ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"])?);
+    if !ignored.is_empty() {
+        let targets: std::collections::BTreeSet<_> = target_paths.into_iter().map(|p| p.to_lowercase()).collect();
+        for path in ignored {
+            let key = path.to_lowercase();
+            if targets.contains(&key) || (key.ends_with('/') && targets.range(key.clone()..).next().is_some_and(|p| p.starts_with(&key))) {
+                return Err(format!("Restore stopped to protect ignored files at {path}. Move them aside first."));
+            }
+        }
+    }
     let restored = git(&root, &["-c", "core.autocrlf=false", "restore", &format!("--source={sha}"), "--worktree", "--", ":/"]);
     // The files changed (even if the restore stopped part way): the list's counts must look again.
     *TREE_CACHE.lock() = None;
-    restored?;
+    restored.map_err(|e| match &safety {
+        Some(c) => format!("Restore may be incomplete. Undo with {} ({}). {e}", c.label, c.id),
+        None => format!("Restore may be incomplete. {e}"),
+    })?;
     let in_ckpt: std::collections::HashSet<String> = z_list(&git(&root, &["ls-tree", "-r", "-z", "--name-only", sha])?).into_iter().collect();
     let untracked = z_list(&git(&root, &["ls-files", "--others", "--exclude-standard", "-z"]).unwrap_or_default());
     let kept_new_files = untracked.into_iter().filter(|f| !in_ckpt.contains(f)).collect();
@@ -499,7 +556,10 @@ pub fn checkpoint_delete(path: &str, id: &str) -> Result<(), String> {
     if !valid_ckpt_id(id) {
         return Err("invalid checkpoint".into());
     }
-    git(path, &["update-ref", "-d", id]).map(|_| ())
+    let root = git(path, &["rev-parse", "--show-toplevel"])?.trim().to_string();
+    let checkpoint = list_refs(&root)?.into_iter().find(|c| c.id == id)
+        .ok_or("Checkpoint does not belong to this working tree.")?;
+    git(&root, &["update-ref", "-d", id, &checkpoint.sha]).map(|_| ())
 }
 
 #[derive(Serialize)]
@@ -516,6 +576,9 @@ pub fn checkpoint_stat(path: &str, sha: &str) -> Result<CheckpointStat, String> 
     // Checkpoint against a snapshot of the working tree as it is now, untracked files included:
     // a plain `git diff <sha>` would count a new, untracked file as deleted.
     let root = git(path, &["rev-parse", "--show-toplevel"])?.trim().to_string();
+    if !list_refs(&root)?.iter().any(|c| c.sha == sha) {
+        return Err("Checkpoint does not belong to this working tree.".into());
+    }
     let now = current_tree(&root)?;
     let out = git(&root, &["diff", "--numstat", "--no-renames", "--no-ext-diff", "--no-textconv", sha, &now])?;
     let mut s = CheckpointStat { files: 0, added: 0, removed: 0 };
@@ -532,12 +595,13 @@ pub fn checkpoint_stat(path: &str, sha: &str) -> Result<CheckpointStat, String> 
 
 /// `explorer.exe <path>` *runs* a program or script when given one, so only folders go here.
 pub fn open_folder(path: &str) -> Result<(), String> {
+    crate::code::local_path(path)?;
     if path.contains('"') || !Path::new(path).is_dir() {
         return Err("That folder doesn't exist.".into());
     }
     let mut c = Command::new("explorer.exe");
     #[cfg(windows)]
-    c.raw_arg(format!("\"{path}\""));
+    c.arg(path);
     hidden(&mut c).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
@@ -555,6 +619,7 @@ fn reveal_in_explorer(file: &str) -> Result<(), String> {
 pub fn open_in_editor(editor: Option<String>, file: &str, line: Option<u32>, col: Option<u32>) -> Result<(), String> {
     // File links come from terminal output, which any program can write: never let one
     // become an editor option, and never hand one to Windows' default "open" action.
+    crate::code::local_path(file)?;
     if file.starts_with('-') || !Path::new(file).exists() {
         return Err(format!("File not found: {file}"));
     }
@@ -570,8 +635,12 @@ pub fn open_in_editor(editor: Option<String>, file: &str, line: Option<u32>, col
         let mut cmd = Command::new(&ed_path);
         if lower.contains("zed") {
             cmd.arg(&target);
-        } else {
+        } else if ["code", "cursor", "windsurf", "vscodium", "codium"].iter().any(|n| {
+            ed_path.file_stem().is_some_and(|s| s.to_string_lossy().to_ascii_lowercase().starts_with(n))
+        }) {
             cmd.arg("-g").arg(&target);
+        } else {
+            cmd.arg(file);
         }
         return hidden(&mut cmd).spawn().map(|_| ()).map_err(|e| e.to_string());
     }
@@ -692,35 +761,9 @@ fn store_key(name: &str) -> Result<&'static str, String> {
     }
 }
 
-/// Saves are queued here and written by one background thread, so the UI thread never waits
-/// on the disk (the clipboard history can be megabytes), saves of a store stay in order and
-/// a burst of saves collapses into one write.
-struct Persist {
-    pending: Mutex<HashMap<&'static str, serde_json::Value>>,
-    cv: Condvar,
-    /// Held for the whole of a write so `flush` can wait for one that's in progress.
-    io: Mutex<()>,
-}
-
-static PERSIST: LazyLock<Persist> = LazyLock::new(|| {
-    std::thread::Builder::new()
-        .name("persist".into())
-        .spawn(|| loop {
-            let mut g = PERSIST.pending.lock();
-            while g.is_empty() {
-                PERSIST.cv.wait(&mut g);
-            }
-            let io = PERSIST.io.lock();
-            let batch: Vec<_> = g.drain().collect();
-            drop(g);
-            for (k, v) in batch {
-                let _ = write_store(k, &v);
-            }
-            drop(io);
-        })
-        .ok();
-    Persist { pending: Mutex::new(HashMap::new()), cv: Condvar::new(), io: Mutex::new(()) }
-});
+// IPC serializes saves per store. Keep file access off the UI thread and
+// acknowledge only after the replacement completes.
+static STORE_IO: Mutex<()> = Mutex::new(());
 
 fn write_store(key: &str, value: &serde_json::Value) -> Result<(), String> {
     use std::io::Write;
@@ -736,15 +779,6 @@ fn write_store(key: &str, value: &serde_json::Value) -> Result<(), String> {
     std::fs::rename(&tmp, &p).map_err(|e| e.to_string())
 }
 
-/// Write everything still queued. Called on exit.
-pub fn flush_stores() {
-    let _io = PERSIST.io.lock();
-    let batch: Vec<_> = PERSIST.pending.lock().drain().collect();
-    for (k, v) in batch {
-        let _ = write_store(k, &v);
-    }
-}
-
 /// A store file's JSON. Editors such as Windows PowerShell 5.1 and older Notepad save UTF-8 with
 /// a byte-order mark, which isn't valid JSON: it's skipped rather than the file treated as damaged.
 fn parse_store(s: &str) -> Option<serde_json::Value> {
@@ -753,29 +787,25 @@ fn parse_store(s: &str) -> Option<serde_json::Value> {
 
 pub fn load_json(name: &str) -> Result<Option<serde_json::Value>, String> {
     let key = store_key(name)?;
-    if let Some(v) = PERSIST.pending.lock().get(key) {
-        return Ok(Some(v.clone()));
-    }
-    let _io = PERSIST.io.lock();
+    let _io = STORE_IO.lock();
     let p = config_dir().join(format!("{key}.json"));
     match std::fs::read_to_string(&p) {
         Ok(s) => match parse_store(&s) {
             Some(v) => Ok(Some(v)),
             None => {
                 // Don't let the defaults silently overwrite a damaged file: keep a copy.
-                let _ = std::fs::copy(&p, p.with_extension(format!("corrupt-{}.json", now_ms())));
+                std::fs::copy(&p, p.with_extension(format!("corrupt-{}.json", now_ms()))).map_err(|e| e.to_string())?;
                 Ok(None)
             }
         },
-        Err(_) => Ok(None),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("Cannot read {key}: {e}")),
     }
 }
 
 pub fn save_json(name: &str, value: serde_json::Value) -> Result<(), String> {
-    let key = store_key(name)?;
-    PERSIST.pending.lock().insert(key, value);
-    PERSIST.cv.notify_one();
-    Ok(())
+    let _io = STORE_IO.lock();
+    write_store(store_key(name)?, &value)
 }
 
 /// Windows build number (22000+ = Windows 11 → Mica available).
@@ -919,6 +949,31 @@ mod tests {
     }
 
     #[test]
+    fn secret_scan_includes_staged_only_files_before_initial_commit() {
+        let r = Repo::new("unborn");
+        r.write("sample.txt", b"password = \"K8qW4n2Rh7pZJX9G\"\n");
+        r.run(&["add", "sample.txt"]);
+        let findings = crate::secretscan::scan_repo(|args| git(r.p(), args)).unwrap();
+        assert_eq!(findings.len(), 1);
+        r.write("sample.txt", b"cleared\n");
+        assert_eq!(crate::secretscan::scan_repo(|args| git(r.p(), args)).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn restore_protects_newly_ignored_files() {
+        let r = Repo::new("ignored");
+        r.write("a.txt", b"initial");
+        r.run(&["add", "."]);
+        r.run(&["commit", "-q", "-m", "init"]);
+        r.write("private.txt", b"old");
+        let c = checkpoint_create(r.p(), "initial", true).unwrap().unwrap();
+        r.write(".gitignore", b"private.txt\n");
+        r.write("private.txt", b"keep");
+        assert!(checkpoint_restore(r.p(), &c.sha).err().unwrap().contains("ignored"));
+        assert_eq!(r.read("private.txt").unwrap(), b"keep");
+    }
+
+    #[test]
     fn checkpoints_keep_untracked_files_and_line_endings() {
         let r = Repo::new("eol");
         r.write("lf.txt", b"one\ntwo\n");
@@ -977,6 +1032,9 @@ mod tests {
         let wt_list: Vec<String> = checkpoint_list(&wt).unwrap().into_iter().map(|c| c.id).collect();
         assert_eq!(main_list, vec![main_ck.id.clone()], "the main folder sees only its checkpoints");
         assert_eq!(wt_list, vec![wt_ck.id.clone()], "the worktree sees only its own");
+        assert!(checkpoint_stat(r.p(), &wt_ck.sha).is_err());
+        assert!(checkpoint_restore(r.p(), &wt_ck.sha).is_err());
+        assert!(checkpoint_delete(r.p(), &wt_ck.id).is_err());
         // Shared refs: a gc from the main folder keeps the worktree's checkpoints.
         r.run(&["gc", "-q", "--prune=now"]);
         assert!(r.run(&["cat-file", "-t", &wt_ck.sha]).trim() == "commit");

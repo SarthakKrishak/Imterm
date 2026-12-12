@@ -190,6 +190,50 @@ button.sp-chev:hover { background: var(--press); color: var(--fg-2); }
 .space.dragging { opacity: 0.4; }
 body.dragging-space, body.dragging-space * { cursor: grabbing !important; }
 
+/* A space's own colour: its folder icon, and a soft tint with a bar while it's the one open. */
+.space.tinted .sp-icon, .space.tinted.active > .sp-head .sp-icon { color: var(--sc); }
+.space.tinted.active > .sp-head { background: color-mix(in srgb, var(--sc) 11%, transparent); }
+.space.tinted.active > .sp-head:hover { background: color-mix(in srgb, var(--sc) 15%, transparent); }
+.space.active > .sp-head { position: relative; }
+.space.tinted.active > .sp-head::before {
+  content: ""; position: absolute; left: -2px; top: 7px; bottom: 7px; width: 2px; border-radius: 2px; background: var(--sc);
+}
+
+/* Groups: spaces clubbed under a coloured label, like a browser's tab groups. */
+.sp-group { position: relative; margin: 3px 0; border-radius: var(--r); transition: opacity var(--dur-fast), background-color var(--dur-fast); }
+.grp-head {
+  display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 4px 0 3px;
+  border-radius: var(--r-sm); color: var(--fg-2); cursor: default; transition: background-color var(--dur-fast);
+}
+.grp-head:hover { background: var(--hover); }
+.grp-head:focus-visible { outline: 1px solid var(--accent-line); outline-offset: -1px; }
+.grp-chip {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  height: 19px; padding: 0 8px; border-radius: 6px; line-height: 19px; font-size: 11.5px; font-weight: 600; letter-spacing: 0.01em;
+  color: color-mix(in srgb, var(--gc) 78%, white); background: color-mix(in srgb, var(--gc) 20%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gc) 28%, transparent);
+}
+.grp-head.active .grp-chip { color: var(--bg-chrome); background: var(--gc); }
+.grp-count { flex: none; font-size: var(--text-xs); color: var(--fg-4); font-variant-numeric: tabular-nums; }
+.grp-fill { flex: 1; }
+.grp-trail { flex: none; display: flex; align-items: center; }
+.grp-actions { flex: none; display: none; }
+.grp-head:hover .grp-actions, .grp-head:focus-within .grp-actions { display: flex; }
+.grp-chev { flex: none; color: var(--fg-4); transition: transform var(--dur-fast) var(--ease); }
+.grp-chev.open { transform: rotate(90deg); }
+.grp-body { position: relative; display: flex; flex-direction: column; gap: 1px; padding-left: 7px; margin-top: 1px; }
+.grp-body::before {
+  content: ""; position: absolute; left: 2px; top: 3px; bottom: 3px; width: 2px; border-radius: 2px;
+  background: var(--gc); opacity: 0.55;
+}
+.sp-group.dragging { opacity: 0.4; }
+.sp-group.drop-into > .grp-head { background: color-mix(in srgb, var(--gc) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gc) 60%, transparent); }
+.sp-group.drop-before::before, .sp-group.drop-after::after {
+  content: ""; position: absolute; z-index: 2; left: 4px; right: 4px; height: 2px; border-radius: 2px; background: var(--accent);
+}
+.sp-group.drop-before::before { top: -2px; }
+.sp-group.drop-after::after { bottom: -2px; }
+
 /* A space's agents: one line each, under the space's name */
 .sp-lane { display: flex; flex-direction: column; gap: 1px; margin: 1px 0 6px; }
 .agent-row {

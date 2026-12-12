@@ -33,6 +33,12 @@ SetFont "Segoe UI" 9
   StrCmp $0 "" termium_old_done
   StrCmp $1 '"$INSTDIR"' termium_old_done
   StrCmp $1 "$INSTDIR" termium_old_done
+  StrCpy $2 $0 1
+  StrCmp $2 '"' termium_old_quoted
+  IfFileExists "$0" 0 termium_old_done
+  ExecWait '"$0" /S'
+  Goto termium_old_done
+  termium_old_quoted:
   ExecWait '$0 /S'
   termium_old_done:
   DeleteRegKey HKCU "Software\Classes\Directory\shell\Imterm"

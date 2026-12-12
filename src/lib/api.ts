@@ -1,5 +1,6 @@
+import { createWriteQueue } from "./writeQueue";
 import { Channel, invoke } from "@tauri-apps/api/core";
-import type { ChangedFile, Checkpoint, CustomAgent, GitInfo, KeyStatus, MenuStatus, OllamaStatus, OpenRequest, OrModel, Profiles, Usage } from "@/types";
+import type { ChangedFile, Checkpoint, CustomAgent, FoundSkill, GitInfo, InstalledSkill, KeyStatus, MenuStatus, OllamaStatus, OpenRequest, OrModel, Profiles, RemoteStatus, SkillPreview, Team, TeamLogChunk, Usage } from "@/types";
 
 export interface SpawnRequest {
   profileId: string;
@@ -13,6 +14,12 @@ export interface SpawnRequest {
   /** Run Termium's installer for this agent instead of a shell. */
   install?: string;
 }
+
+const { saveStore, finishWrites, protectStore } = createWriteQueue(
+  (name, value) => invoke<void>("save_json", { name, value }),
+  (message) => { void import("@/state/store").then(({ toast }) => toast(message, "error")); },
+);
+export { finishWrites, protectStore };
 
 export const api = {
   listProfiles: (customAgents: CustomAgent[]) => invoke<Profiles>("list_profiles", { customAgents }),
@@ -34,7 +41,7 @@ export const api = {
   openInEditor: (editor: string | undefined, file: string, line?: number, col?: number) =>
     invoke<void>("open_in_editor", { editor: editor || null, file, line: line ?? null, col: col ?? null }),
   loadJson: <T>(name: "settings" | "session") => invoke<T | null>("load_json", { name }),
-  saveJson: (name: "settings" | "session", value: unknown) => invoke<void>("save_json", { name, value }),
+  saveJson: (name: "settings" | "session", value: unknown) => saveStore(name, value),
   pathExists: (path: string) => invoke<boolean>("path_exists", { path }),
   homeDir: () => invoke<string>("home_dir"),
   osBuild: () => invoke<number>("os_build"),
@@ -42,6 +49,14 @@ export const api = {
   explorerStatus: () => invoke<MenuStatus>("explorer_status"),
   agentUsage: (agent: string, cwd: string, sinceMs: number) =>
     invoke<{ tokens: number; output: number; planPercent: number | null; planResetsAt: number | null } | null>("agent_usage", { agent, cwd, sinceMs }),
+  agentTeam: (cwd: string, sinceMs: number) => invoke<Team | null>("agent_team", { cwd, sinceMs }),
+  agentTeamLog: (cwd: string, session: string, agent: string, from: number) => invoke<TeamLogChunk>("agent_team_log", { cwd, session, agent, from }),
+  skillsList: (project?: string) => invoke<InstalledSkill[]>("skills_list", { project: project ?? null }),
+  skillsSearch: (query: string) => invoke<FoundSkill[]>("skills_search", { query }),
+  skillsPreview: (source: string, skillId: string) => invoke<SkillPreview>("skills_preview", { source, skillId }),
+  skillsInstall: (source: string, skillId: string, commit: string) => invoke<InstalledSkill>("skills_install", { source, skillId, commit }),
+  skillsRemove: (path: string) => invoke<void>("skills_remove", { path }),
+  skillsWatch: (project?: string) => invoke<void>("skills_watch", { project: project ?? null }),
   secretScan: (path: string) => invoke<{ file: string; line: number; preview: string }[]>("secret_scan", { path }),
   prepareForUpdate: () => invoke<void>("prepare_for_update"),
   diagnostics: () => invoke<{ git: string | null; conptyBundled: boolean; webview: string | null; configDir: string; configWritable: boolean }>("diagnostics"),
@@ -68,6 +83,19 @@ export const api = {
   checkpointDelete: (path: string, id: string) => invoke<void>("checkpoint_delete", { path, id }),
   checkpointStat: (path: string, sha: string) => invoke<{ files: number; added: number; removed: number }>("checkpoint_stat", { path, sha }),
   loadAny: <T>(name: "clipboard" | "snippets") => invoke<T | null>("load_json", { name }),
-  saveAny: (name: "clipboard" | "snippets", value: unknown) => invoke<void>("save_json", { name, value }),
+  saveAny: (name: "clipboard" | "snippets", value: unknown) => saveStore(name, value),
   usageSnapshot: () => invoke<Usage>("usage_snapshot"),
+  // Remote control from a phone (src-tauri/src/remote.rs, lib/remote.ts)
+  remoteStatus: () => invoke<RemoteStatus>("remote_status"),
+  remoteStart: (port: number) => invoke<RemoteStatus>("remote_start", { port }),
+  remoteStop: () => invoke<RemoteStatus>("remote_stop"),
+  remotePair: (ip: string) => invoke<{ url: string; qr: string }>("remote_pair", { ip }),
+  remoteResetKey: () => invoke<RemoteStatus>("remote_reset_key"),
+  remoteKick: (id: number) => invoke<void>("remote_kick", { id }),
+  remoteState: (json: string) => invoke<void>("remote_state", { json }),
+  remoteBegin: (req: number, pty: number) => invoke<number>("remote_begin", { req, pty }),
+  remoteSnapshot: (req: number, data: string, parsed: number, cols: number, rows: number) => invoke<void>("remote_snapshot", { req, data, parsed, cols, rows }),
+  remoteFail: (req: number, message: string) => invoke<void>("remote_fail", { req, message }),
+  remoteReply: (phone: number, json: string) => invoke<void>("remote_reply", { phone, json }),
+  remoteResized: (pty: number, cols: number, rows: number) => invoke<void>("remote_resized", { pty, cols, rows }),
 };

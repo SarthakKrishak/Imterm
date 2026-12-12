@@ -184,6 +184,12 @@ pub fn sample(panes: &[(u32, u32)]) -> Usage {
         }
     }
 
+    // Include job members whose original parent has already exited.
+    for (i, process) in all.iter().enumerate() {
+        if let Some(&pane) = pane_of.get(&process.pid) {
+            if seen.insert(process.pid) { tree.push((i, Some(pane))); }
+        }
+    }
     let mut prev = PREV.lock();
     let elapsed = prev.as_ref().map(|p| now.duration_since(p.at).as_secs_f64()).unwrap_or(0.0);
     let budget = elapsed * 10_000_000.0 * cpus as f64; // 100 ns units of all cores

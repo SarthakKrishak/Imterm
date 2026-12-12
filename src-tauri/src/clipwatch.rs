@@ -68,6 +68,7 @@ pub static ENABLED: AtomicBool = AtomicBool::new(true);
 /// Heuristic secret detector: API keys, tokens, private keys, connection strings.
 pub fn looks_sensitive(s: &str) -> bool {
     let t = s.trim();
+    if t.contains("/#k=") { return true; }
     if t.contains("-----BEGIN") && t.contains("PRIVATE KEY") {
         return true;
     }
@@ -117,6 +118,7 @@ pub fn start(app: AppHandle) {
                 }
                 let Some(c) = cb.as_mut() else { continue };
                 if let Ok(text) = c.get_text() {
+                    if unsafe { GetClipboardSequenceNumber() } != seq { continue; }
                     if text.trim().is_empty() || text.len() > 200_000 {
                         continue;
                     }
@@ -133,6 +135,7 @@ mod tests {
     use super::looks_sensitive;
     #[test]
     fn secrets() {
+        assert!(looks_sensitive("http://localhost/#k=example"));
         assert!(looks_sensitive("sk-or-v1-0123456789abcdef0123456789abcdef"));
         assert!(looks_sensitive("ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"));
         assert!(looks_sensitive("DATABASE_URL=postgres://u:p@h/db?password=hunter2"));

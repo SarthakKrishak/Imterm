@@ -3,7 +3,7 @@
 // watcher drops them before they reach the UI, and copies made inside Termium are checked too.
 
 import { listen } from "@tauri-apps/api/event";
-import { api } from "@/lib/api";
+import { api, protectStore } from "@/lib/api";
 import { uid } from "@/lib/util";
 import { get, set } from "@/state/store";
 import type { ClipItem } from "@/types";
@@ -23,9 +23,15 @@ export function flushClips(): Promise<void> {
 }
 
 export async function loadClips() {
-  const data = await api.loadAny<{ items?: ClipItem[] }>("clipboard").catch(() => null);
+  const data = await api.loadAny<{ items?: ClipItem[] }>("clipboard").catch((e) => { protectStore("clipboard", e); return null; });
   // Anything not copied in another app counts as copied in Termium.
-  if (data?.items) set({ clips: data.items.slice(0, get().settings.clipboardMax).map((c) => (c.source === "windows" ? c : { ...c, source: "termium" })) });
+  if (!data) return;
+  if (!Array.isArray(data.items) || data.items.some((c) => typeof c?.text !== "string")) {
+    return protectStore("clipboard", "Unsupported history format.");
+  }
+  const items = data.items.filter((c) => !c.text.includes("/#k="));
+  set({ clips: items.slice(0, get().settings.clipboardMax).map((c) => (c.source === "windows" ? c : { ...c, source: "termium" })) });
+  if (items.length !== data.items.length) persist();
 }
 
 export function addClip(text: string, source: ClipItem["source"]) {
@@ -49,7 +55,7 @@ export function addClip(text: string, source: ClipItem["source"]) {
 /** Copies made inside Termium (selection, Copy diff…). */
 export async function recordTermiumCopy(text: string) {
   if (!get().settings.clipboardHistory) return;
-  if (await api.clipboardIsSensitive(text).catch(() => false)) return;
+  if (await api.clipboardIsSensitive(text).catch(() => true)) return;
   addClip(text, "termium");
 }
 

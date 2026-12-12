@@ -14,15 +14,16 @@ $vendor = Join-Path $root 'src-tauri\vendor\conpty'
 $tmp = Join-Path $env:TEMP "termium-conpty-$(Get-Random)"
 New-Item -ItemType Directory -Force $vendor, $tmp | Out-Null
 
-$index = Invoke-RestMethod 'https://api.nuget.org/v3-flatcontainer/microsoft.windows.console.conpty/index.json'
-$version = ($index.versions | Where-Object { $_ -notmatch '-' } | Select-Object -Last 1)
+$version = '1.25.261109001'
+$expected = '3D77F535DF848E44225C2A8912AC844FECB23F3057732B639F3034B587496F09'
 Write-Host "Microsoft.Windows.Console.ConPTY $version"
 $pkg = Join-Path $tmp 'conpty.zip'
 Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.windows.console.conpty/$version/microsoft.windows.console.conpty.$version.nupkg" -OutFile $pkg
+if ((Get-FileHash -Algorithm SHA256 -LiteralPath $pkg).Hash -ne $expected) { throw 'Unexpected ConPTY archive checksum. Installation stopped.' }
 Expand-Archive $pkg -DestinationPath (Join-Path $tmp 'pkg')
 
-$dll = Get-ChildItem (Join-Path $tmp 'pkg') -Recurse -Filter conpty.dll | Where-Object { $_.FullName -match 'x64' } | Select-Object -First 1
-$oc = Get-ChildItem (Join-Path $tmp 'pkg') -Recurse -Filter OpenConsole.exe | Where-Object { $_.FullName -match 'x64' } | Select-Object -First 1
+$dll = Get-Item -LiteralPath (Join-Path $tmp 'pkg\runtimes\win-x64\native\conpty.dll')
+$oc = Get-Item -LiteralPath (Join-Path $tmp 'pkg\build\native\runtimes\x64\OpenConsole.exe')
 if (-not $dll -or -not $oc) { throw "Couldn't find x64 conpty.dll / OpenConsole.exe in the package" }
 Copy-Item $dll.FullName, $oc.FullName $vendor -Force
 

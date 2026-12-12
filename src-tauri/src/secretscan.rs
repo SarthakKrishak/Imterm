@@ -5,7 +5,6 @@
 
 use regex::Regex;
 use serde::Serialize;
-use std::path::Path;
 use std::sync::LazyLock;
 
 /// Well-known key formats. Each alternative is anchored on a distinctive prefix plus enough key
@@ -75,9 +74,8 @@ pub fn scan_line(text: &str) -> Option<String> {
         let s = m.as_str();
         return Some(if s.starts_with("-----BEGIN") { s.to_string() } else { mask(s) });
     }
-    let c = ASSIGN.captures(text)?;
-    let v = c.get(1)?.as_str();
-    (!placeholder(v)).then(|| mask(v))
+    ASSIGN.captures_iter(text).filter_map(|c| c.get(1)).map(|m| m.as_str())
+        .find(|v| !placeholder(v)).map(mask)
 }
 
 /// Added lines of a unified diff (`--unified=0`), with their new line numbers.
@@ -85,6 +83,7 @@ pub fn scan_unified_diff(diff: &str, out: &mut Vec<Finding>) {
     let mut file = String::new();
     let mut line: u32 = 0;
     for l in diff.lines() {
+        if out.len() >= MAX_FINDINGS { break; }
         if let Some(f) = l.strip_prefix("+++ ") {
             file = f.strip_prefix("b/").unwrap_or(f).to_string();
         } else if let Some(h) = l.strip_prefix("@@ ") {
@@ -108,16 +107,20 @@ const MAX_FILE: u64 = 1024 * 1024;
 /// `git` runs a git command in the repo.
 pub fn scan_repo(git: impl Fn(&[&str]) -> Result<String, String>) -> Result<Vec<Finding>, String> {
     let mut out = vec![];
-    let diff = git(&["diff", "HEAD", "--unified=0", "--no-color", "--no-ext-diff", "--no-textconv"])
-        .or_else(|_| git(&["diff", "--unified=0", "--no-color", "--no-ext-diff", "--no-textconv"]))?;
-    scan_unified_diff(&diff, &mut out);
+    for args in [
+        &["diff", "--cached", "--unified=0", "--no-color", "--no-ext-diff", "--no-textconv"][..],
+        &["diff", "--unified=0", "--no-color", "--no-ext-diff", "--no-textconv"][..],
+    ] {
+        scan_unified_diff(&git(args)?, &mut out);
+    }
     let root = git(&["rev-parse", "--show-toplevel"])?.trim().to_string();
     let untracked = git(&["ls-files", "--others", "--exclude-standard", "-z"]).unwrap_or_default();
     for rel in untracked.split('\0').filter(|f| !f.is_empty()) {
         if out.len() >= MAX_FINDINGS {
             break;
         }
-        let full = Path::new(&root).join(rel);
+        let Ok(_parents) = crate::code::pin_parents(&root, rel) else { continue };
+        let Ok(full) = crate::code::resolve(&root, rel) else { continue };
         let Ok(meta) = std::fs::symlink_metadata(&full) else { continue };
         if !meta.is_file() || meta.len() > MAX_FILE {
             continue;
@@ -150,6 +153,11 @@ mod tests {
         assert!(scan_line("-----BEGIN OPENSSH PRIVATE KEY-----").is_some());
         assert!(scan_line(r#"password = "hunter2-Correct-Horse""#).is_some());
         assert!(scan_line(r#"  "client_secret": "q8Zr4mNvX2pLk9TfW3hJ""#).is_some());
+    }
+
+    #[test]
+    fn checks_after_placeholder() {
+        assert!(scan_line(r#"password = "your-password-here", password = "K8qW4n2Rh7pZJX9G""#).is_some());
     }
 
     #[test]

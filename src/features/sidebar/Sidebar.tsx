@@ -5,8 +5,8 @@ import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Folder, FolderGit2, Folde
 import { useStore, setUi, get, agentName } from "@/state/store";
 import * as A from "@/state/actions";
 import { api } from "@/lib/api";
-import { cleanTitle, elapsed, SPACE_COLORS } from "@/lib/util";
-import type { PaneInfo, Space } from "@/types";
+import { cleanTitle, colorOf, elapsed } from "@/lib/util";
+import type { PaneInfo, Space, SpaceGroup } from "@/types";
 import { AgentGlyph } from "@/ui/icons";
 import { Badge, IconButton, Kbd, Status, STATE_LABEL } from "@/ui/primitives";
 
@@ -44,8 +44,6 @@ function usageText(u: NonNullable<PaneInfo["usage"]>) {
   if (u.planPercent != null) lines.push(`plan ${Math.round(u.planPercent)}% used`);
   return lines.join(" · ");
 }
-
-const spaceColor = (sp: Space) => SPACE_COLORS[sp.color % SPACE_COLORS.length];
 
 // ── Store slices ───────────────────────────────────────────────────────────
 // Each row subscribes to exactly what it shows, so an agent's live state re-renders that
@@ -89,6 +87,7 @@ function spaceMenu(e: MouseEvent, space: Space) {
   const s = get();
   const git = s.git[space.id];
   const installed = s.profiles.agents.filter((a) => a.installed);
+  const otherGroups = s.groups.filter((g) => g.id !== space.groupId).slice(0, 6);
   setUi({
     menu: {
       x: e.clientX,
@@ -96,6 +95,13 @@ function spaceMenu(e: MouseEvent, space: Space) {
       items: [
         ...installed.slice(0, 5).map((a) => ({ label: `New ${a.name}`, action: () => { A.selectSpace(space.id); A.launchAgent(a.id, { spaceId: space.id }); } })),
         ...(git?.isRepo ? [{ separator: true, label: "" }, ...installed.slice(0, 3).map((a) => ({ label: `New ${a.name} in worktree…`, action: () => A.newWorktreeAgent(a.id, space.id) }))] : []),
+        { separator: true, label: "" },
+        { label: "Colour", swatches: { value: space.color, allowNone: true, onPick: (c: number) => A.setSpaceColor(space.id, c) } },
+        { separator: true, label: "" },
+        space.groupId
+          ? { label: "Remove from group", action: () => A.removeFromGroup(space.id) }
+          : { label: "Add to new group…", action: () => A.newGroup([space.id]) },
+        ...otherGroups.map((g) => ({ label: `Move to “${g.name}”`, action: () => A.addToGroup(space.id, g.id) })),
         { separator: true, label: "" },
         { label: space.pinned ? "Unpin" : "Pin to top", action: () => A.togglePinSpace(space.id) },
         { label: space.collapsed ? "Show agents" : "Fold agents", action: () => A.toggleSpaceCollapsed(space.id) },
@@ -110,13 +116,46 @@ function spaceMenu(e: MouseEvent, space: Space) {
   });
 }
 
-// ── Drag to reorder and pin ────────────────────────────────────────────────
+function groupMenu(e: MouseEvent, g: SpaceGroup) {
+  e.preventDefault();
+  setUi({
+    menu: {
+      x: e.clientX,
+      y: e.clientY,
+      items: [
+        { label: "Colour", swatches: { value: g.color, onPick: (c: number) => A.setGroupColor(g.id, c) } },
+        { separator: true, label: "" },
+        { label: "Rename group…", action: () => A.renameGroup(g.id) },
+        { label: g.collapsed ? "Expand group" : "Collapse group", action: () => A.toggleGroupCollapsed(g.id) },
+        { label: "Open folder in this group…", action: () => A.addSpaceFromDialog(g.id) },
+        { separator: true, label: "" },
+        { label: "Ungroup", action: () => A.ungroup(g.id) },
+        { label: "Close group…", danger: true, action: () => A.closeGroup(g.id) },
+      ],
+    },
+  });
+}
+
+// ── Drag to reorder, pin and group ─────────────────────────────────────────
 // Pointer-based: Tauri's file drop handling keeps HTML5 drag and drop from working inside the
 // window on Windows. A press that moves less than a few pixels is an ordinary click.
+// A space dropped beside a grouped space joins that group; dropped on a group's label it joins
+// at the end; dropped beside an ungrouped space it leaves its group. A group's label drags the
+// whole group.
 
 type Zone = "pinned" | "list";
-interface DropTarget { zone: Zone; id?: string; after: boolean }
-interface DragState { id: string; target: DropTarget | null }
+type DragKind = "space" | "group";
+interface DropTarget {
+  zone: Zone;
+  /** The space (or, for a dragged group, the group) it lands beside. */
+  id?: string;
+  after: boolean;
+  /** The group a dropped space ends up in (none when undefined). */
+  group?: string;
+  /** Dropped on a group's label: into that group. */
+  into?: boolean;
+}
+interface DragState { id: string; kind: DragKind; target: DropTarget | null }
 
 let suppressClick = false;
 /** True when a click is really the end of a drag (and should do nothing). */
@@ -124,7 +163,7 @@ const consumedByDrag = () => suppressClick;
 
 function useSpaceDrag() {
   const [drag, setDrag] = useState<DragState | null>(null);
-  const start = (e: ReactPointerEvent, id: string) => {
+  const start = (e: ReactPointerEvent, id: string, kind: DragKind = "space") => {
     if (e.button !== 0 || (e.target as HTMLElement).closest(".ibtn, .sp-chev")) return;
     const sx = e.clientX, sy = e.clientY;
     let started = false;
@@ -136,22 +175,33 @@ function useSpaceDrag() {
         started = true;
         document.body.classList.add("dragging-space");
         setUi({ peek: null });
-        setDrag({ id, target: null });
+        setDrag({ id, kind, target: null });
       }
       const el = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null;
+      const head = el?.closest<HTMLElement>("[data-group-head]");
       const item = el?.closest<HTMLElement>("[data-space-item]");
       const zoneEl = el?.closest<HTMLElement>("[data-drop-zone]");
       target = null;
-      if (item && item.dataset.spaceItem !== id) {
+      if (head) {
+        const gid = head.dataset.groupHead!;
+        const r = head.getBoundingClientRect();
+        if (kind === "space") target = { zone: "list", group: gid, into: true, after: true };
+        else if (gid !== id) target = { zone: "list", id: gid, after: ev.clientY > r.top + r.height / 2 };
+      } else if (item && item.dataset.spaceItem !== id) {
         const r = item.getBoundingClientRect();
-        target = { zone: item.dataset.zone as Zone, id: item.dataset.spaceItem, after: ev.clientY > r.top + r.height / 2 };
-      } else if (zoneEl) {
+        const zone = item.dataset.zone as Zone;
+        const group = item.dataset.group || undefined;
+        // A group can't go inside itself or into the pinned spaces.
+        if (kind === "space" || (zone === "list" && group !== id)) {
+          target = { zone, id: item.dataset.spaceItem, after: ev.clientY > r.top + r.height / 2, group: zone === "list" ? group : undefined };
+        }
+      } else if (zoneEl && (kind === "space" || zoneEl.dataset.dropZone === "list")) {
         target = { zone: zoneEl.dataset.dropZone as Zone, after: true };
       }
-      const k = target ? `${target.zone}|${target.id ?? ""}|${target.after}` : "";
+      const k = target ? `${target.zone}|${target.id ?? ""}|${target.after}|${target.group ?? ""}|${target.into ?? ""}` : "";
       if (k !== key) {
         key = k;
-        setDrag({ id, target });
+        setDrag({ id, kind, target });
       }
     };
     const up = () => {
@@ -161,7 +211,11 @@ function useSpaceDrag() {
       if (!started) return;
       document.body.classList.remove("dragging-space");
       setDrag(null);
-      if (target) A.moveSpace(id, target.zone === "pinned", target.id, target.after);
+      if (target) {
+        if (kind === "group") A.moveGroup(id, target.id, target.after);
+        else if (target.into && target.group) A.addToGroup(id, target.group);
+        else A.moveSpace(id, target.zone === "pinned", target.id, target.after, target.group);
+      }
       suppressClick = true;
       setTimeout(() => { suppressClick = false; }, 0);
     };
@@ -174,9 +228,17 @@ function useSpaceDrag() {
 
 const dropClass = (drag: DragState | null, id: string) => {
   if (!drag) return "";
-  if (drag.id === id) return "dragging";
-  if (drag.target?.id !== id) return "";
+  if (drag.kind === "space" && drag.id === id) return "dragging";
+  if (drag.target?.id !== id || drag.target.into) return "";
   return drag.target.after ? "drop-after" : "drop-before";
+};
+
+const groupDropClass = (drag: DragState | null, g: SpaceGroup) => {
+  if (!drag) return "";
+  if (drag.kind === "group" && drag.id === g.id) return "dragging";
+  if (drag.target?.into && drag.target.group === g.id) return "drop-into";
+  if (drag.kind === "group" && drag.target?.id === g.id) return drag.target.after ? "drop-after" : "drop-before";
+  return "";
 };
 
 // ── Agents ─────────────────────────────────────────────────────────────────
@@ -244,20 +306,24 @@ function AgentLane({ space, now }: { space: Space; now: number }) {
 
 // ── Space rows ─────────────────────────────────────────────────────────────
 
+type DragStart = (e: ReactPointerEvent, id: string, kind?: DragKind) => void;
+
 const SpaceRow = memo(function SpaceRow({ space, zone, active, now, dropCls, onDragStart }: {
-  space: Space; zone: Zone; active: boolean; now: number; dropCls: string; onDragStart: (e: ReactPointerEvent, id: string) => void;
+  space: Space; zone: Zone; active: boolean; now: number; dropCls: string; onDragStart: DragStart;
 }) {
   const git = useStore((s) => s.git[space.id]);
   const sum = useSpaceSummary(space.id);
   const Icon = space.pinned ? Pin : git?.isRepo ? FolderGit2 : Folder;
   const open = !space.collapsed;
   const select = () => !consumedByDrag() && A.selectSpace(space.id);
+  const color = colorOf(space.color);
   return (
     <div
-      className={`space ${active ? "active" : ""} ${open ? "open" : "folded"} ${dropCls}`}
-      style={{ ["--sc" as string]: spaceColor(space) }}
+      className={`space ${active ? "active" : ""} ${open ? "open" : "folded"} ${color ? "tinted" : ""} ${dropCls}`}
+      style={color ? { ["--sc" as string]: color } : undefined}
       data-space-item={space.id}
       data-zone={zone}
+      data-group={space.groupId}
     >
       <div
         className="sp-head"
@@ -295,10 +361,85 @@ const SpaceRow = memo(function SpaceRow({ space, zone, active, now, dropCls, onD
   );
 });
 
+// ── Groups ─────────────────────────────────────────────────────────────────
+
+/** Who needs you and who's working across a group's spaces (shown while it's folded). */
+function useGroupSummary(groupId: string) {
+  return useStore(useShallow((s) => {
+    const r = { needs: 0, working: 0 };
+    for (const id in s.panes) {
+      const p = s.panes[id];
+      if (!p.agentId || s.spaces.find((x) => x.id === p.spaceId)?.groupId !== groupId) continue;
+      if (p.state === "needs_you") r.needs++;
+      else if (p.state === "working") r.working++;
+    }
+    return r;
+  }));
+}
+
+const GroupBlock = memo(function GroupBlock({ group, spaces, activeSpaceId, now, drag, onDragStart }: {
+  group: SpaceGroup; spaces: Space[]; activeSpaceId: string; now: number; drag: DragState | null; onDragStart: DragStart;
+}) {
+  const open = !group.collapsed;
+  const sum = useGroupSummary(group.id);
+  const hasActive = spaces.some((x) => x.id === activeSpaceId);
+  const toggle = () => !consumedByDrag() && A.toggleGroupCollapsed(group.id);
+  return (
+    <div className={`sp-group ${open ? "open" : "folded"} ${groupDropClass(drag, group)}`} style={{ ["--gc" as string]: colorOf(group.color) ?? "var(--fg-3)" }}>
+      <div
+        className={`grp-head ${hasActive && !open ? "active" : ""}`}
+        data-group-head={group.id}
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        aria-label={`${group.name} group, ${spaces.length} space${spaces.length === 1 ? "" : "s"}`}
+        onPointerDown={(e) => onDragStart(e, group.id, "group")}
+        onClick={toggle}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); A.toggleGroupCollapsed(group.id); } }}
+        onContextMenu={(e) => groupMenu(e, group)}
+      >
+        <span className="grp-chip">{group.name}</span>
+        {!open && <span className="grp-count">{spaces.length}</span>}
+        <span className="grp-fill" />
+        <span className="grp-trail">
+          {!open && (sum.needs ? <Badge n={sum.needs} tone="attention" /> : sum.working ? <Status state="working" size={7} /> : null)}
+        </span>
+        <span className="grp-actions">
+          <IconButton size="xs" tip="Open a folder in this group" onClick={(e) => { e.stopPropagation(); A.addSpaceFromDialog(group.id); }}><FolderPlus size={12} /></IconButton>
+        </span>
+        <ChevronRight size={12} strokeWidth={2.4} className={`grp-chev ${open ? "open" : ""}`} />
+      </div>
+      {open && (
+        <div className="grp-body">
+          {spaces.map((sp) => (
+            <SpaceRow key={sp.id} space={sp} zone="list" active={sp.id === activeSpaceId} now={now} dropCls={dropClass(drag, sp.id)} onDragStart={onDragStart} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+});
+
+/** The list section's rows: ungrouped spaces, and each group once with its members. */
+function listItems(others: Space[], groups: SpaceGroup[]) {
+  const out: ({ space: Space } | { group: SpaceGroup; spaces: Space[] })[] = [];
+  const seen = new Set<string>();
+  for (const sp of others) {
+    const g = sp.groupId ? groups.find((x) => x.id === sp.groupId) : undefined;
+    if (!g) out.push({ space: sp });
+    else if (!seen.has(g.id)) {
+      seen.add(g.id);
+      out.push({ group: g, spaces: others.filter((x) => x.groupId === g.id) });
+    }
+  }
+  return out;
+}
+
 // ── Sidebar ────────────────────────────────────────────────────────────────
 
 export function Sidebar() {
   const spaces = useStore((s) => s.spaces);
+  const groups = useStore((s) => s.groups);
   const activeSpaceId = useStore((s) => s.activeSpaceId);
   const width = useStore((s) => s.settings.sidebarWidth);
   const listFolded = useStore((s) => (s.settings.sidebarCollapsed ?? []).includes("spaces"));
@@ -319,7 +460,7 @@ export function Sidebar() {
   });
   const allFolded = others.length > 0 && others.every((x) => x.collapsed);
   // Pinned shows once there is something to pin it among, or while a space is dragged.
-  const showPinZone = pinned.length > 0 || spaces.length >= 3 || !!drag;
+  const showPinZone = pinned.length > 0 || spaces.length >= 3 || drag?.kind === "space";
   const pinTarget = drag?.target?.zone === "pinned";
 
   return (
@@ -373,10 +514,14 @@ export function Sidebar() {
             </span>
           </div>
           {!listFolded && (
-            <div className={`space-list ${drag?.target?.zone === "list" && !drag.target.id ? "drop-end" : ""}`} data-drop-zone="list">
-              {others.map((sp) => (
-                <SpaceRow key={sp.id} space={sp} zone="list" active={sp.id === activeSpaceId} now={now} dropCls={dropClass(drag, sp.id)} onDragStart={start} />
-              ))}
+            <div className={`space-list ${drag?.target?.zone === "list" && !drag.target.id && !drag.target.into ? "drop-end" : ""}`} data-drop-zone="list">
+              {listItems(others, groups).map((it) =>
+                "group" in it ? (
+                  <GroupBlock key={`g:${it.group.id}`} group={it.group} spaces={it.spaces} activeSpaceId={activeSpaceId} now={now} drag={drag} onDragStart={start} />
+                ) : (
+                  <SpaceRow key={it.space.id} space={it.space} zone="list" active={it.space.id === activeSpaceId} now={now} dropCls={dropClass(drag, it.space.id)} onDragStart={start} />
+                ),
+              )}
               {!others.length && (
                 <div className="sb-empty">{pinned.length ? "Every space is pinned. Drag one here to unpin it." : "Open a folder to make a space."}</div>
               )}

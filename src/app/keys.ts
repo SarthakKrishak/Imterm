@@ -57,7 +57,8 @@ export const BINDINGS: Binding[] = [
   { keys: "Ctrl+Shift+J", label: "Jump to next agent needing input", run: () => A.jumpToNeedsYou() },
   { keys: "Ctrl+Shift+H", label: "Paste from clipboard history", run: () => setUi({ clipPicker: true, palette: false, launcher: null }) },
   { keys: "Ctrl+Shift+I", label: "Toggle code view", run: () => setUi({ code: !get().ui.code, changes: false, inbox: false, clipboard: false }) },
-  { keys: "Ctrl+Shift+M", label: "Toggle agent overview", run: () => setUi({ overview: !get().ui.overview }) },
+  { keys: "Ctrl+Shift+M", label: "Toggle agent overview", run: () => setUi({ overview: !get().ui.overview, skills: false }) },
+  { keys: "Ctrl+Shift+L", label: "Toggle skills", run: () => setUi({ skills: !get().ui.skills, overview: false }) },
   { keys: "Ctrl+Shift+Enter", label: "Toggle prompt composer", run: () => setUi({ composer: !get().ui.composer }) },
   { keys: "Ctrl+Shift+Y", label: "Toggle clipboard panel", run: () => setUi({ clipboard: !get().ui.clipboard, inbox: false, changes: false, code: false }) },
   { keys: "Ctrl+Shift+U", label: "Show CPU and memory usage", run: () => setUi({ usage: !get().ui.usage }) },
@@ -107,6 +108,10 @@ export function handleKey(e: KeyboardEvent, paneId?: string): boolean {
       else if (s.ui.settings) setUi({ settings: false, settingsSection: undefined });
     }
     return k === "Escape";
+  }
+  if (k === "Escape" && s.ui.skills) {
+    setUi({ skills: false });
+    return true;
   }
 
   // Clipboard: Ctrl+C copies only when there is a selection; otherwise it's SIGINT.

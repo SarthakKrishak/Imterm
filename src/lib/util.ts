@@ -67,5 +67,19 @@ export function fuzzyScore(query: string, text: string): number {
   return score;
 }
 
-// Space identity colours (used as tinted tiles: colour text on a 15% tint)
-export const SPACE_COLORS = ["#5e9eff", "#f5a524", "#a78bfa", "#3ecf8e", "#f472b6", "#22d3ee", "#fb7185", "#a3e635"];
+// Space and group colours. Existing sessions store an index, so new colours only ever go at
+// the end. -1 means no colour.
+export const SPACE_COLORS = ["#5e9eff", "#f5a524", "#a78bfa", "#3ecf8e", "#f472b6", "#22d3ee", "#fb7185", "#a3e635", "#a1a1aa"];
+export const SPACE_COLOR_NAMES = ["Blue", "Amber", "Violet", "Green", "Pink", "Cyan", "Rose", "Lime", "Grey"];
+
+/** A space or group colour as CSS, or undefined for "no colour". */
+export const colorOf = (c: number | undefined): string | undefined =>
+  c == null || c < 0 ? undefined : SPACE_COLORS[c % SPACE_COLORS.length];
+
+/** The colour used least among `used`, earliest first: new spaces and groups don't repeat. */
+export function nextColor(used: number[]): number {
+  const n = SPACE_COLORS.length - 1; // grey is never picked automatically
+  const counts = new Array(n).fill(0);
+  for (const c of used) if (c >= 0 && c < n) counts[c]++;
+  return counts.indexOf(Math.min(...counts));
+}

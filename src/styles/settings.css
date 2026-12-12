@@ -56,6 +56,21 @@
 .set-desc { margin-top: 2px; font-size: var(--text-sm); color: var(--fg-3); line-height: 1.5; overflow-wrap: anywhere; }
 .set-control { flex-shrink: 0; display: flex; align-items: center; gap: 8px; }
 .set-footer { padding: 9px 2px 0; font-size: var(--text-sm); color: var(--fg-3); line-height: 1.55; }
+.set-footer .inline-ico { vertical-align: -2px; margin-right: 2px; color: var(--st-done); }
+
+/* Settings → Remote */
+.remote-pair { display: flex; gap: 20px; padding: 16px; align-items: flex-start; }
+.remote-qr {
+  flex: none; display: grid; place-items: center; width: 184px; height: 184px; padding: 4px; border-radius: var(--r);
+  background: #fff; color: #555; font-size: var(--text-sm);
+}
+.remote-qr img { display: block; width: 176px; height: 176px; image-rendering: pixelated; }
+.remote-steps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.remote-steps ol { margin: 0; padding-left: 18px; color: var(--fg-2); font-size: var(--text); line-height: 1.7; }
+.remote-steps .select { width: 100%; }
+.remote-actions { display: flex; gap: 8px; }
+.remote-actions .btn svg { margin-right: 2px; }
+.remote-phone-ico { flex: none; color: var(--st-working); }
 
 .theme-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px; }
 .theme-card { min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 6px 6px 8px; border-radius: var(--r); transition: background-color var(--dur-fast); }

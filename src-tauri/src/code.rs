@@ -61,13 +61,64 @@ struct ChangeBatch {
     changes: Vec<Change>,
 }
 
-/// `rel` resolved under `root`, refusing anything that climbs out of it.
-fn resolve(root: &str, rel: &str) -> Result<PathBuf, String> {
+pub fn local_path(path: &str) -> Result<(), String> {
+    if path.replace('/', "\\").starts_with("\\\\") || path.contains('\0') {
+        return Err("Network and device paths are not supported here.".into());
+    }
+    Ok(())
+}
+
+// Pin each descendant directory while opening or replacing a file. Windows
+// refuses to rename a pinned directory because FILE_SHARE_DELETE is omitted.
+pub fn pin_parents(root: &str, rel: &str) -> Result<Vec<std::fs::File>, String> {
+    use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_READ, FILE_SHARE_WRITE,
+    };
+    let path = resolve(root, rel)?;
+    let mut pinned = Vec::new();
+    let mut dir = PathBuf::from(root);
+    if let Some(parent) = path.strip_prefix(root).ok().and_then(Path::parent) {
+        for part in parent.components() {
+            dir.push(part);
+            let handle = std::fs::OpenOptions::new().read(true).access_mode(0)
+                .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
+                .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+                .open(&dir).map_err(|e| e.to_string())?;
+            if handle.metadata().map_err(|e| e.to_string())?.file_attributes() & 0x400 != 0 {
+                return Err("A folder was replaced with a link.".into());
+            }
+            pinned.push(handle);
+        }
+    }
+    Ok(pinned)
+}
+
+/// Relative paths must remain inside the selected space.
+pub fn resolve(root: &str, rel: &str) -> Result<PathBuf, String> {
+    local_path(root)?;
+    if rel.contains(':') { return Err("Invalid file name.".into()); }
     let rel = Path::new(rel);
     if rel.is_absolute() || rel.components().any(|c| matches!(c, Component::ParentDir | Component::Prefix(_) | Component::RootDir)) {
         return Err("That path is outside this space.".into());
     }
-    Ok(Path::new(root).join(rel))
+    let mut path = PathBuf::from(root);
+    for part in rel.components() {
+        if let Component::Normal(name) = part {
+            path.push(name);
+            match std::fs::symlink_metadata(&path) {
+                Ok(meta) => {
+                    use std::os::windows::fs::MetadataExt;
+                    if meta.file_attributes() & 0x400 != 0 {
+                        return Err("Links and junctions are outside the editor's file policy.".into());
+                    }
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e.to_string()),
+            }
+        }
+    }
+    Ok(path)
 }
 
 fn rel_of(root: &Path, p: &Path) -> Option<String> {
@@ -76,8 +127,13 @@ fn rel_of(root: &Path, p: &Path) -> Option<String> {
     (!s.is_empty()).then_some(s)
 }
 
+fn modified(meta: &std::fs::Metadata) -> u64 {
+    // Microseconds since epoch still fit exactly in a JavaScript number.
+    meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_micros() as u64).unwrap_or(0)
+}
+
 fn mtime(p: &Path) -> u64 {
-    std::fs::metadata(p).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_millis() as u64).unwrap_or(0)
+    std::fs::metadata(p).map(|m| modified(&m)).unwrap_or(0)
 }
 
 fn walker(root: &Path) -> WalkBuilder {
@@ -91,7 +147,7 @@ fn walker(root: &Path) -> WalkBuilder {
 /// One folder's children, folders first, as the tree expands.
 pub fn list_dir(root: &str, rel: &str) -> Result<Vec<DirEntry>, String> {
     let rootp = Path::new(root);
-    let dir = if rel.is_empty() { rootp.to_path_buf() } else { resolve(root, rel)? };
+    let dir = resolve(root, rel)?;
     let mut out: Vec<DirEntry> = walker(&dir)
         .max_depth(Some(1))
         .build()
@@ -111,6 +167,7 @@ pub fn list_dir(root: &str, rel: &str) -> Result<Vec<DirEntry>, String> {
 
 /// Every file in the space (gitignore respected), for quick open.
 pub fn list_files(root: &str) -> Vec<String> {
+    if local_path(root).is_err() { return vec![]; }
     let rootp = Path::new(root);
     walker(rootp)
         .build()
@@ -123,13 +180,24 @@ pub fn list_files(root: &str) -> Vec<String> {
 
 pub fn read(root: &str, rel: &str) -> Result<FileText, String> {
     let p = resolve(root, rel)?;
-    let meta = std::fs::metadata(&p).map_err(|e| format!("Couldn't open {rel}: {e}"))?;
+    use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+    use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
+    use std::io::Read;
+    let _parents = pin_parents(root, rel)?;
+    let file = std::fs::OpenOptions::new().read(true).custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(&p).map_err(|e| format!("Couldn't open {rel}: {e}"))?;
+    let meta = file.metadata().map_err(|e| e.to_string())?;
+    if !meta.is_file() || meta.file_attributes() & 0x400 != 0 {
+        return Err("Expected a regular file.".into());
+    }
     let size = meta.len();
-    let mt = mtime(&p);
+    let mt = modified(&meta);
     if size > MAX_READ {
         return Ok(FileText { text: None, size, mtime: mt, binary: false, not_utf8: false });
     }
-    let bytes = std::fs::read(&p).map_err(|e| format!("Couldn't read {rel}: {e}"))?;
+    let mut bytes = Vec::with_capacity(size as usize);
+    file.take(MAX_READ + 1).read_to_end(&mut bytes).map_err(|e| format!("Couldn't read {rel}: {e}"))?;
+    if bytes.len() as u64 != size || mt != mtime(&p) { return Err("File changed while reading. Try again.".into()); }
     if bytes.iter().take(8000).any(|&b| b == 0) {
         return Ok(FileText { text: None, size, mtime: mt, binary: true, not_utf8: false });
     }
@@ -142,23 +210,32 @@ pub fn read(root: &str, rel: &str) -> Result<FileText, String> {
 /// Save `text`, unless the file changed on disk since it was read at `expected` (an agent wrote
 /// it meanwhile): then nothing is written and the UI offers to reload or overwrite.
 pub fn write(root: &str, rel: &str, text: &str, expected: Option<u64>) -> Result<u64, String> {
+    use std::io::Write;
+    static SAVE_LOCK: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
+    let _guard = SAVE_LOCK.lock();
+    let _parents = pin_parents(root, rel)?;
     let p = resolve(root, rel)?;
-    if let Some(exp) = expected {
-        let now = mtime(&p);
-        if now != 0 && now != exp {
-            return Err("changed-on-disk".into());
+    let check = || {
+        resolve(root, rel)?;
+        if let Some(exp) = expected {
+            if exp == 0 || mtime(&p) != exp { return Err(String::from("changed-on-disk")); }
         }
-    }
-    // Written next to the file, then moved over it: a crash or a full disk mid-save leaves the
-    // old file, never a truncated one.
-    let name = p.file_name().ok_or("That path is outside this space.")?.to_string_lossy().into_owned();
-    // If the file can't be replaced (another program holds it open), it's written in place.
-    let tmp = p.with_file_name(format!(".{name}{SAVE_SUFFIX}"));
-    let atomic = std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, &p));
-    if atomic.is_err() {
-        let _ = std::fs::remove_file(&tmp);
-        std::fs::write(&p, text).map_err(|e| format!("Couldn't save {rel}: {e}"))?;
-    }
+        Ok(())
+    };
+    check()?;
+    let mut salt = [0u8; 16];
+    getrandom::fill(&mut salt).map_err(|e| e.to_string())?;
+    let tmp = p.with_file_name(format!(".{:032x}{SAVE_SUFFIX}", u128::from_le_bytes(salt)));
+    let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp).map_err(|e| e.to_string())?;
+    let saved = (|| {
+        let result = f.write_all(text.as_bytes()).and_then(|_| f.sync_all());
+        drop(f);
+        result.map_err(|e| e.to_string())?;
+        check()?;
+        std::fs::rename(&tmp, &p).map_err(|e| format!("Couldn't replace {rel}: {e}"))
+    })();
+    if saved.is_err() { let _ = std::fs::remove_file(&tmp); }
+    saved?;
     Ok(mtime(&p))
 }
 
@@ -203,6 +280,7 @@ fn skipped(rules: &Gitignore, root: &Path, p: &Path) -> bool {
 
 /// Watch `root` (replacing any earlier watch). Changes arrive as `code-changed` events.
 pub fn watch(app: AppHandle, root: String) -> Result<(), String> {
+    local_path(&root)?;
     let mut slot = WATCH.lock();
     if slot.as_ref().is_some_and(|w| w.root == root) {
         return Ok(());
@@ -220,7 +298,7 @@ pub fn watch(app: AppHandle, root: String) -> Result<(), String> {
         let mut first: Option<Instant> = None;
         loop {
             let timeout = first.map(|t| Duration::from_millis(120).saturating_sub(t.elapsed())).unwrap_or(Duration::from_secs(3600));
-            match rx.recv_timeout(timeout) {
+            match if timeout.is_zero() { Err(mpsc::RecvTimeoutError::Timeout) } else { rx.recv_timeout(timeout) } {
                 Ok(Ok(ev)) => {
                     let kind = match ev.kind {
                         EventKind::Create(_) => "create",
@@ -272,6 +350,33 @@ mod tests {
         assert!(resolve(r"C:\proj", "../secret.txt").is_err());
         assert!(resolve(r"C:\proj", r"C:\Windows\win.ini").is_err());
         assert!(resolve(r"C:\proj", "src/../../x").is_err());
+    }
+
+    #[test]
+    fn failed_replacement_keeps_the_original() {
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows_sys::Win32::Storage::FileSystem::{FILE_SHARE_READ, FILE_SHARE_WRITE};
+        let dir = std::env::temp_dir().join(format!("termium-replace-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("document.txt");
+        std::fs::write(&path, b"original").unwrap();
+        let held = std::fs::OpenOptions::new().read(true).share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE).open(&path).unwrap();
+        let result = write(dir.to_str().unwrap(), "document.txt", "changed", Some(mtime(&path)));
+        assert!(result.is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"original");
+        drop(held);
+        std::fs::remove_file(&path).unwrap();
+        std::fs::remove_dir(&dir).unwrap();
+    }
+
+    #[test]
+    fn missing_target_is_a_conflict() {
+        let dir = std::env::temp_dir();
+        let rel = format!("termium-deleted-{}.txt", std::process::id());
+        assert_eq!(write(dir.to_str().unwrap(), &rel, "data", Some(123)).unwrap_err(), "changed-on-disk");
+        assert!(!dir.join(rel).exists());
+        assert!(local_path(r"\\server\share").is_err());
+        assert!(local_path("//server/share").is_err());
     }
 
     #[test]

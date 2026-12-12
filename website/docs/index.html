@@ -86,6 +86,8 @@
             <a href="#local-models">Local models</a>
             <a href="#tokens">Tokens and usage limits</a>
             <a href="#collisions">Collision warnings</a>
+            <a href="#teams">Agent teams</a>
+            <a href="#skills">Skills</a>
             <p class="side-h mono">Workspace</p>
             <a href="#spaces">Spaces</a>
             <a href="#splits">Tabs and splits</a>
@@ -288,16 +290,42 @@
           <p>To keep agents apart, start one in its own <a href="#worktrees">git worktree</a>: agents in different folders never collide.</p>
         </section>
 
+        <section id="teams">
+          <h2>Agent teams</h2>
+          <p>When Claude Code starts subagents (or teammates), a row of tabs appears under its pane: <b>Lead</b> is the terminal itself, and each agent gets a tab with a dot that shows whether it's working, finished or stopped.</p>
+          <p>Open an agent's tab to follow it live: its task, what it says, each tool it runs (files read and edited, commands) and a few lines of what each returned. The terminal keeps running underneath. Press <kbd>Esc</kbd> or click <b>Lead</b> to go back.</p>
+          <ul class="dl">
+            <li>The tabs are read-only. Talk to the agents through the main session, in the terminal.</li>
+            <li>Claude Code can't give each agent a terminal of its own on Windows (that needs tmux), so Termium reads the logs Claude Code keeps for each one.</li>
+            <li>If two Claude Code panes are open in the same folder, neither shows tabs: their logs can't be told apart, and no tabs are better than the wrong ones.</li>
+            <li>It costs nothing while Claude Code is idle. Termium only looks while it's working.</li>
+          </ul>
+        </section>
+
+        <section id="skills">
+          <h2>Skills</h2>
+          <p>Skills teach Claude Code how to do one kind of task, such as test-first coding, a design style or working with PDFs. Open <b>Skills</b> on the icon rail, or press <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>L</kbd>.</p>
+          <ul class="dl">
+            <li><b>Installed</b> lists every skill Claude Code can use: yours (for every project), the current space's (in its <code>.claude/skills</code> folder), your plugins' and the ones synced from claude.ai. Open a skill's folder, or remove one you added; removed skills go to the Recycle Bin.</li>
+            <li><b>Discover</b> starts with popular skills from well-known publishers. Search finds thousands more on skills.sh. Click a skill to read its instructions and see whether it brings scripts, then <b>Add</b> it.</li>
+            <li>Adding copies the skill's folder from GitHub into your skills folder: plain files only, never outside that folder, and never over a skill you already have.</li>
+            <li>Skills you add yourself, or that Claude Code or a plugin adds, appear by themselves within a second, marked <b>New</b>.</li>
+          </ul>
+          <p>Skills are written by their publishers, not by Termium or Anthropic. Read one before you add it, especially if it brings scripts.</p>
+        </section>
+
         <!-- Workspace -->
         <section id="spaces">
           <p class="doc-eyebrow mono">Workspace</p>
           <h2>Spaces</h2>
           <p>A space is a folder you work in. Open one with <b>Open folder</b>, under the search box at the top of the sidebar. Each space shows its current branch and lists its agents underneath it, one line each, with an orange dot on any that needs you.</p>
-          <p>Termium's tools (Overview, Inbox, Changes, Code, Clipboard and the Composer) and Settings sit on the icon rail at the window's left edge. Hover it to see each tool's name and shortcut; it stays there when the sidebar is hidden.</p>
+          <p>Termium's tools (Overview, Inbox, Changes, Code, Clipboard, the Composer and Skills) and Settings sit on the icon rail at the window's left edge. Hover it to see each tool's name and shortcut; it stays there when the sidebar is hidden.</p>
           <ul class="dl">
             <li><b>Pin</b> a space (hover it and click the pin, or drag it into <b>Pinned</b>) to keep it at the top of the sidebar.</li>
             <li><b>Fold</b> a space to hide its agents, fold them all at once, or fold the whole list. Termium remembers.</li>
             <li><b>Drag</b> spaces to reorder them; <kbd>Ctrl</kbd><kbd>PgDn</kbd> follows that order.</li>
+            <li><b>Colour</b> a space: right-click it and pick one of nine colours, or none. Its folder icon takes the colour, and the space you're in gets a soft tint.</li>
+            <li><b>Group</b> spaces, like a browser's tab groups: right-click a space and choose <b>Add to new group</b>. Drag spaces onto a group's label to add them, or out of it to remove them. Click the label to fold the group; it still shows a dot when an agent inside needs you. Right-click the label to rename it, recolour it, open a folder into it, ungroup it or close it. Pinned spaces stay out of groups.</li>
           </ul>
           <table>
             <tbody>
@@ -541,6 +569,7 @@ git restore --source=refs/termium/checkpoints/1765100000000 -- src/api/server.ts
               <tr><td>Clipboard panel</td><td><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Y</kbd></td></tr>
               <tr><td>Paste from clipboard history</td><td><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>H</kbd></td></tr>
               <tr><td>Usage dashboard</td><td><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>U</kbd></td></tr>
+              <tr><td>Skills</td><td><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>L</kbd></td></tr>
               <tr><td>Toggle sidebar</td><td><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>B</kbd></td></tr>
               <tr><td>Find in terminal</td><td><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>F</kbd></td></tr>
               <tr><td>Clear terminal</td><td><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>K</kbd></td></tr>
@@ -567,6 +596,7 @@ git restore --source=refs/termium/checkpoints/1765100000000 -- src/api/server.ts
             <dt>Links</dt><dd>Links in terminal output open only on <kbd>Ctrl</kbd>+click, only for <code>http</code> and <code>https</code>, in your browser. File links open in your editor and can never launch a program.</dd>
             <dt>Repositories</dt><dd>Git runs without fsmonitor, external diff or textconv programs, so a hostile repository's configuration can't run them.</dd>
             <dt>Processes</dt><dd>Closing a pane ends everything it started. Nothing is left running hidden.</dd>
+            <dt>Skills</dt><dd>The Skills page sends only what you type in its search to skills.sh, and fetches a skill from GitHub when you open or add it. Agent tabs read Claude Code's logs on your PC and send nothing anywhere.</dd>
           </dl>
           <p>Found a vulnerability? Please report it privately to the maintainers rather than in a public issue.</p>
         </section>

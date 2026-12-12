@@ -1,12 +1,13 @@
 import { Fragment, useState, type ReactNode } from "react";
-import { Bell, Bot, ClipboardList, Cpu, Info, Keyboard, Monitor, Palette, Plug, SquareTerminal, X } from "lucide-react";
+import { Bell, Bot, ClipboardList, Cpu, Info, Keyboard, Monitor, Palette, Plug, Smartphone, SquareTerminal, X } from "lucide-react";
+import { RemoteSettings } from "./sections/Remote";
 import { useStore, setUi } from "@/state/store";
 import { IconButton } from "@/ui/primitives";
 import { Appearance, General, Notifications, TerminalSettings } from "./sections/Basics";
 import { AgentsSettings, Models } from "./sections/Agents";
 import { About, ClipboardSettings, Integrations, Shortcuts } from "./sections/System";
 
-type Section = "general" | "appearance" | "terminal" | "agents" | "models" | "notifications" | "clipboard" | "integrations" | "shortcuts" | "about";
+type Section = "general" | "appearance" | "terminal" | "agents" | "models" | "notifications" | "clipboard" | "integrations" | "remote" | "shortcuts" | "about";
 
 const NAV: { group: string; items: { id: Section; label: string; icon: ReactNode; page: () => ReactNode }[] }[] = [
   { group: "App", items: [
@@ -22,6 +23,7 @@ const NAV: { group: string; items: { id: Section; label: string; icon: ReactNode
   { group: "Tools", items: [
     { id: "clipboard", label: "Clipboard", icon: <ClipboardList size={16} />, page: ClipboardSettings },
     { id: "integrations", label: "Integrations", icon: <Plug size={16} />, page: Integrations },
+    { id: "remote", label: "Remote", icon: <Smartphone size={16} />, page: RemoteSettings },
   ] },
   { group: "Help", items: [
     { id: "shortcuts", label: "Keyboard shortcuts", icon: <Keyboard size={16} />, page: Shortcuts },

@@ -5,7 +5,7 @@
 // the view stops the watcher. Files an agent changes reload in place with the changed lines
 // highlighted; with Follow on, the view opens each file as it's edited.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { ChevronRight, CircleDot, FileCode2, FilePlus2, Folder, FolderOpen, Maximize2, Minimize2, Search, X, Radio } from "lucide-react";
 import { useStore, setUi, get, toast, activeSpace } from "@/state/store";
@@ -29,6 +29,9 @@ type Tab = {
   /** The file's line ending. The editor always holds "\n"; a save writes this one back. */
   eol: "\n" | "\r\n";
 };
+// Keep dirty documents and their undo history across panel and space changes.
+const drafts = new Map<string, Tab[]>();
+let watchQueue = Promise.resolve();
 type Edit = { path: string; kind: string; at: number; count: number };
 
 const DELETED = "Deleted on disk";
@@ -60,8 +63,8 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
   const width = useStore((s) => s.settings.codeWidth);
   const follow = useStore((s) => s.settings.codeFollow);
   const [max, setMax] = useState(false);
-  const [tabs, setTabs] = useState<Tab[]>([]);
-  const [active, setActive] = useState<string | null>(null);
+  const [tabs, setTabs] = useState<Tab[]>(() => drafts.get(root) ?? []);
+  const [active, setActive] = useState<string | null>(() => tabs[0]?.path ?? null);
   const [edits, setEdits] = useState<Edit[]>([]);
   const [tree, setTree] = useState<Record<string, Entry[]>>({});
   const [open, setOpen] = useState<Set<string>>(() => new Set([""]));
@@ -77,9 +80,12 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
   tabsRef.current = tabs;
   const activeRef = useRef(active);
   activeRef.current = active;
-  const ownSaves = useRef(new Map<string, number>());
-
-  const patchTab = (path: string, p: Partial<Tab>) => setTabs((ts) => ts.map((t) => (t.path === path ? { ...t, ...p } : t)));
+  const saving = useRef(new Set<string>());
+  const patchTab = (path: string, p: Partial<Tab>) => {
+    tabsRef.current = tabsRef.current.map((t) => t.path === path ? { ...t, ...p } : t);
+    setTabs(tabsRef.current);
+    A.markDraft(root, tabsRef.current.some((t) => t.dirty));
+  };
 
   // ── Tree ──
   const loadDir = useCallback((rel: string) => {
@@ -92,13 +98,16 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
   useEffect(() => { refreshGit(); }, [refreshGit]);
 
   // ── Editor ──
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!hostRef.current) return;
     const ed = createEditor(hostRef.current, {
       onSave: () => void save(),
       onChange: () => { const p = activeRef.current; if (p) patchTab(p, { dirty: true }); },
     });
     edRef.current = ed;
+    const restored = tabsRef.current.find((t) => t.path === activeRef.current);
+    if (restored?.state) ed.view.setState(restored.state);
+    drafts.delete(root);
     const pos = () => {
       const st = ed.view.state;
       const line = st.doc.lineAt(st.selection.main.head);
@@ -106,7 +115,13 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
     };
     ed.view.dom.addEventListener("keyup", pos);
     ed.view.dom.addEventListener("mouseup", pos);
-    return () => { ed.destroy(); edRef.current = null; };
+    return () => {
+      const dirty = tabsRef.current.filter((t) => t.dirty).map((t) =>
+        t.path === activeRef.current ? { ...t, state: ed.view.state } : t);
+      if (dirty.length) drafts.set(root, dirty);
+      ed.destroy();
+      edRef.current = null;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -118,6 +133,7 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
     if (cur && cur !== path) patchTab(cur, { state: ed.view.state });
     const t = tabsRef.current.find((x) => x.path === path);
     if (t?.state) ed.view.setState(t.state);
+    activeRef.current = path;
     setActive(path);
   };
 
@@ -134,12 +150,14 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
       const f = await api.codeRead(root, path);
       const note = noteFor(f);
       const state = f.text != null ? await ed.createState(base(path), toLf(f.text)) : await ed.createState("", "");
+      if (edRef.current !== ed || tabsRef.current.some((t) => t.path === path)) return;
       const cur = activeRef.current;
       if (cur) patchTab(cur, { state: ed.view.state });
       const tab: Tab = { path, state, mtime: f.mtime, dirty: false, conflict: false, note, eol: eolOf(f.text ?? "") };
       setTabs((ts) => [...ts, tab]);
       tabsRef.current = [...tabsRef.current, tab];
       ed.view.setState(state);
+      activeRef.current = path;
       setActive(path);
       if (opts.line) reveal(opts.line);
     } catch (e) {
@@ -163,6 +181,7 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
     const rest = tabsRef.current.filter((x) => x.path !== path);
     setTabs(rest);
     tabsRef.current = rest;
+    A.markDraft(root, rest.some((t) => t.dirty));
     if (activeRef.current === path) {
       const next = rest[rest.length - 1]?.path ?? null;
       setActive(null);
@@ -172,18 +191,22 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
     }
   };
 
-  async function save(force = false) {
+  async function save(force = false, path = activeRef.current) {
     const ed = edRef.current;
-    const path = activeRef.current;
     const t = tabsRef.current.find((x) => x.path === path);
-    if (!ed || !path || !t || t.note) return;
+    if (!ed || !path || !t || t.note || saving.current.has(path)) return;
+    const state = activeRef.current === path ? ed.view.state : t.state;
+    if (!state) return;
+    saving.current.add(path);
     try {
-      ownSaves.current.set(path, Date.now());
-      const text = ed.view.state.doc.toString();
+      const text = state.doc.toString();
       const mtime = await api.codeWrite(root, path, t.eol === "\r\n" ? text.replace(/\n/g, "\r\n") : text, force ? null : t.mtime);
-      patchTab(path, { mtime, dirty: false, conflict: false, state: ed.view.state });
+      if (edRef.current !== ed) return;
+      const tab = tabsRef.current.find((x) => x.path === path);
+      const live = activeRef.current === path ? ed.view.state : tab?.state;
+      if (tab && live && tab.mtime === t.mtime) patchTab(path, { mtime, dirty: live.doc !== state.doc, conflict: false, state: live });
     } catch (e) {
-      ownSaves.current.delete(path);
+      if (edRef.current !== ed) return;
       if (String(e).includes("changed-on-disk")) {
         patchTab(path, { conflict: true });
         setUi({
@@ -191,22 +214,21 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
             title: `${base(path)} changed on disk`,
             message: "An agent (or another program) saved this file after you opened it. Overwrite their version with yours?",
             confirmOnly: true, danger: true, confirmLabel: "Overwrite",
-            onSubmit: () => void save(true),
+            onSubmit: () => void save(true, path),
           },
         });
       } else toast(String(e), "error");
-    }
+    } finally { saving.current.delete(path); }
   }
 
   // ── Live changes ──
   useEffect(() => {
-    void api.codeWatch(root).catch((e) => toast(String(e), "error"));
+    watchQueue = watchQueue.then(() => api.codeWatch(root)).catch((e) => { toast(String(e), "error"); });
     let gitTimer = 0;
     const un = listen<{ root: string; changes: { path: string; kind: string }[] }>("code-changed", async ({ payload }) => {
       if (payload.root !== root) return;
       const at = Date.now();
-      const mine = (p: string) => at - (ownSaves.current.get(p) ?? 0) < 1500;
-      const changes = payload.changes.filter((c) => !mine(c.path));
+      const changes = payload.changes;
       if (!changes.length) return;
       setEdits((list) => {
         const out = [...list];
@@ -227,11 +249,14 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
       for (const c of changes) {
         const t = tabsRef.current.find((x) => x.path === c.path);
         if (!t || !ed) continue;
+        if (t.dirty) {
+          if (!saving.current.has(c.path)) patchTab(c.path, { conflict: true });
+          continue;
+        }
         if (c.kind === "remove") { patchTab(c.path, { note: DELETED }); continue; }
-        if (t.dirty) { patchTab(c.path, { conflict: true }); continue; }
         try {
           const f = await api.codeRead(root, c.path);
-          if (f.text == null) continue;
+          if (f.text == null || edRef.current !== ed || !tabsRef.current.includes(t)) continue;
           const st = activeRef.current === c.path ? ed.view.state : t.state;
           if (!st) continue;
           // The editor's text is "\n"-only: compare like with like, or the change lands at the wrong place.
@@ -256,7 +281,7 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
       un.then((f) => f());
       clearInterval(tick);
       clearTimeout(gitTimer);
-      void api.codeUnwatch();
+      watchQueue = watchQueue.then(() => api.codeUnwatch()).catch(() => {});
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [root]);

@@ -39,16 +39,25 @@ export function isPerson(userAgent: string | null): boolean {
 
 async function visitorKey(ip: string, userAgent: string): Promise<string> {
   const day = new Date().toISOString().slice(0, 10);
-  const data = new TextEncoder().encode(`${ip}|${userAgent}|${day}|${env(TOKEN_VARS)}`);
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+  const encoder = new TextEncoder();
+  // Configure a separate DOWNLOAD_HASH_SECRET in production. Legacy deployments
+  // derive a purpose-specific key until the separate secret has been provisioned.
+  const secret = process.env.DOWNLOAD_HASH_SECRET || ("termium:download:v1:" + env(TOKEN_VARS));
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const hash = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(JSON.stringify([ip, userAgent, day]))));
   return "imterm:dl-seen:" + Array.from(hash.slice(0, 16), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 // Atomic: count only the first download per visitor per day.
-const COUNT_ONCE = `if redis.call('SET', KEYS[1], '1', 'NX', 'EX', 86400) then return redis.call('INCR', KEYS[2]) end return 0`;
+const COUNT_ONCE = `
+local count = redis.call('INCR', KEYS[3])
+if count == 1 then redis.call('EXPIRE', KEYS[3], 60) end
+if count > 10 then return 0 end
+if redis.call('SET', KEYS[1], '1', 'NX', 'EX', 86400) then return redis.call('INCR', KEYS[2]) end
+return 0`;
 
 export async function countDownload(ip: string, userAgent: string): Promise<void> {
-  await redis(["EVAL", COUNT_ONCE, 2, await visitorKey(ip, userAgent), TOTAL_KEY]);
+  await redis(["EVAL", COUNT_ONCE, 3, await visitorKey(ip, userAgent), TOTAL_KEY, "limit:" + await visitorKey(ip, "")]);
 }
 
 export async function total(): Promise<number> {

@@ -10,6 +10,48 @@ use windows_sys::Win32::System::Diagnostics::ToolHelp::{
 };
 use windows_sys::Win32::System::Threading::{OpenProcess, TerminateProcess, PROCESS_TERMINATE};
 
+// Keep a handle to the pane's Windows job even when intermediate processes exit.
+// A restricted parent job may reject assignment. In that case retain the snapshot fallback.
+pub struct PaneJob(std::os::windows::io::OwnedHandle);
+
+impl PaneJob {
+    pub fn attach(child: &dyn portable_pty::Child) -> Option<Self> {
+        use std::os::windows::io::FromRawHandle;
+        use windows_sys::Win32::System::JobObjects::*;
+        let process = child.as_raw_handle()?;
+        // SAFETY: the child owns its process handle throughout assignment. The
+        // newly created unnamed job is closed once by OwnedHandle.
+        unsafe {
+            let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+            if job.is_null() { return None; }
+            let owned = std::os::windows::io::OwnedHandle::from_raw_handle(job);
+            (AssignProcessToJobObject(job, process) != 0).then_some(Self(owned))
+        }
+    }
+
+    pub fn terminate(&self) {
+        use std::os::windows::io::AsRawHandle;
+        // SAFETY: the job stays alive for this call.
+        unsafe { windows_sys::Win32::System::JobObjects::TerminateJobObject(self.0.as_raw_handle(), 1); }
+    }
+
+    pub fn members(&self) -> Vec<u32> {
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::System::JobObjects::*;
+        // Two DWORD counts followed by pointer-sized process IDs.
+        let mut buf = vec![0usize; 1026];
+        let header = 8 / std::mem::size_of::<usize>();
+        // SAFETY: the aligned buffer covers the entire advertised size.
+        unsafe {
+            if QueryInformationJobObject(self.0.as_raw_handle(), JobObjectBasicProcessIdList,
+                buf.as_mut_ptr().cast(), std::mem::size_of_val(buf.as_slice()) as u32, std::ptr::null_mut()) == 0 {
+                return Vec::new();
+            }
+        }
+        buf[header..].iter().take_while(|&&pid| pid != 0).map(|&pid| pid as u32).collect()
+    }
+}
+
 fn children_map() -> HashMap<u32, Vec<u32>> {
     let mut map: HashMap<u32, Vec<u32>> = HashMap::new();
     // SAFETY: standard Toolhelp snapshot iteration; the entry struct is sized before use.

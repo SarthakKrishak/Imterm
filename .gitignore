@@ -19,5 +19,6 @@ src-tauri/vendor/
 
 # Logs and OS files
 *.log
+*.swp
 .DS_Store
 Thumbs.db

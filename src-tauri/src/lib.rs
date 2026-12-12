@@ -11,9 +11,19 @@ mod osc;
 mod proctree;
 mod profiles;
 mod pty;
+mod remote;
+const REMOTE_AVAILABLE: bool = false;
+
+#[cfg(test)]
+#[test]
+fn remote_cannot_start_in_this_release() {
+    assert!(tauri::async_runtime::block_on(remote_start(None)).is_err());
+}
 mod secrets;
 mod secretscan;
+mod skills;
 mod system;
+mod team;
 mod usage;
 mod winenv;
 
@@ -22,11 +32,11 @@ use tauri::Emitter;
 
 /// `termium.exe --open <dir> [--agent <id>]` from the first launch, consumed by the UI once.
 #[derive(Default)]
-struct LaunchRequest(Mutex<Option<explorer::OpenRequest>>);
+struct LaunchRequest(Mutex<std::collections::VecDeque<explorer::OpenRequest>>);
 
 #[tauri::command]
 fn take_launch_request(req: State<'_, LaunchRequest>) -> Option<explorer::OpenRequest> {
-    req.0.lock().take()
+    req.0.lock().pop_front()
 }
 
 #[derive(serde::Serialize)]
@@ -48,12 +58,9 @@ fn app_info() -> AppInfo {
     }
 }
 
-/// Called after an update has downloaded and right before it installs (the installer exits
-/// Termium abruptly): save what's pending and end every session and console host cleanly, as a
-/// normal quit would.
+/// The UI has awaited durable saves. Stop the sessions before the Windows installer exits.
 #[tauri::command]
 fn prepare_for_update(ptys: State<'_, pty::PtyState>) {
-    system::flush_stores();
     ptys.kill_all();
     proctree::kill_own_console_hosts();
 }
@@ -68,6 +75,50 @@ async fn secret_scan(path: String) -> Result<Vec<secretscan::Finding>, String> {
 #[tauri::command]
 async fn agent_usage(agent: String, cwd: String, since_ms: u64) -> Result<Option<agentusage::AgentUsage>, String> {
     blocking(move || agentusage::usage(&agent, &cwd, since_ms)).await
+}
+
+/// The subagents (and teammates) of the Claude Code session running in a pane, if it has any.
+#[tauri::command]
+async fn agent_team(cwd: String, since_ms: u64) -> Result<Option<team::Team>, String> {
+    blocking(move || team::team(&cwd, since_ms)).await
+}
+
+/// What one of those agents has done, from byte `from` of its log onwards.
+#[tauri::command]
+async fn agent_team_log(cwd: String, session: String, agent: String, from: u64) -> Result<team::LogChunk, String> {
+    blocking(move || team::log(&cwd, &session, &agent, from)).await?
+}
+
+/// Claude Code skills: installed ones, finding popular ones on skills.sh, adding and removing.
+#[tauri::command]
+async fn skills_list(project: Option<String>) -> Result<Vec<skills::InstalledSkill>, String> {
+    blocking(move || skills::list(project.as_deref())).await
+}
+
+#[tauri::command]
+async fn skills_search(query: String) -> Result<Vec<skills::FoundSkill>, String> {
+    blocking(move || skills::search(&query)).await?
+}
+
+#[tauri::command]
+async fn skills_preview(source: String, skill_id: String) -> Result<skills::Preview, String> {
+    blocking(move || skills::preview(&source, &skill_id)).await?
+}
+
+#[tauri::command]
+async fn skills_install(source: String, skill_id: String, commit: String) -> Result<skills::InstalledSkill, String> {
+    blocking(move || skills::install(&source, &skill_id, &commit)).await?
+}
+
+/// Watch the skill folders (yours, and `project`'s); changes arrive as `skills-changed` events.
+#[tauri::command]
+async fn skills_watch(app: AppHandle, project: Option<String>) -> Result<(), String> {
+    blocking(move || skills::watch(app, project)).await?
+}
+
+#[tauri::command]
+async fn skills_remove(path: String) -> Result<(), String> {
+    blocking(move || skills::remove(&path)).await?
 }
 
 #[tauri::command]
@@ -269,15 +320,14 @@ async fn load_json(name: String) -> Result<Option<serde_json::Value>, String> {
     blocking(move || system::load_json(&name)).await?
 }
 
-/// Sync on purpose (so saves stay in order) but instant: the write itself is queued.
 #[tauri::command]
-fn save_json(name: String, value: serde_json::Value) -> Result<(), String> {
-    system::save_json(&name, value)
+async fn save_json(name: String, value: serde_json::Value) -> Result<(), String> {
+    blocking(move || system::save_json(&name, value)).await?
 }
 
 #[tauri::command]
 async fn path_exists(path: String) -> Result<bool, String> {
-    blocking(move || std::path::Path::new(&path).exists()).await
+    blocking(move || code::local_path(&path).is_ok() && std::path::Path::new(&path).exists()).await
 }
 
 #[tauri::command]
@@ -384,8 +434,8 @@ async fn pty_reset(ptys: State<'_, pty::PtyState>) -> Result<usize, String> {
 /// once a second while the dashboard is open, never otherwise.
 #[tauri::command]
 async fn usage_snapshot(ptys: State<'_, pty::PtyState>) -> Result<usage::Usage, String> {
-    let panes = ptys.pane_pids();
-    blocking(move || usage::sample(&panes)).await
+    let state = ptys.inner().clone();
+    blocking(move || usage::sample(&state.usage_pids())).await
 }
 
 // ── Clipboard history ──
@@ -427,6 +477,72 @@ async fn checkpoint_stat(path: String, sha: String) -> Result<system::Checkpoint
     blocking(move || system::checkpoint_stat(&path, &sha)).await?
 }
 
+// ── Remote control from a phone (remote.rs) ──
+
+#[tauri::command]
+async fn remote_status() -> Result<remote::Status, String> {
+    blocking(remote::status).await
+}
+
+/// Async: reading the key from Credential Manager and listing network adapters take a moment.
+#[tauri::command]
+async fn remote_start(port: Option<u16>) -> Result<remote::Status, String> {
+    if !REMOTE_AVAILABLE {
+        return Err("Remote is coming soon.".into());
+    }
+    blocking(move || remote::start(port.unwrap_or(remote::DEFAULT_PORT))).await?
+}
+
+#[tauri::command]
+async fn remote_stop() -> Result<remote::Status, String> {
+    blocking(remote::stop).await
+}
+
+#[tauri::command]
+async fn remote_pair(ip: String) -> Result<remote::Pair, String> {
+    blocking(move || remote::pair(&ip)).await?
+}
+
+#[tauri::command]
+async fn remote_reset_key() -> Result<remote::Status, String> {
+    blocking(remote::reset_key).await?
+}
+
+#[tauri::command]
+fn remote_kick(id: u64) {
+    remote::kick(id);
+}
+
+#[tauri::command]
+fn remote_state(json: String) {
+    remote::publish_state(json);
+}
+
+#[tauri::command]
+fn remote_begin(req: u64, pty: u32) -> Result<u64, String> {
+    remote::begin(req, pty)
+}
+
+#[tauri::command]
+fn remote_snapshot(req: u64, data: String, parsed: u64, cols: u16, rows: u16) {
+    remote::snapshot(req, data, parsed, cols, rows);
+}
+
+#[tauri::command]
+fn remote_fail(req: u64, message: String) {
+    remote::fail(req, message);
+}
+
+#[tauri::command]
+fn remote_reply(phone: u64, json: String) {
+    remote::reply(phone, json);
+}
+
+#[tauri::command]
+fn remote_resized(pty: u32, cols: u16, rows: u16) {
+    remote::resized(pty, cols, rows);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     fatal::install_panic_hook();
@@ -446,12 +562,14 @@ pub fn run() {
             }
             // Explorer "Open in Termium" while Termium is already running → new tab in this window.
             if let Some(req) = explorer::parse_args(&args, Some(cwd)) {
-                let _ = app.emit("open-request", req);
+                use tauri::Manager;
+                app.state::<LaunchRequest>().0.lock().push_back(req);
+                let _ = app.emit("open-request", ());
             }
         }));
     }
     let app = builder
-        .manage(LaunchRequest(Mutex::new(explorer::parse_args(&std::env::args().collect::<Vec<_>>(), None))))
+        .manage(LaunchRequest(Mutex::new(explorer::parse_args(&std::env::args().collect::<Vec<_>>(), None).into_iter().collect())))
         .plugin(
             tauri_plugin_window_state::Builder::default()
                 .with_state_flags(StateFlags::all() & !StateFlags::VISIBLE & !StateFlags::DECORATIONS)
@@ -532,6 +650,7 @@ pub fn run() {
             memory::watch(&window);
             memory::dark_border(&window);
             clipwatch::start(app.handle().clone());
+            remote::init(app.handle().clone(), app.state::<pty::PtyState>().inner().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -541,6 +660,14 @@ pub fn run() {
             prepare_for_update,
             secret_scan,
             agent_usage,
+            agent_team,
+            agent_team_log,
+            skills_list,
+            skills_search,
+            skills_preview,
+            skills_install,
+            skills_remove,
+            skills_watch,
             pty_spawn,
             pty_write,
             pty_write_binary,
@@ -586,6 +713,18 @@ pub fn run() {
             explorer_status,
             explorer_install,
             explorer_remove,
+            remote_status,
+            remote_start,
+            remote_stop,
+            remote_pair,
+            remote_reset_key,
+            remote_kick,
+            remote_state,
+            remote_begin,
+            remote_snapshot,
+            remote_fail,
+            remote_reply,
+            remote_resized,
         ])
         .build(tauri::generate_context!());
     let app = match app {
@@ -598,7 +737,6 @@ pub fn run() {
 
     app.run(|handle, event| {
         if let RunEvent::Exit = event {
-            system::flush_stores();
             handle.state::<pty::PtyState>().kill_all();
             proctree::kill_own_console_hosts();
         }

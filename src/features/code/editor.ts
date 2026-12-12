@@ -156,17 +156,23 @@ export interface Editor {
   destroy(): void;
 }
 
-export function createEditor(parent: HTMLElement, opts: { onSave: () => void; onChange: () => void }): Editor {
+// A restored draft must save through the current view, even when its
+// CodeMirror state was constructed by a previous mount.
+type EditorCallbacks = { onSave: () => void; onChange: () => void };
+const callbacks = new WeakMap<EditorView, EditorCallbacks>();
+
+export function createEditor(parent: HTMLElement, opts: EditorCallbacks): Editor {
   const listener = EditorView.updateListener.of((u) => {
-    if (u.docChanged && !u.transactions.some((tr) => tr.annotation(Transaction.remote))) opts.onChange();
+    if (u.docChanged && !u.transactions.some((tr) => tr.annotation(Transaction.remote))) callbacks.get(u.view)?.onChange();
   });
   const base = (lang: Extension): Extension[] => [
     lineNumbers(), foldGutter(), highlightActiveLineGutter(), history(), drawSelection(), indentOnInput(), bracketMatching(),
     highlightActiveLine(), highlightSelectionMatches(), EditorState.tabSize.of(2),
-    keymap.of([{ key: "Mod-s", preventDefault: true, run: () => { opts.onSave(); return true; } }, indentWithTab, ...defaultKeymap, ...historyKeymap, ...searchKeymap, ...foldKeymap]),
+    keymap.of([{ key: "Mod-s", preventDefault: true, run: (v) => { callbacks.get(v)?.onSave(); return true; } }, indentWithTab, ...defaultKeymap, ...historyKeymap, ...searchKeymap, ...foldKeymap]),
     theme, syntaxHighlighting(highlight, { fallback: true }), flashField, listener, new Compartment().of(lang),
   ];
   const view = new EditorView({ parent, state: EditorState.create({ doc: "", extensions: base([]) }) });
+  callbacks.set(view, opts);
   let flashTimer = 0;
   return {
     view,
@@ -193,6 +199,7 @@ export function createEditor(parent: HTMLElement, opts: { onSave: () => void; on
       return { state: out, line: out.doc.lineAt(span.from).number };
     },
     destroy() {
+      callbacks.delete(view);
       clearTimeout(flashTimer);
       view.destroy();
     },

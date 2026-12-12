@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef } from "react";
-import { Columns2, Maximize2, Minimize2, Rows2, X } from "lucide-react";
+import { Columns2, Maximize2, Minimize2, Rows2, Smartphone, X } from "lucide-react";
+import { takeBack } from "@/lib/remote";
 import { useStore, get, agentName, patchTab } from "@/state/store";
 import * as A from "@/state/actions";
 import * as reg from "@/terminal/registry";
@@ -10,6 +11,8 @@ import { AgentGlyph, ShellGlyph } from "@/ui/icons";
 import { IconButton, Status, STATE_LABEL } from "@/ui/primitives";
 import { EmptySpace } from "./EmptySpace";
 import { FindBar } from "./FindBar";
+import { AgentLog, TeamBar } from "./TeamBar";
+import { useTeams } from "@/lib/team";
 
 const PaneHeader = memo(function PaneHeader({ paneId, multi, zoomed }: { paneId: string; multi: boolean; zoomed: boolean }) {
   const p = useStore((s) => s.panes[paneId]);
@@ -29,6 +32,11 @@ const PaneHeader = memo(function PaneHeader({ paneId, multi, zoomed }: { paneId:
       <span className="ph-name">{label}</span>
       {task && task !== label && <span className="ph-task">{task}</span>}
       {flashText && <span className="ph-flash">{flashText}</span>}
+      {p.remote && (
+        <button className="ph-remote" data-tip="A phone has this terminal sized to its screen. Click to size it to this pane again." onClick={() => takeBack(paneId)}>
+          <Smartphone size={12} /> On phone
+        </button>
+      )}
       <span className="ph-fill" />
       {p.provider && p.provider !== "account" && p.model && <span className="ph-badge" data-tip={p.provider === "ollama" ? "Running on a local model (Ollama)" : "Running on OpenRouter"}>{p.model}</span>}
       {p.agentId && p.state !== "none" && (
@@ -62,6 +70,9 @@ const TerminalPane = memo(function TerminalPane({ paneId, multi, zoomed = false 
   const needs = useStore((s) => s.panes[paneId]?.state === "needs_you");
   const searching = useStore((s) => s.ui.search === paneId);
   const dim = useStore((s) => s.settings.dimInactive);
+  const cwd = useStore((s) => s.panes[paneId]?.cwd ?? "");
+  const team = useTeams((s) => s.teams[paneId]);
+  const viewing = useTeams((s) => s.viewing[paneId]);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -74,9 +85,11 @@ const TerminalPane = memo(function TerminalPane({ paneId, multi, zoomed = false 
       onMouseDown={() => get().focusedPaneId !== paneId && A.noteFocus(paneId)}
     >
       <PaneHeader paneId={paneId} multi={multi} zoomed={zoomed} />
+      {team && <TeamBar paneId={paneId} team={team} />}
       <div className="pane-body">
         <div className="term-container" ref={ref} />
         {searching && <FindBar paneId={paneId} />}
+        {team && viewing && <AgentLog paneId={paneId} cwd={cwd} team={team} agentId={viewing} />}
       </div>
     </div>
   );
