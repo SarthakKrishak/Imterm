@@ -360,6 +360,34 @@ pub fn build_launch(
     agent_args: String,
 ) -> Result<Launch, String> {
     let cwd = cwd.filter(|c| Path::new(c).is_dir());
+    // A folder inside a WSL distro: its terminals and agents run in that distro (wsl.rs), with
+    // the agent installed there, so it reads and writes Linux files at Linux speed.
+    if let Some((distro, linux)) = cwd.as_deref().and_then(crate::wsl::split) {
+        let agent_cmd = match agent_id {
+            Some(aid) => {
+                let agent = agents.iter().find(|a| a.id == aid).ok_or_else(|| format!("unknown agent '{aid}'"))?;
+                let mut c = agent.command.clone();
+                if !agent_args.is_empty() {
+                    c = format!("{c} {agent_args}");
+                }
+                if resume {
+                    if let Some(r) = &agent.resume_args {
+                        c = format!("{c} {r}");
+                    }
+                }
+                Some(c)
+            }
+            None => None,
+        };
+        let mut env = if agent_cmd.is_some() { agent_env } else { vec![] };
+        if !env.is_empty() {
+            // Windows environment reaches Linux only when WSLENV names it.
+            let mut names: Vec<String> = std::env::var("WSLENV").ok().filter(|v| !v.is_empty()).into_iter().collect();
+            names.extend(env.iter().map(|(k, _)| k.clone()));
+            env.push(("WSLENV".into(), names.join(":")));
+        }
+        return Ok(Launch { program: crate::wsl::program(), args: crate::wsl::launch_args(&distro, &linux, agent_cmd.as_deref()), env, cwd: None });
+    }
     if let Some(aid) = agent_id {
         let agent = agents.iter().find(|a| a.id == aid).ok_or_else(|| format!("unknown agent '{aid}'"))?;
         // Agents run inside PowerShell so .cmd/.ps1 shims resolve, and so you land in

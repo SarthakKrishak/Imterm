@@ -75,6 +75,98 @@ export interface PaneInfo {
   remote?: boolean;
 }
 
+/** One prompt given to several agents, each in its own git worktree (src/features/compare). */
+export interface CompareRun {
+  id: string;
+  prompt: string;
+  /** The repo's main folder, and the commit every agent started from. */
+  repoRoot: string;
+  baseSha: string;
+  baseBranch: string | null;
+  /** The space it was started from (the result is applied to that repo). */
+  sourceSpaceId: string;
+  createdAt: number;
+  entries: CompareEntry[];
+}
+
+export interface CompareEntry {
+  agentId: string;
+  branch: string;
+  dir: string;
+  spaceId: string;
+  /** When its result was applied to the main folder. */
+  appliedAt?: number;
+}
+
+export interface CompareResult {
+  files: ChangedFile[];
+  added: number;
+  removed: number;
+  commits: number;
+}
+
+/** The pull request for a branch, from the GitHub CLI (src-tauri/src/github.rs). */
+export interface PullRequest {
+  number: number;
+  title: string;
+  url: string;
+  state: "OPEN" | "CLOSED" | "MERGED";
+  draft: boolean;
+  review: "APPROVED" | "CHANGES_REQUESTED" | "REVIEW_REQUIRED" | null;
+  checks: { name: string; state: "pass" | "fail" | "pending" | "skipped"; url: string | null }[];
+  comments: number;
+  base: string;
+}
+
+/** A note on one line of a diff, to send back to the agent that wrote it. */
+export interface ReviewNote {
+  id: string;
+  file: string;
+  /** Line in the new file, or in the old one for a removed line. */
+  line: number;
+  side: "new" | "old";
+  code: string;
+  text: string;
+}
+
+/** A saved Claude / ChatGPT sign-in to switch to (src-tauri/src/accounts.rs). */
+export interface SavedAccount {
+  id: string;
+  provider: PlanProvider;
+  label: string;
+  email: string | null;
+  plan: string | null;
+  savedAt: number;
+  /** The agent is signed in to it now. */
+  active: boolean;
+}
+
+/** An agent whose subscription plan limits Termium can show (src-tauri/src/planusage.rs). */
+export type PlanProvider = "claude" | "codex";
+
+export interface PlanWindow {
+  key: string;
+  label: string;
+  /** 0–100 */
+  usedPercent: number;
+  /** unix ms */
+  resetsAt: number | null;
+  windowMinutes: number | null;
+}
+
+export interface PlanUsage {
+  provider: PlanProvider;
+  signedIn: boolean;
+  plan: string | null;
+  windows: PlanWindow[];
+  extra: { enabled: boolean; usedPercent: number | null } | null;
+  /** "live": the provider's usage API. "log": what Codex wrote in its session logs. */
+  source: "live" | "log";
+  /** When the numbers were true (unix ms); 0 when there are none. */
+  updatedAt: number;
+  error: string | null;
+}
+
 export interface ShellProfile {
   id: string;
   name: string;

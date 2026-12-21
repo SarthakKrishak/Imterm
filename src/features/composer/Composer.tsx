@@ -54,10 +54,7 @@ function ComposerInner() {
   const send = () => {
     const body = text.trim();
     if (!body || !valid.length) return;
-    for (const id of valid) {
-      reg.pasteText(id, body);
-      setTimeout(() => reg.sendText(id, "\r"), 120);
-    }
+    for (const id of valid) reg.submit(id, body);
     toast(valid.length === 1 ? "Prompt sent" : `Prompt sent to ${valid.length} agents`, "success");
     setText("");
     if (valid.length === 1) close();

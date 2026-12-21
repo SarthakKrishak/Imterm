@@ -1,13 +1,18 @@
+mod accounts;
 mod agentusage;
 mod clipwatch;
+mod compare;
 mod explorer;
 mod fatal;
+mod github;
 mod install;
 mod memory;
 mod code;
 mod ollama;
 mod openrouter;
 mod osc;
+mod planusage;
+mod preview;
 mod proctree;
 mod profiles;
 mod pty;
@@ -26,6 +31,7 @@ mod system;
 mod team;
 mod usage;
 mod winenv;
+mod wsl;
 
 use parking_lot::Mutex;
 use tauri::Emitter;
@@ -75,6 +81,12 @@ async fn secret_scan(path: String) -> Result<Vec<secretscan::Finding>, String> {
 #[tauri::command]
 async fn agent_usage(agent: String, cwd: String, since_ms: u64) -> Result<Option<agentusage::AgentUsage>, String> {
     blocking(move || agentusage::usage(&agent, &cwd, since_ms)).await
+}
+
+/// How much of the user's Claude or ChatGPT (Codex) plan is left, as their usage screens show it.
+#[tauri::command]
+async fn plan_usage(provider: String, force: bool) -> Result<Option<planusage::PlanUsage>, String> {
+    blocking(move || planusage::plan_usage(&provider, force)).await
 }
 
 /// The subagents (and teammates) of the Claude Code session running in a pane, if it has any.
@@ -301,6 +313,94 @@ async fn git_diff(path: String, file: String, untracked: bool) -> Result<String,
 #[tauri::command]
 async fn git_worktree_add(repo: String, branch: String) -> Result<String, String> {
     blocking(move || system::git_worktree_add(&repo, &branch)).await?
+}
+
+/// Compare agents (compare.rs): the commit they start from, what each did, apply one, remove one.
+#[tauri::command]
+async fn compare_head(path: String) -> Result<compare::RepoHead, String> {
+    blocking(move || compare::repo_head(&path)).await?
+}
+
+#[tauri::command]
+async fn compare_result(dir: String, base: String) -> Result<compare::WorktreeResult, String> {
+    blocking(move || compare::worktree_result(&dir, &base)).await?
+}
+
+#[tauri::command]
+async fn compare_file_diff(dir: String, base: String, file: String) -> Result<String, String> {
+    blocking(move || compare::worktree_file_diff(&dir, &base, &file)).await?
+}
+
+#[tauri::command]
+async fn compare_apply(repo: String, dir: String, base: String, label: String) -> Result<compare::ApplyResult, String> {
+    blocking(move || compare::worktree_apply(&repo, &dir, &base, &label)).await?
+}
+
+/// Saved Claude / ChatGPT accounts to switch between (accounts.rs).
+#[tauri::command]
+async fn accounts_list(provider: String) -> Result<Vec<accounts::Account>, String> {
+    blocking(move || accounts::list(&provider)).await
+}
+
+#[tauri::command]
+async fn account_save(provider: String, label: String) -> Result<accounts::Account, String> {
+    blocking(move || accounts::save_current(&provider, &label)).await?
+}
+
+#[tauri::command]
+async fn account_switch(provider: String, id: String) -> Result<(), String> {
+    blocking(move || accounts::switch(&provider, &id)).await?
+}
+
+#[tauri::command]
+async fn account_remove(provider: String, id: String) -> Result<(), String> {
+    blocking(move || accounts::remove(&provider, &id)).await?
+}
+
+#[tauri::command]
+async fn account_rename(provider: String, id: String, label: String) -> Result<(), String> {
+    blocking(move || accounts::rename(&provider, &id, &label)).await?
+}
+/// The preview window with "Pick element" (preview.rs). Async: creating a window from a
+/// synchronous command can deadlock on Windows.
+#[tauri::command]
+async fn preview_open(app: AppHandle, url: String) -> Result<(), String> {
+    preview::open(&app, &url)
+}
+/// GitHub through the GitHub CLI (github.rs): PR and checks for the branch, open a PR, feedback for agents.
+#[tauri::command]
+async fn gh_status(path: String) -> Result<github::GhStatus, String> {
+    blocking(move || github::status(&path)).await
+}
+
+#[tauri::command]
+async fn gh_pr(path: String) -> Result<Option<github::PullRequest>, String> {
+    blocking(move || github::pr_for_branch(&path)).await?
+}
+
+#[tauri::command]
+async fn gh_pr_create(path: String, title: String, body: String, draft: bool) -> Result<String, String> {
+    blocking(move || github::pr_create(&path, &title, &body, draft)).await?
+}
+
+#[tauri::command]
+async fn gh_failing_checks(path: String) -> Result<String, String> {
+    blocking(move || github::failing_checks_message(&path)).await?
+}
+
+#[tauri::command]
+async fn gh_review_comments(path: String) -> Result<String, String> {
+    blocking(move || github::review_comments_message(&path)).await?
+}
+
+#[tauri::command]
+async fn git_commit_all(path: String, message: String) -> Result<String, String> {
+    blocking(move || github::commit_all(&path, &message)).await?
+}
+
+#[tauri::command]
+async fn compare_remove(repo: String, dir: String, branch: String) -> Result<(), String> {
+    blocking(move || compare::worktree_remove(&repo, &dir, &branch)).await?
 }
 
 // These touch the disk, a network path or PATH: keep them off the UI thread.
@@ -619,6 +719,8 @@ pub fn run() {
                     args.push_str(&extra);
                 }
             }
+            // The preview window must start WebView2 the same way, or WebView2 refuses to create it.
+            let _ = preview::BROWSER_ARGS.set(args.clone());
             wc.additional_browser_args = Some(args);
             wc.create = true;
             let mut window = tauri::WebviewWindowBuilder::from_config(app.handle(), &wc)?;
@@ -660,6 +762,7 @@ pub fn run() {
             prepare_for_update,
             secret_scan,
             agent_usage,
+            plan_usage,
             agent_team,
             agent_team_log,
             skills_list,
@@ -681,6 +784,23 @@ pub fn run() {
             git_changes,
             git_diff,
             git_worktree_add,
+            compare_head,
+            compare_result,
+            compare_file_diff,
+            compare_apply,
+            compare_remove,
+            preview_open,
+            accounts_list,
+            account_save,
+            account_switch,
+            account_remove,
+            account_rename,
+            gh_status,
+            gh_pr,
+            gh_pr_create,
+            gh_failing_checks,
+            gh_review_comments,
+            git_commit_all,
             open_folder,
             open_in_editor,
             load_json,
@@ -736,6 +856,14 @@ pub fn run() {
     };
 
     app.run(|handle, event| {
+        // The preview window never outlives the main one (or Termium would keep running).
+        if let RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } = &event {
+            if label == "main" {
+                if let Some(w) = handle.get_webview_window("preview") {
+                    let _ = w.destroy();
+                }
+            }
+        }
         if let RunEvent::Exit = event {
             handle.state::<pty::PtyState>().kill_all();
             proctree::kill_own_console_hosts();

@@ -78,7 +78,10 @@ fn git_cmd(dir: &str) -> Command {
     c
 }
 
-fn git(dir: &str, args: &[&str]) -> Result<String, String> {
+pub(crate) fn git(dir: &str, args: &[&str]) -> Result<String, String> {
+    if crate::wsl::is_wsl(dir) {
+        return crate::wsl::git(dir, args, &[]);
+    }
     crate::code::local_path(dir)?;
     let out = hidden(git_cmd(dir).args(args)).output().map_err(|e| format!("git not available: {e}"))?;
     if !out.status.success() {
@@ -177,7 +180,7 @@ pub fn git_changes(path: &str) -> Result<Vec<ChangedFile>, String> {
 
 /// `added\tremoved\tpath\0`, or for renames and copies `added\tremoved\t\0old\0new\0`.
 /// Keyed by the (new) path. Binary files report `-`, which becomes None.
-fn parse_numstat_z(s: &str) -> HashMap<String, (Option<u32>, Option<u32>)> {
+pub(crate) fn parse_numstat_z(s: &str) -> HashMap<String, (Option<u32>, Option<u32>)> {
     let mut nums = HashMap::new();
     let mut it = s.split('\0');
     while let Some(rec) = it.next() {
@@ -200,7 +203,7 @@ fn parse_numstat_z(s: &str) -> HashMap<String, (Option<u32>, Option<u32>)> {
 }
 
 /// A repo-relative path from the UI must stay inside the repo: no drive, no root, no `..`.
-fn repo_relative(file: &str) -> Result<&Path, String> {
+pub(crate) fn repo_relative(file: &str) -> Result<&Path, String> {
     let rel = Path::new(file);
     let ok = !file.is_empty() && !rel.has_root() && rel.components().all(|c| matches!(c, Component::Normal(_) | Component::CurDir));
     if ok {
@@ -216,8 +219,15 @@ pub fn git_diff(path: &str, file: &str, untracked: bool) -> Result<String, Strin
     repo_relative(file)?;
     let root = git(path, &["rev-parse", "--show-toplevel"])?.trim().to_string();
     if untracked {
-        let _parents = crate::code::pin_parents(&root, file)?;
-        let full = crate::code::resolve(&root, file)?;
+        // A WSL repo's files are read over \\wsl.localhost (checked relative above).
+        let (_parents, full) = if crate::wsl::is_wsl(&root) {
+            if file.contains(':') {
+                return Err("Invalid file name.".into());
+            }
+            (vec![], PathBuf::from(&root).join(file.replace('/', "\\")))
+        } else {
+            (crate::code::pin_parents(&root, file)?, crate::code::resolve(&root, file)?)
+        };
         let meta = std::fs::symlink_metadata(&full).map_err(|e| e.to_string())?;
         if !meta.is_file() {
             return Ok("(not a regular file)".into());
@@ -249,7 +259,7 @@ pub fn git_diff(path: &str, file: &str, untracked: bool) -> Result<String, Strin
 
 /// Branch names go straight into `git worktree add`: refuse anything git would read as an
 /// option or expand (`-x`, `@{-1}`), then let git itself validate the rest.
-fn check_branch(root: &str, branch: &str) -> Result<(), String> {
+pub(crate) fn check_branch(root: &str, branch: &str) -> Result<(), String> {
     let bad = branch.is_empty() || branch.len() > 200 || branch.starts_with('-') || branch.contains("@{") || branch.chars().any(|c| c.is_control());
     if bad || git(root, &["check-ref-format", "--branch", branch]).is_err() {
         return Err(format!("“{branch}” isn't a valid branch name"));
@@ -292,7 +302,10 @@ pub fn git_worktree_add(repo: &str, branch: &str) -> Result<String, String> {
 // tidier, but `git gc` run from another working tree prunes the commits only they point at
 // (seen with git 2.39), which would silently destroy checkpoints.
 
-fn git_env(dir: &str, args: &[&str], env: &[(&str, &str)]) -> Result<String, String> {
+pub(crate) fn git_env(dir: &str, args: &[&str], env: &[(&str, &str)]) -> Result<String, String> {
+    if crate::wsl::is_wsl(dir) {
+        return crate::wsl::git(dir, args, env).map(|s| s.trim().to_string());
+    }
     crate::code::local_path(dir)?;
     let mut c = git_cmd(dir);
     c.args(args);
@@ -308,7 +321,7 @@ fn git_env(dir: &str, args: &[&str], env: &[(&str, &str)]) -> Result<String, Str
 
 /// Object ids from the UI are passed to git as revisions: only plain hex is accepted, so a
 /// value like `--output=<file>` can never be read as an option.
-fn check_sha(sha: &str) -> Result<(), String> {
+pub(crate) fn check_sha(sha: &str) -> Result<(), String> {
     if (7..=64).contains(&sha.len()) && sha.chars().all(|c| c.is_ascii_hexdigit()) {
         Ok(())
     } else {
@@ -431,7 +444,7 @@ pub fn checkpoint_create(path: &str, label: &str, force: bool) -> Result<Option<
 /// The working tree as a git tree object (tracked and untracked files, .gitignore honoured),
 /// built in a temporary index so the user's staging area stays intact. Repository
 /// attributes still apply, including any explicit line-ending conversions.
-fn snapshot_tree(root: &str, head: Option<&str>) -> Result<String, String> {
+pub(crate) fn snapshot_tree(root: &str, head: Option<&str>) -> Result<String, String> {
     // Unique per call: two snapshots in the same millisecond must not share an index file.
     static SEQ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

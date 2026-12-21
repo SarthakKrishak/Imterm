@@ -5,6 +5,8 @@ import * as A from "@/state/actions";
 import { ShellGlyph } from "@/ui/icons";
 import { Status } from "@/ui/primitives";
 import { UpdatePill } from "@/features/updates/UpdatePill";
+import { PlanMeter } from "./PlanMeter";
+import { PreviewButton } from "./PreviewButton";
 
 export function StatusBar() {
   const show = useStore((s) => s.settings.showStatusBar);
@@ -36,6 +38,7 @@ export function StatusBar() {
           <GitBranch size={12} /> {git.branch}{git.changed ? <span className="sbi-dim">· {git.changed} changed</span> : null}
         </button>
       )}
+      <PlanMeter />
       <span className="sb-fill" />
       {counts.needs > 0 && (
         <button className="sbi attention" onClick={() => A.jumpToNeedsYou()}>
@@ -47,6 +50,7 @@ export function StatusBar() {
       {shell && <span className="sbi sbi-dim"><ShellGlyph kind={shell.kind} name={shell.name} size={12} />{shell.name}</span>}
       <span className="sbi sbi-dim num">{fontSize}px</span>
       <span className="sbi sbi-dim">UTF-8</span>
+      <PreviewButton />
       <UpdatePill />
       <button className={`sbi sbi-usage ${usageOpen ? "on" : ""}`} onClick={() => setUi({ usage: !usageOpen })}>
         <Gauge size={13} /> Usage

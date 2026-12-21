@@ -8,14 +8,14 @@ import { api, finishWrites, protectStore } from "@/lib/api";
 import { leaves, neighbor, nudge, removeLeaf, splitLeaf } from "@/lib/layout";
 import { basename, cleanTitle, isSpinnerTitle, nextColor, uid } from "@/lib/util";
 import {
-  activeSpace, activeTab, closeOverlays, DEFAULT_SETTINGS, get, patchPane, patchSpace, patchTab, set, setUi, spaceTabs, toast, useStore, flash,
+  activeSpace, activeTab, agentName, closeOverlays, DEFAULT_SETTINGS, get, patchPane, patchSpace, patchTab, set, setUi, spaceTabs, toast, useStore, flash,
 } from "@/state/store";
 import * as reg from "@/terminal/registry";
-import { evaluate, forgetPane, isPathLikeTitle, isWatched, markVisibleSeen, reportBell, reportExplicit, reportPrompt, sniffAgentFromTitle, startDetection, updateWindowTitle } from "@/terminal/detect";
+import { evaluate, forgetPane, isPathLikeTitle, isWatched, looksLikeShellPrompt, markVisibleSeen, reportBell, reportExplicit, reportPrompt, shellPromptSince, sniffAgentFromTitle, startDetection, updateWindowTitle } from "@/terminal/detect";
 import { handleKey } from "@/app/keys";
 import { flushClips, loadClips, recordTermiumCopy, startClipboardWatch } from "@/lib/clip";
 import { flushSnippets, loadSnippets } from "@/lib/snippets";
-import type { LayoutNode, OpenRequest, PaneInfo, Provider, Settings, Space, SpaceGroup, Tab } from "@/types";
+import type { CompareRun, LayoutNode, OpenRequest, PaneInfo, Provider, Settings, Space, SpaceGroup, Tab } from "@/types";
 
 // ── profiles ───────────────────────────────────────────────────────────────
 
@@ -287,6 +287,52 @@ function removeSpaces(ids: string[]) {
   }
 }
 
+/** A folder inside a WSL distro (\\wsl.localhost\Distro\… or \\wsl$\Distro\…). */
+export const isWslPath = (p: string) => /^[\\/]{2}wsl(\$|\.localhost)[\\/][^\\/]+/i.test(p);
+
+/** Close these spaces and their tabs now, without asking. False when one couldn't be closed. */
+export function removeSpacesNow(ids: string[]): boolean {
+  removeSpaces(ids);
+  return !get().spaces.some((sp) => ids.includes(sp.id));
+}
+
+/**
+ * Type a prompt into an agent once it's ready: started, drawn its screen and quiet for a
+ * moment. While it asks something first (whether to trust a new folder, say) it waits for you
+ * to answer. Text goes in as a paste, then Enter, the way the composer sends it.
+ */
+export function deliverPrompt(paneId: string, text: string, onSent?: () => void) {
+  const started = Date.now();
+  let since = started; // when the agent last stopped asking or working
+  const tick = () => {
+    const p = get().panes[paneId];
+    if (!p || p.exited != null) return;
+    // A terminal that never started (a minute on), or a run left waiting over 30 minutes: give up.
+    if ((p.ptyId == null && Date.now() - started > 60_000) || Date.now() - started > 30 * 60_000) return;
+    if (p.ptyId == null || p.state === "needs_you" || p.state === "working") {
+      since = Date.now();
+      setTimeout(tick, 250);
+      return;
+    }
+    const waited = Date.now() - since;
+    const out = reg.lastOutputAt(paneId);
+    const quietFor = out ? performance.now() - out : 0;
+    // Nothing drawn yet, or still drawing: give it up to 45 s, then send anyway.
+    if (waited < 45_000 && (out === 0 || quietFor < 1200)) {
+      setTimeout(tick, 250);
+      return;
+    }
+    // The agent may have exited (declined to trust the folder, say): never type a prompt
+    // into the shell left behind, where it would run as commands.
+    if (shellPromptSince(paneId, started) || looksLikeShellPrompt(reg.screenTail(paneId, 6))) {
+      toast(`${agentName(get(), p) ?? "The agent"} isn't running any more — The prompt wasn't sent. Start it again and paste the prompt yourself.`, "error");
+      return;
+    }
+    reg.submit(paneId, text, onSent);
+  };
+  setTimeout(tick, 600);
+}
+
 export function removeSpace(id: string) {
   const s = get();
   const tabs = spaceTabs(s, id);
@@ -350,9 +396,12 @@ export function openPane(o: OpenOpts = {}): string {
     tabs = tabs.map((t) => (t.id === tabId ? { ...t, root, activePaneId: id, zoomed: false } : t));
   }
 
+  // A terminal in a WSL folder runs in that distro: name it after the distro's profile.
+  const distro = /^[\\/]{2}wsl(?:\$|\.localhost)[\\/]([^\\/]+)/i.exec(cwd)?.[1]?.toLowerCase();
+  const wslProfile = distro && !isAgent ? s.profiles.shells.find((x) => x.id.toLowerCase() === `wsl:${distro}`)?.id : undefined;
   const pane: PaneInfo = {
     id, tabId, spaceId: space.id,
-    profileId: isAgent ? agentHostProfileId() : o.profileId || defaultProfileId(),
+    profileId: isAgent ? agentHostProfileId() : wslProfile || o.profileId || defaultProfileId(),
     agentId: o.agentId, launchedAgent: isAgent,
     cwd, title: "", titleSpinning: false, state: isAgent ? "idle" : "none", stateSince: now, createdAt: now, resume: o.resume,
     provider: isAgent && o.provider && o.provider !== "account" ? o.provider : undefined,
@@ -386,7 +435,10 @@ export function openPane(o: OpenOpts = {}): string {
 /** Start an agent. Returns its pane, or undefined when it couldn't start (a toast says why). */
 export function launchAgent(agentId: string, o: OpenOpts = {}): string | undefined {
   const agent = get().profiles.agents.find((a) => a.id === agentId);
-  if (agent && !agent.installed) {
+  // In a WSL space the agent runs in the distro: what's installed on Windows doesn't matter.
+  const target = get().spaces.find((x) => x.id === o.spaceId) ?? activeSpace();
+  const inWsl = isWslPath(o.cwd || target?.path || "");
+  if (agent && !agent.installed && !inWsl) {
     return installAgent(agentId, o);
   }
   const s = get();
@@ -785,6 +837,8 @@ interface SessionFile {
   spaces: Space[];
   /** Added in 0.3.0; older builds ignore it (their spaces just show ungrouped). */
   groups?: SpaceGroup[];
+  /** Added in 0.4.0: compare-agents runs. */
+  compares?: CompareRun[];
   tabs: { id: string; spaceId: string; name?: string; root: LayoutNode; activePaneId: string }[];
   panes: { id: string; tabId: string; spaceId: string; profileId: string; agentId?: string; launchedAgent?: boolean; cwd: string; provider?: string; model?: string; used?: boolean }[];
 }
@@ -796,6 +850,7 @@ function sessionSnapshot(): SessionFile {
     activeSpaceId: s.activeSpaceId,
     spaces: s.spaces,
     groups: s.groups,
+    compares: s.compares,
     tabs: s.tabs.map((t) => ({ id: t.id, spaceId: t.spaceId, name: t.name, root: t.root, activePaneId: t.activePaneId })),
     panes: Object.values(s.panes).map((p) => ({
       id: p.id, tabId: p.tabId, spaceId: p.spaceId, profileId: p.profileId,
@@ -851,7 +906,13 @@ function restoreSession(sess: SessionFile): boolean {
   const activeSpaceId = spaces.some((x) => x.id === sess.activeSpaceId) ? sess.activeSpaceId : spaces[0].id;
   const asp = spaces.find((x) => x.id === activeSpaceId)!;
   const atab = tabs.find((t) => t.id === asp.activeTabId);
-  set({ spaces, groups, tabs, panes, activeSpaceId, focusedPaneId: atab?.activePaneId ?? null });
+  // Runs stay until their worktrees are removed or the run is forgotten, even if a space was
+  // closed by hand: the worktree is still on disk, and the Compare tab is where it's cleaned up.
+  const compares = (Array.isArray(sess.compares) ? sess.compares : [])
+    .filter((r) => r && typeof r.baseSha === "string" && typeof r.repoRoot === "string" && Array.isArray(r.entries))
+    .map((r) => ({ ...r, entries: r.entries.filter((e) => e && typeof e.dir === "string" && typeof e.branch === "string") }))
+    .filter((r) => r.entries.length > 0);
+  set({ spaces, groups, tabs, panes, compares, activeSpaceId, focusedPaneId: atab?.activePaneId ?? null });
   return true;
 }
 
@@ -1142,17 +1203,17 @@ function wireEvents() {
   // times a second while agents work (state, activity, tokens), and only their id, folder and
   // agent are saved, so only those are compared. (This used to serialize every tab's layout
   // tree on each of those changes.)
-  let prev: { spaces?: unknown; groups?: unknown; tabs?: unknown; active?: string; panes?: unknown; paneSig?: string } = {};
+  let prev: { spaces?: unknown; groups?: unknown; compares?: unknown; tabs?: unknown; active?: string; panes?: unknown; paneSig?: string } = {};
   useStoreSubscribe(() => {
     const s = get();
-    let changed = s.spaces !== prev.spaces || s.groups !== prev.groups || s.tabs !== prev.tabs || s.activeSpaceId !== prev.active;
+    let changed = s.spaces !== prev.spaces || s.groups !== prev.groups || s.compares !== prev.compares || s.tabs !== prev.tabs || s.activeSpaceId !== prev.active;
     if (s.panes !== prev.panes) {
       let sig = "";
       for (const id in s.panes) { const p = s.panes[id]; sig += `${id}\u0001${p.cwd}\u0001${p.agentId ?? ""}\u0002`; }
       if (sig !== prev.paneSig) changed = true;
       prev.paneSig = sig;
     }
-    prev = { ...prev, spaces: s.spaces, groups: s.groups, tabs: s.tabs, active: s.activeSpaceId, panes: s.panes };
+    prev = { ...prev, spaces: s.spaces, groups: s.groups, compares: s.compares, tabs: s.tabs, active: s.activeSpaceId, panes: s.panes };
     if (changed) saveSessionSoon();
     updateWindowTitle();
   });

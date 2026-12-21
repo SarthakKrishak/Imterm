@@ -6,29 +6,18 @@ import * as reg from "@/terminal/registry";
 import { elapsed } from "@/lib/util";
 import type { ChangedFile, Checkpoint } from "@/types";
 import { Button, EmptyState, IconButton, Segmented } from "@/ui/primitives";
+import { useShallow } from "zustand/react/shallow";
+import { DiffView, NotesBar } from "@/features/review/DiffView";
+import { CompareTab } from "@/features/compare/CompareTab";
+import { scopeOf } from "@/lib/review";
+import { CommitBox, GitHubStrip } from "./GitHubStrip";
 
 const STATUS_LABEL: Record<string, string> = { M: "Modified", A: "Added", D: "Deleted", R: "Renamed", "??": "Untracked", U: "Conflict", C: "Copied" };
-/** Rendering is capped: it's one element per line, and a generated file can be 50k lines. */
-const MAX_DIFF_LINES = 3000;
 
 export function ChangesPanel() {
   const open = useStore((s) => s.ui.changes);
   if (!open) return null;
   return <ChangesInner />;
-}
-
-function diffLines(diff: string): string[] {
-  const lines = diff.split("\n");
-  if (lines.length <= MAX_DIFF_LINES) return lines;
-  return [...lines.slice(0, MAX_DIFF_LINES), `… ${lines.length - MAX_DIFF_LINES} more lines. Use “Copy diff” or open the file to see the rest.`];
-}
-
-function lineClass(l: string) {
-  if (l.startsWith("+++") || l.startsWith("---") || l.startsWith("diff ") || l.startsWith("index ")) return "dl-meta";
-  if (l.startsWith("+")) return "dl-add";
-  if (l.startsWith("-")) return "dl-del";
-  if (l.startsWith("@@")) return "dl-hunk";
-  return "dl";
 }
 
 function ChangesInner() {
@@ -43,7 +32,10 @@ function ChangesInner() {
   const [secrets, setSecrets] = useState<{ file: string; line: number; preview: string }[]>([]);
   const [diff, setDiff] = useState("");
   const [spinning, setSpinning] = useState(false);
-  const [tab, setTab] = useState<"changes" | "checkpoints">("changes");
+  const tab = useStore((s) => s.ui.changesTab);
+  const setTab = (changesTab: typeof tab) => setUi({ changesTab });
+  const isRepo = useStore((s) => !!s.git[s.activeSpaceId]?.isRepo);
+  const agentPanes = useStore(useShallow((s) => Object.values(s.panes).filter((p) => p.agentId && p.spaceId === s.activeSpaceId)));
 
   const last = useRef("");
   const inFlight = useRef(false);
@@ -73,7 +65,7 @@ function ChangesInner() {
     last.current = "";
     load();
     // Polls only while Termium is in front; coming back refreshes on the next tick.
-    const t = setInterval(() => { if (get().windowFocused) load(); }, 3000);
+    const t = setInterval(() => { if (get().windowFocused && get().ui.changesTab === "changes") load(); }, 3000);
     return () => clearInterval(t);
   }, [load]);
 
@@ -107,7 +99,7 @@ function ChangesInner() {
     <aside className="panel wide anim-panel" aria-label="Changes">
       <div className="panel-head">
         <div className="ph-titles">
-          <div className="panel-title">{tab === "changes" ? "Changes" : "Checkpoints"}</div>
+          <div className="panel-title">{tab === "changes" ? "Changes" : tab === "checkpoints" ? "Checkpoints" : "Compare agents"}</div>
           <div className="panel-sub">
             {space.name}
             {branch && <span className="branch"><GitBranch size={11} />{branch}</span>}
@@ -117,19 +109,22 @@ function ChangesInner() {
         <IconButton size="sm" tip="Close|Esc" onClick={() => setUi({ changes: false })}><X size={15} /></IconButton>
       </div>
       <div className="panel-toolbar">
-        <Segmented<"changes" | "checkpoints">
+        <Segmented<"changes" | "checkpoints" | "compare">
           value={tab}
           onChange={setTab}
-          options={[{ value: "changes", label: "Changes", count: files?.length }, { value: "checkpoints", label: "Checkpoints" }]}
+          options={[{ value: "changes", label: "Changes", count: files?.length }, { value: "checkpoints", label: "Checkpoints" }, { value: "compare", label: "Compare" }]}
         />
       </div>
 
-      {tab === "checkpoints" ? (
+      {tab === "compare" ? (
+        <CompareTab spaceId={space.id} isRepo={isRepo} />
+      ) : tab === "checkpoints" ? (
         notRepo
           ? <EmptyState icon={<GitBranch size={18} />} title="Not a git repository">Checkpoints need a git repo. Open one as a space to use them.</EmptyState>
           : <Checkpoints path={space.path} />
       ) : (
         <>
+          {!notRepo && <GitHubStrip path={space.path} spaceId={space.id} branch={branch ?? undefined} />}
           {secrets.length > 0 && (
             <div className="secret-warn" role="alert">
               <ShieldAlert size={16} />
@@ -150,6 +145,7 @@ function ChangesInner() {
               {(totals.a > 0 || totals.r > 0) && <><span className="add">+{totals.a}</span><span className="del">−{totals.r}</span></>}
             </div>
           )}
+          {files && files.length > 0 && !sel && <CommitBox path={space.path} spaceId={space.id} onDone={() => void load()} />}
           <div className={`changes-list ${sel ? "compact" : ""}`}>
             {files === null && <div className="skeleton-rows">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" />)}</div>}
             {error && (
@@ -187,11 +183,10 @@ function ChangesInner() {
                 <IconButton size="xs" tip="Copy diff" onClick={() => diff && api.clipboardWrite(diff).then(() => toast("Diff copied — Paste it into an agent to discuss the change", "success"))}><Copy size={14} /></IconButton>
                 <IconButton size="xs" tip="Close diff" onClick={() => setSel(null)}><X size={14} /></IconButton>
               </div>
-              <pre className="diff-body">
-                {diffLines(diff).map((l, i) => <div key={i} className={lineClass(l)}>{l || " "}</div>)}
-              </pre>
+              <DiffView diff={diff} file={sel} scope={scopeOf(space.path)} />
             </div>
           )}
+          <NotesBar scope={scopeOf(space.path)} targets={agentPanes} />
         </>
       )}
     </aside>

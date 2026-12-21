@@ -135,8 +135,28 @@ function sniffAgentFromScreen(p: PaneInfo) {
 }
 
 /** The shell drew its prompt again: an agent started by hand in this pane has exited. */
+// When each pane's shell last drew its prompt (OSC 133;A). In a pane started as an agent, the
+// shell only gets to its prompt once the agent has exited.
+const promptAt = new Map<string, number>();
+
+/** The shell drew its prompt in this pane at or after `since` (ms). */
+export function shellPromptSince(paneId: string, since: number): boolean {
+  return (promptAt.get(paneId) ?? 0) >= since;
+}
+
+/**
+ * The line the cursor is on looks like a shell prompt (PowerShell, bash, zsh, cmd). For shells
+ * that don't report their prompt, such as a login shell inside WSL.
+ */
+export function looksLikeShellPrompt(tail: string[]): boolean {
+  const line = [...tail].reverse().find((l) => l.trim())?.trimEnd() ?? "";
+  return /^PS [^>]*>$/.test(line) || /^[A-Z]:\\[^>]*>$/.test(line) || /^[\w.-]+@[\w.-]+[^$#%]*[$#%]$/.test(line) || /^[~/][^$#%]*[$#%]$/.test(line);
+}
+
 export function reportPrompt(paneId: string, mark: string) {
   if (mark !== "A") return;
+  promptAt.set(paneId, Date.now());
+  if (promptAt.size > 500) promptAt.clear();
   const p = get().panes[paneId];
   if (!p || !p.agentId) return;
   if (p.launchedAgent) {

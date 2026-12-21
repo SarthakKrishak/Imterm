@@ -1,6 +1,6 @@
 import { createWriteQueue } from "./writeQueue";
 import { Channel, invoke } from "@tauri-apps/api/core";
-import type { ChangedFile, Checkpoint, CustomAgent, FoundSkill, GitInfo, InstalledSkill, KeyStatus, MenuStatus, OllamaStatus, OpenRequest, OrModel, Profiles, RemoteStatus, SkillPreview, Team, TeamLogChunk, Usage } from "@/types";
+import type { ChangedFile, Checkpoint, CompareResult, CustomAgent, PullRequest, SavedAccount, FoundSkill, GitInfo, InstalledSkill, KeyStatus, MenuStatus, OllamaStatus, OpenRequest, OrModel, PlanProvider, PlanUsage, Profiles, RemoteStatus, SkillPreview, Team, TeamLogChunk, Usage } from "@/types";
 
 export interface SpawnRequest {
   profileId: string;
@@ -37,6 +37,24 @@ export const api = {
   gitChanges: (path: string) => invoke<ChangedFile[]>("git_changes", { path }),
   gitDiff: (path: string, file: string, untracked: boolean) => invoke<string>("git_diff", { path, file, untracked }),
   worktreeAdd: (repo: string, branch: string) => invoke<string>("git_worktree_add", { repo, branch }),
+  compareHead: (path: string) => invoke<{ root: string; sha: string; branch: string | null; dirty: boolean }>("compare_head", { path }),
+  compareResult: (dir: string, base: string) => invoke<CompareResult>("compare_result", { dir, base }),
+  compareFileDiff: (dir: string, base: string, file: string) => invoke<string>("compare_file_diff", { dir, base, file }),
+  compareApply: (repo: string, dir: string, base: string, label: string) =>
+    invoke<{ files: number; conflicts: string[]; checkpoint: string | null }>("compare_apply", { repo, dir, base, label }),
+  compareRemove: (repo: string, dir: string, branch: string) => invoke<void>("compare_remove", { repo, dir, branch }),
+  previewOpen: (url: string) => invoke<void>("preview_open", { url }),
+  accountsList: (provider: PlanProvider) => invoke<SavedAccount[]>("accounts_list", { provider }),
+  accountSave: (provider: PlanProvider, label: string) => invoke<SavedAccount>("account_save", { provider, label }),
+  accountSwitch: (provider: PlanProvider, id: string) => invoke<void>("account_switch", { provider, id }),
+  accountRemove: (provider: PlanProvider, id: string) => invoke<void>("account_remove", { provider, id }),
+  accountRename: (provider: PlanProvider, id: string, label: string) => invoke<void>("account_rename", { provider, id, label }),
+  ghStatus: (path: string) => invoke<{ installed: boolean; signedIn: boolean; githubRemote: boolean }>("gh_status", { path }),
+  ghPr: (path: string) => invoke<PullRequest | null>("gh_pr", { path }),
+  ghPrCreate: (path: string, title: string, body: string, draft: boolean) => invoke<string>("gh_pr_create", { path, title, body, draft }),
+  ghFailingChecks: (path: string) => invoke<string>("gh_failing_checks", { path }),
+  ghReviewComments: (path: string) => invoke<string>("gh_review_comments", { path }),
+  gitCommitAll: (path: string, message: string) => invoke<string>("git_commit_all", { path, message }),
   openFolder: (path: string) => invoke<void>("open_folder", { path }),
   openInEditor: (editor: string | undefined, file: string, line?: number, col?: number) =>
     invoke<void>("open_in_editor", { editor: editor || null, file, line: line ?? null, col: col ?? null }),
@@ -49,6 +67,7 @@ export const api = {
   explorerStatus: () => invoke<MenuStatus>("explorer_status"),
   agentUsage: (agent: string, cwd: string, sinceMs: number) =>
     invoke<{ tokens: number; output: number; planPercent: number | null; planResetsAt: number | null } | null>("agent_usage", { agent, cwd, sinceMs }),
+  planUsage: (provider: PlanProvider, force: boolean) => invoke<PlanUsage | null>("plan_usage", { provider, force }),
   agentTeam: (cwd: string, sinceMs: number) => invoke<Team | null>("agent_team", { cwd, sinceMs }),
   agentTeamLog: (cwd: string, session: string, agent: string, from: number) => invoke<TeamLogChunk>("agent_team_log", { cwd, session, agent, from }),
   skillsList: (project?: string) => invoke<InstalledSkill[]>("skills_list", { project: project ?? null }),

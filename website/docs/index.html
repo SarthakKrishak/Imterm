@@ -84,6 +84,7 @@
             <a href="#custom-agents">Custom agents</a>
             <a href="#openrouter">OpenRouter</a>
             <a href="#local-models">Local models</a>
+            <a href="#plan">Plan usage and accounts</a>
             <a href="#tokens">Tokens and usage limits</a>
             <a href="#collisions">Collision warnings</a>
             <a href="#teams">Agent teams</a>
@@ -92,14 +93,19 @@
             <a href="#spaces">Spaces</a>
             <a href="#splits">Tabs and splits</a>
             <a href="#shells">Shells</a>
+            <a href="#wsl">WSL projects</a>
             <a href="#terminal">The terminal</a>
             <a href="#code-view">Code view</a>
             <p class="side-h mono">Git</p>
             <a href="#changes">Changes panel</a>
+            <a href="#review-notes">Review notes</a>
+            <a href="#compare-agents">Compare agents</a>
+            <a href="#github">GitHub and CI</a>
             <a href="#checkpoints">Checkpoints</a>
             <a href="#worktrees">Worktrees</a>
             <a href="#secret-guard">Secret guard</a>
             <p class="side-h mono">Tools</p>
+            <a href="#preview">Preview and Pick element</a>
             <a href="#usage">Usage dashboard</a>
             <a href="#clipboard">Clipboard history</a>
             <a href="#explorer">File Explorer menu</a>
@@ -234,6 +240,7 @@
               <li>Press <kbd>Ctrl</kbd><kbd>Enter</kbd> to send it to both. Watch them in the <a href="#overview">Overview</a>, then compare their branches.</li>
             </ol>
           </div>
+          <p>For a race where each agent gets its own worktree and you apply the winner in one click, use <a href="#compare-agents">Compare agents</a>.</p>
           <p>In any agent prompt, <kbd>Shift</kbd><kbd>Enter</kbd> inserts a new line instead of sending.</p>
         </section>
 
@@ -275,6 +282,21 @@
             <li><b>Use for agents</b> picks the model; <b>Chat</b> opens <code>ollama run</code> with it.</li>
           </ul>
           <p>Then choose <em>New session → Run on → Local</em>. Coding agents need a large context window and a capable GPU; small models may struggle with tool calls. Ollama also appears as an agent of its own, which opens <code>ollama launch</code> to pick a tool and model there.</p>
+        </section>
+
+        <section id="plan">
+          <h2>Plan usage and accounts</h2>
+          <p>The ring at the bottom left of the status bar shows how much of your plan is left for the agent you're using: the focused pane's agent, or the one that was active last. It reads the same numbers as Claude Code's and Codex's own <code>/usage</code>, using the sign-in the agent already has, and sends it only to Anthropic or OpenAI. The ring turns amber below 25% and red below 10%.</p>
+          <p>Click it to see every limit (the current session and the week for Claude; the 5-hour and weekly limits for ChatGPT) with how much is used and when each resets. It checks once a minute while that agent works, every five minutes otherwise, and only while Termium is in front.</p>
+          <div class="example">
+            <div class="ex-t"><span>Example</span>Switch between a work and a personal Claude account</div>
+            <ol>
+              <li>Click the ring, then <em>Save current</em> under Accounts, and name it <em>Work</em>.</li>
+              <li>In Claude Code, run <code>/login</code> and sign in to your other account. Back in the menu, save it as <em>Personal</em>.</li>
+              <li>From now on, click an account to switch. New Claude Code sessions use it; running ones keep theirs until restarted.</li>
+            </ol>
+          </div>
+          <p>Saved accounts are encrypted for your Windows user (DPAPI) and kept on your PC. Before switching away, Termium refreshes its copy of the account in use, so a saved account never goes stale.</p>
         </section>
 
         <section id="tokens">
@@ -352,6 +374,12 @@
           <p>PowerShell panes are switched to UTF-8, so box drawing, spinners and non-English text show correctly instead of turning into <code>?</code>.</p>
         </section>
 
+        <section id="wsl">
+          <h2>WSL projects</h2>
+          <p>Open a folder that lives inside a WSL distro, such as <code>\\wsl.localhost\Ubuntu\home\you\acme-api</code>, as a space. Its terminals and agents run inside that distro, in that folder, with your own Linux login shell, so agents you installed there (with npm, nvm or a package manager) are found. When an agent exits you're left in that shell.</p>
+          <p>Git runs inside the distro too, so the branch, Changes, review notes, checkpoints and Compare all work. The Code view and the GitHub row aren't available in WSL spaces yet.</p>
+        </section>
+
         <section id="terminal">
           <h2>The terminal</h2>
           <dl class="defs">
@@ -386,6 +414,35 @@
             <li>Insert a file's path straight into the terminal.</li>
             <li>It works when the space is a subfolder of the repository too.</li>
           </ul>
+        </section>
+
+        <section id="review-notes">
+          <h2>Review notes</h2>
+          <p>In any diff, in Changes or in Compare, click a line number and write what should change. Press <kbd>Enter</kbd> to save the note (<kbd>Shift</kbd><kbd>Enter</kbd> for a new line); double-click a note to edit it. A bar at the bottom counts your notes; <em>Send to Claude Code</em> (or whichever agent runs there) sends them all as one message, each with its file, line and code.</p>
+        </section>
+
+        <section id="compare-agents">
+          <h2>Compare agents</h2>
+          <p>Give one task to two to five agents and keep the best result. Open it from <em>Changes → Compare</em>, the <em>New session</em> menu, or the command palette (<em>Compare agents on one prompt</em>).</p>
+          <ol class="steps-list">
+            <li>Write the prompt and pick the agents. Each gets its own worktree and branch, <code>compare/&lt;task&gt;/&lt;agent&gt;</code>, started from your last commit, in a group of spaces named after the task.</li>
+            <li>Each agent gets the prompt once it's ready. If it first asks whether to trust the new folder, answer it and the prompt follows.</li>
+            <li><em>Changes → Compare</em> lists each agent's files and line counts, commits included. Expand one to read its diffs and leave <a href="#review-notes">notes</a> for it.</li>
+            <li>Click <em>Apply</em> on the one you like. Termium takes a checkpoint, then puts its changes into your folder as uncommitted changes. Then <em>Remove the others</em> deletes their folders and branches.</li>
+          </ol>
+          <p>Uncommitted changes in your folder aren't part of what the agents start from. If your folder moved on while they worked, applying merges line by line and lists any conflicts to resolve.</p>
+        </section>
+
+        <section id="github">
+          <h2>GitHub and CI</h2>
+          <p>Install the <a href="https://cli.github.com" target="_blank" rel="noopener">GitHub CLI</a> and run <code>gh auth login</code> once. The Changes panel then shows the pull request for your branch: its title, review decision and checks. Termium keeps no GitHub token; <code>gh</code> holds your sign-in.</p>
+          <dl class="defs">
+            <dt>Fix checks</dt><dd>Sends the end of each failing GitHub Actions log to the agent in that space, with what to fix.</dd>
+            <dt>Address review</dt><dd>Sends the review comments, on lines and overall, to the agent.</dd>
+            <dt>Open pull request</dt><dd>Pushes your branch and opens a pull request with the title you give.</dd>
+            <dt>Commit all</dt><dd>Commits every change with your message; the ✦ button asks the agent to write the message and commit.</dd>
+          </dl>
+          <p>It refreshes once a minute while the Changes panel is open.</p>
         </section>
 
         <section id="checkpoints">
@@ -479,6 +536,13 @@ git restore --source=refs/termium/checkpoints/1765100000000 -- src/api/server.ts
         </section>
 
         <!-- Tools -->
+        <section id="preview">
+          <h2>Preview and Pick element</h2>
+          <p>Click <em>Preview</em> in the status bar. It suggests the local addresses your terminals in this space have printed (your dev server), or type one. Your app opens in its own window with a small bar: <em>Pick element</em>, Back and Reload.</p>
+          <p>Click <em>Pick element</em>, then any part of the page. Its selector, size, text, HTML and key styles, plus the component and source file when your dev build exposes them (React, Vue and Svelte), land in the prompt of the agent in that space. Nothing is sent: say what to change and press <kbd>Enter</kbd>.</p>
+          <p>The previewed page has no access to Termium; it can't run commands or read anything.</p>
+        </section>
+
         <section id="usage">
           <p class="doc-eyebrow mono">Tools</p>
           <h2>Usage dashboard</h2>

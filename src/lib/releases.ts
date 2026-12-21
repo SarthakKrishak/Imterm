@@ -13,6 +13,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.4.0",
+    date: "December 2026",
+    items: [
+      { title: "Compare agents on one task", text: "Give the same prompt to two to five agents at once. Each works in its own git worktree, so they can't get in each other's way. Changes → Compare shows what each one did; apply the best result to your folder, with a checkpoint first, and remove the rest in a click." },
+      { title: "Leave notes on the lines an agent changed", text: "Click a line number in any diff, in Changes or Compare, and write what should change. Send all your notes to the agent as one message, with the file, line and code each one is about." },
+      { title: "Pull requests and CI checks", text: "With the GitHub CLI signed in, the Changes panel shows your branch's pull request, its review and its checks. Fix checks sends the failing CI log to your agent, Address review sends the reviewers' comments, and Open pull request pushes and opens one." },
+      { title: "Preview your app and pick an element", text: "Preview in the status bar opens your dev server in its own window. Click Pick element, then any part of the page: its selector, HTML, styles, and the component and source file when your dev build exposes them, land in your agent's prompt." },
+      { title: "See how much of your plan is left", text: "A ring in the status bar shows how much of your Claude or ChatGPT plan is left for the agent you're using, straight from the same numbers /usage shows. Click it for every limit and when each one resets." },
+      { title: "Switch accounts in a click", text: "Save your Claude Code and Codex sign-ins in the plan menu and switch between them with one click. They're encrypted for your Windows account and never leave your PC." },
+      { title: "Agents inside WSL", text: "Open a folder that lives in a WSL distro and its terminals and agents run inside that distro, with your Linux shell and the agents installed there. Git, Changes, checkpoints and Compare work there too." },
+      { title: "Commit from the Changes panel", text: "Write a message and commit everything, or let the agent in that space write the message and commit for you." },
+      { title: "Fix: prompts send in Codex", text: "Prompts sent from the composer, and the new review and CI buttons, now reach Codex as a sent message instead of sitting in its input box." },
+    ],
+  },
+  {
     version: "0.3.0",
     date: "December 2026",
     items: [

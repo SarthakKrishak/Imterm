@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, FolderPlus, GitBranch } from "lucide-react";
+import { ChevronDown, FolderPlus, GitBranch, GitCompareArrows } from "lucide-react";
 import { useStore, setUi, activeSpace } from "@/state/store";
 import * as A from "@/state/actions";
 import { api } from "@/lib/api";
@@ -69,6 +69,12 @@ function LauncherInner({ x, y }: { x: number; y: number }) {
       key: `s:${sh.id}`, section: "Shells", run: () => A.openPane({ profileId: sh.id, where: "tab" }),
       render: () => (<><ShellGlyph kind={sh.kind} name={sh.name} size={18} /><span className="mi-main"><span className="mi-title">{sh.name}</span></span>{i === 0 && <span className="mi-trail"><Kbd keys="Ctrl+Shift+T" /></span>}</>),
     }));
+    if (isRepo && installed.length >= 2) {
+      list.push({
+        key: "compare", section: "", run: () => setUi({ launcher: null, compareStart: useStore.getState().activeSpaceId }),
+        render: () => (<><GitCompareArrows size={17} /><span className="mi-main"><span className="mi-title">Compare agents on one prompt…</span><span className="mi-sub">Each in its own worktree; keep the best result</span></span></>),
+      });
+    }
     list.push({
       key: "folder", section: "", run: () => { setUi({ launcher: null }); A.addSpaceFromDialog(); },
       render: () => (<><FolderPlus size={17} /><span className="mi-main"><span className="mi-title">Open folder as space…</span></span><span className="mi-trail"><Kbd keys="Ctrl+Shift+O" /></span></>),

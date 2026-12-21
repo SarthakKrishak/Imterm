@@ -522,8 +522,11 @@ export class Demo {
     // Status bar
     const working = s.agents.filter((a) => a.space === "acme-web" && a.status === "working").length;
     this.put("sbar", this.el.sbar,
-      `<span>${LUCIDE.branch}main</span><span data-changes>${LUCIDE.file}${s.changes ? `${s.changes} changes` : "No changes"}</span><span>${PWSH.replace("<svg", '<svg style="stroke:none"')}PowerShell 7</span>` +
-      `<span class="r">${working ? `${working} agent${working > 1 ? "s" : ""} working` : "All agents idle"}</span><span class="sb-usage ${s.usageHot ? "hot" : ""}" data-usage>${LUCIDE.gauge}Usage</span>`);
+      `<span>${LUCIDE.branch}main</span><span data-changes>${LUCIDE.file}${s.changes ? `${s.changes} changes` : "No changes"}</span>` +
+      // The plan meter: how much of the Claude plan is left, as a ring around its logo.
+      `<span class="sb-plan"><span class="sb-ring"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" class="t"/><circle cx="8" cy="8" r="6.5" class="f" pathLength="100" style="stroke-dasharray:${Math.max(20, 72 - working * 6)} 100"/></svg><img src="/brands/agent-claude.svg" alt=""/></span>${Math.max(20, 72 - working * 6)}% left</span>` +
+      `<span>${PWSH.replace("<svg", '<svg style="stroke:none"')}PowerShell 7</span>` +
+      `<span class="r">${working ? `${working} agent${working > 1 ? "s" : ""} working` : "All agents idle"}</span><span class="sb-prev">Preview</span><span class="sb-usage ${s.usageHot ? "hot" : ""}" data-usage>${LUCIDE.gauge}Usage</span>`);
     // Layers, keyed
     this.keyed(this.el.ov, "layer", s.layers.map((l) => ({ id: l.key, cls: l.cls, html: l.html, style: l.style })));
     this.keyed(this.el.toasts, "toast", s.toasts.map((t) => ({ id: t.id, cls: "toast", html: t.html })));

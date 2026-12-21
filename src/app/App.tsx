@@ -14,6 +14,8 @@ import { ModelPicker } from "@/features/models/ModelPicker";
 import { Onboarding } from "@/features/onboarding/Onboarding";
 import { SettingsModal } from "@/features/settings/SettingsModal";
 import { Launcher } from "@/features/launcher/Launcher";
+import { CompareStart } from "@/features/compare/CompareStart";
+import { startPreviewListener } from "@/lib/preview";
 import { Palette } from "@/features/palette/Palette";
 import { ContextMenu, PromptDialog, Toasts } from "@/features/feedback/Feedback";
 import { StatusBar } from "@/features/statusbar/StatusBar";
@@ -32,6 +34,9 @@ export function App() {
   const focused = useStore((s) => s.windowFocused);
   const code = useStore((s) => s.ui.code);
   const skills = useStore((s) => s.ui.skills);
+
+  // Picks from the preview window arrive as events, whether or not the status bar is shown.
+  useEffect(() => startPreviewListener(), []);
 
   // Shortcuts when focus isn't inside a terminal (xterm routes its own keys via the registry).
   useEffect(() => {
@@ -82,6 +87,7 @@ export function App() {
       <DiagnosticsPopup />
       <WhatsNew />
       <Launcher />
+      <CompareStart />
       <Palette />
       <ClipPicker />
       <SettingsModal />

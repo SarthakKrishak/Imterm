@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { ClipItem, GitInfo, PaneInfo, Profiles, RemoteStatus, Settings, Snippet, Space, SpaceGroup, Tab } from "@/types";
+import type { ClipItem, CompareRun, GitInfo, PaneInfo, Profiles, RemoteStatus, Settings, Snippet, Space, SpaceGroup, Tab } from "@/types";
 
 export const DEFAULT_SETTINGS: Settings = {
   fontFamily: '"JetBrains Mono Variable", "JetBrains Mono", "Cascadia Code", Consolas, "Segoe UI Symbol", "Segoe UI Emoji", monospace',
@@ -81,6 +81,10 @@ export interface UiState {
   settings: boolean;
   settingsSection?: string;
   changes: boolean;
+  /** Which tab the Changes panel shows. */
+  changesTab: "changes" | "checkpoints" | "compare";
+  /** The Compare agents dialog, for this space. */
+  compareStart: string | null;
   inbox: boolean;
   search: string | null; // paneId with open search bar
   prompt: PromptRequest | null;
@@ -123,6 +127,8 @@ export interface AppState {
   git: Record<string, GitInfo>;
   clips: ClipItem[];
   snippets: Snippet[];
+  /** Compare-agents runs (src/features/compare), saved with the session. */
+  compares: CompareRun[];
   /** Remote access from phones (lib/remote.ts); null until first asked. */
   remote: RemoteStatus | null;
   ui: UiState;
@@ -144,6 +150,7 @@ export const useStore = create<AppState>()(() => ({
   git: {},
   clips: [],
   snippets: [],
+  compares: [],
   remote: null,
   ui: {
     sidebar: true,
@@ -151,6 +158,8 @@ export const useStore = create<AppState>()(() => ({
     palette: false,
     settings: false,
     changes: false,
+    changesTab: "changes",
+    compareStart: null,
     inbox: false,
     search: null,
     prompt: null,

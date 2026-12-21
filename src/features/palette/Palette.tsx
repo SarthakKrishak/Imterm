@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { CornerDownLeft, GitBranch, Lightbulb, MessageSquare, RefreshCw, Search, SquareTerminal, Stethoscope, TextCursorInput } from "lucide-react";
+import { detectUrls, lastPreviewUrl, openPreview } from "@/lib/preview";
+import { CornerDownLeft, GitBranch, GitCompareArrows, Globe, Lightbulb, MessageSquare, RefreshCw, Search, SquareTerminal, Stethoscope, TextCursorInput } from "lucide-react";
 import { sendFeedback } from "@/lib/feedback";
-import { useStore, setUi, get, agentName } from "@/state/store";
+import { useStore, setUi, get, agentName, toast } from "@/state/store";
 import * as A from "@/state/actions";
 import { BINDINGS, keyFor } from "@/app/keys";
 import * as reg from "@/terminal/registry";
@@ -40,6 +41,17 @@ function buildCommands(): Cmd[] {
   }
   for (const a of s.profiles.agents.filter((x) => x.installed)) {
     list.push({ id: `wt:${a.id}`, group: "Start", label: `New ${a.name} in a git worktree…`, icon: <GitBranch size={16} />, run: () => A.newWorktreeAgent(a.id) });
+  }
+  list.push({
+    id: "preview", group: "Start", label: "Preview your app (pick elements for the agent)", icon: <Globe size={16} />,
+    run: () => {
+      const url = detectUrls(s.activeSpaceId)[0] ?? lastPreviewUrl();
+      if (url) void openPreview(url, s.activeSpaceId);
+      else toast("No address to preview yet — Start your dev server, or use Preview in the status bar to type one.", "info");
+    },
+  });
+  if (s.git[s.activeSpaceId]?.isRepo) {
+    list.push({ id: "compare", group: "Start", label: "Compare agents on one prompt…", detail: "Each in its own git worktree", icon: <GitCompareArrows size={16} />, run: () => setUi({ compareStart: s.activeSpaceId }) });
   }
   for (const sp of s.spaces) list.push({ id: `space:${sp.id}`, group: "Spaces", label: sp.name, detail: sp.path, icon: <SpaceDot color={sp.color} size={9} />, run: () => A.selectSpace(sp.id) });
   const seen = new Set<string>();

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Termium: the terminal for coding agents</title>
-    <meta name="description" content="Termium is a free Windows terminal for coding agents, with a built-in code editor. Run Claude Code, Codex, Gemini CLI, Pi and 14 more side by side, on their own accounts, OpenRouter or local Ollama models. See which one needs you, watch their edits live, and rewind anything they break." />
+    <meta name="description" content="Termium is a free Windows terminal for coding agents, with a built-in code editor. Run Claude Code, Codex, Gemini CLI, Pi and 14 more side by side, on their own accounts, OpenRouter or local Ollama models. Give them one task and keep the best result, see which one needs you and how much of your plan is left, and rewind anything they break." />
     <meta name="theme-color" content="#0d0d0d" />
     <meta property="og:image" content="https://termium.imaginum.in/og-image.png" />
     <meta property="og:image:width" content="1200" />
@@ -43,6 +43,7 @@
           <span class="brand-name">Termium</span>
         </a>
         <nav class="nav-links" aria-label="Sections">
+          <a href="#new">What's new</a>
           <a href="#start">Get started</a>
           <a href="#features">Features</a>
           <a href="#compare">Compare</a>
@@ -71,7 +72,7 @@
             <svg class="k-ar" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13c4-1 9-1 15-1M14 7c2 2 4 3.5 5 5-1.5 1.5-3 3-5 5" /></svg>
           </a>
           <h1>The terminal for<br /><span class="h1-em sketch-u" data-underline>coding agents.</span></h1>
-          <p class="lede">Run Claude&nbsp;Code, Codex, Gemini&nbsp;CLI, Pi and 14 more agents side by side. Termium shows which one needs you, opens the code they write in a built-in editor as they write it, and saves a checkpoint before any of them touch your files.</p>
+          <p class="lede">Run Claude&nbsp;Code, Codex, Gemini&nbsp;CLI and 15 more agents side by side, or give them all the same task and keep the best result. Termium shows which one needs you, how much of your plan is left, and every line they change, and saves a checkpoint before any of them touch your files.</p>
           <div class="cta">
             <span class="hand-note hero-note" data-arrow>free, no sign-up</span>
             <a class="btn btn-primary btn-lg" data-download="windows" href="/api/download/">
@@ -89,7 +90,9 @@
             <li>No account</li>
             <li>No admin rights</li>
             <li>18 agents + local models</li>
-            <li>Built-in code editor</li>
+            <li>Compare agents</li>
+            <li>Plan usage</li>
+            <li>WSL</li>
             <li>Built in Rust</li>
           </ul>
         </div>
@@ -107,6 +110,139 @@
           <div class="caption" aria-live="polite">
             <p class="cap-title"></p>
             <p class="cap-text"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- New in this release: the newest features, each with a small picture of the real UI. -->
+      <section class="band new-band" id="new">
+        <div class="frame">
+          <div class="sec-head center rv">
+            <p class="eyebrow mono"><span class="eb-n eb-new">NEW</span>In version %TERMIUM_VERSION_SHORT%</p>
+            <h2>Let them compete. <span class="sketch-u" data-underline>Keep the best.</span></h2>
+            <p class="sec-sub">Give one task to several agents and compare what they did, leave notes on their lines, send CI failures back, point at your running app, and always know how much of your plan is left.</p>
+          </div>
+
+          <div class="bento new-bento">
+            <article class="tile t-wide rv">
+              <div class="viz viz-cmp" aria-hidden="true">
+                <div class="cmp-prompt mono"><span class="c-acc">›</span> Add a dark mode toggle to the settings page</div>
+                <div class="cmp-cols">
+                  <div class="cmp-col best">
+                    <div class="cc-h"><img src="/brands/agent-claude.svg" alt="" />Claude Code<span class="cc-applied">applied</span></div>
+                    <div class="cc-n mono"><span>4 files</span><b class="a">+86</b><b class="d">−12</b></div>
+                    <div class="cc-f mono"><i class="M">M</i>settings.tsx<i class="N">N</i>theme.ts</div>
+                  </div>
+                  <div class="cmp-col">
+                    <div class="cc-h"><img src="/brands/agent-codex.svg" alt="" />Codex<span class="cc-btn">Apply</span></div>
+                    <div class="cc-n mono"><span>3 files</span><b class="a">+61</b><b class="d">−9</b></div>
+                    <div class="cc-f mono"><i class="M">M</i>settings.tsx<i class="M">M</i>app.css</div>
+                  </div>
+                  <div class="cmp-col">
+                    <div class="cc-h"><img src="/brands/agent-gemini.svg" alt="" />Gemini CLI<span class="cc-work"></span></div>
+                    <div class="cc-n mono"><span>Working…</span></div>
+                    <div class="cc-f mono"><i class="M">M</i>settings.tsx</div>
+                  </div>
+                </div>
+              </div>
+              <div class="tx">
+                <h3>Compare agents on one task.</h3>
+                <p>One prompt goes to two to five agents, each in its own git worktree from the same commit. See every file each one changed, apply the result you like to your folder (a checkpoint is taken first), and remove the rest in a click.</p>
+              </div>
+            </article>
+
+            <article class="tile rv">
+              <div class="viz viz-plan" aria-hidden="true">
+                <div class="pl-ring">
+                  <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" class="tr" /><circle cx="32" cy="32" r="27" class="fl" pathLength="100" style="stroke-dasharray: 62 100" /></svg>
+                  <img src="/brands/agent-claude.svg" alt="" />
+                </div>
+                <div class="pl-left"><b>62%</b> left</div>
+                <div class="pl-rows mono">
+                  <div class="pl-r"><span>Current session</span><span>38% used</span><i style="--w: 38%"></i><small>resets in 2h 14m</small></div>
+                  <div class="pl-r"><span>This week</span><span>21% used</span><i style="--w: 21%"></i><small>resets Sun 9:30 PM</small></div>
+                </div>
+              </div>
+              <div class="tx">
+                <h3>Know how much plan is left.</h3>
+                <p>A ring in the status bar shows how much of your Claude or ChatGPT plan is left, from the same numbers <code>/usage</code> shows. Save accounts and switch between them in one click.</p>
+              </div>
+            </article>
+
+            <article class="tile rv">
+              <div class="viz viz-note mono" aria-hidden="true">
+                <div class="nl add"><span class="no">41</span>+  const limit = 100;</div>
+                <div class="nl add"><span class="no">42</span>+  const window = 60_000;</div>
+                <div class="nbub"><span class="nbar"></span>Read these from config, not constants.</div>
+                <div class="nl"><span class="no">43</span>   return rateLimit(limit, window);</div>
+                <div class="nsend"><span>2 notes</span><span class="nbtn"><img src="/brands/agent-claude.svg" alt="" />Send to Claude Code</span></div>
+              </div>
+              <div class="tx">
+                <h3>Notes on the lines they changed.</h3>
+                <p>Click a line number in any diff and say what should change. Your notes go to the agent as one message, each with its file, line and code.</p>
+              </div>
+            </article>
+
+            <article class="tile t-wide rv">
+              <div class="viz viz-pr" aria-hidden="true">
+                <div class="pr-card">
+                  <div class="pr-h"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5" /><circle cx="6" cy="18" r="2.5" /><circle cx="18" cy="18" r="2.5" /><path d="M6 8.5v7M18 15.5V9a3 3 0 0 0-3-3h-4M13 3.5 10.5 6 13 8.5" /></svg><span class="mono pr-n">#128</span>Add rate limiting to the public API</div>
+                  <div class="pr-s">
+                    <span class="pr-b bad">Changes requested</span>
+                    <span class="pr-c ok mono">✓ 5</span><span class="pr-c bad mono">✗ 1</span><span class="pr-c wait mono">● 1</span>
+                    <span class="pr-fill"></span>
+                    <span class="pr-btn">Fix checks</span><span class="pr-btn">Address review</span>
+                  </div>
+                </div>
+                <div class="pr-log mono"><span class="dim">→ Claude Code</span>  These CI checks are failing on #128: <span class="del">test / unit</span>
+<span class="dim">  FAIL src/api/limit.test.ts › returns 429 after 100 requests</span></div>
+              </div>
+              <div class="tx">
+                <h3>Pull requests and CI, sent to the agent.</h3>
+                <p>With the GitHub CLI signed in, Changes shows your branch's pull request, its review and its checks. One click sends the failing CI log, or the reviewers' comments, to your agent. Open a pull request without leaving Termium, and commit from the same panel.</p>
+              </div>
+            </article>
+
+            <article class="tile t-wide rv">
+              <div class="viz viz-pick" aria-hidden="true">
+                <div class="pk-win">
+                  <div class="pk-bar"><i></i><i></i><i></i><span class="mono">localhost:5173/settings</span></div>
+                  <div class="pk-page">
+                    <div class="pk-h"></div>
+                    <div class="pk-line"></div><div class="pk-line s"></div>
+                    <div class="pk-btn-wrap"><span class="pk-tag mono">button.save-btn  120×36</span><span class="pk-btn">Save changes</span></div>
+                    <span class="pk-tool">◎ Click an element… (Esc)</span>
+                  </div>
+                </div>
+                <div class="pk-out mono">
+                  <div class="po-h"><img src="/brands/agent-claude.svg" alt="" />Claude Code's prompt</div>
+                  <div>[Element from the preview of localhost:5173/settings]</div>
+                  <div><span class="dim">Component:</span> SaveButton (src/settings/SaveButton.tsx:12)</div>
+                  <div><span class="dim">Selector:</span> main &gt; form &gt; button.save-btn</div>
+                  <div><span class="dim">Computed styles:</span> padding: 8px 14px; border-radius: 6px…</div>
+                  <div class="po-ask">Change this element: <span class="caret"></span></div>
+                </div>
+              </div>
+              <div class="tx">
+                <h3>Point at your running app.</h3>
+                <p>Preview opens your dev server in its own window. Pick any element and its selector, HTML, styles, and the component and source file when your dev build exposes them, land in your agent's prompt. Say what to change, press Enter.</p>
+              </div>
+            </article>
+
+            <article class="tile rv">
+              <div class="viz viz-inst viz-wsl mono" aria-hidden="true">
+                <div class="term"><span class="ok">you@laptop</span>:<span class="hi">~/acme-api</span>$ claude
+<span class="hi">✻ Welcome to Claude Code</span>
+<span class="dim">  cwd: /home/you/acme-api</span>
+› Upgrade to Postgres 17
+<span class="ok">● Update(db/migrate.sql)</span></div>
+                <div class="wsl-tag"><img src="/brands/shell-ubuntu.svg" alt="" />Ubuntu · main · 3 changed</div>
+              </div>
+              <div class="tx">
+                <h3>Agents inside WSL.</h3>
+                <p>Open a folder that lives in a WSL distro and its terminals and agents run in that distro, with your Linux shell. Git, Changes, checkpoints and Compare work there too.</p>
+              </div>
+            </article>
           </div>
         </div>
       </section>
@@ -400,6 +536,11 @@
             <li><span class="mono k">TOK</span>Tokens per agent, read from Claude Code and Codex's own logs</li>
             <li><span class="mono k">↻</span>Continues Codex by itself when its usage limit resets</li>
             <li><span class="mono k">▮</span>The taskbar button shows when an agent works or needs you</li>
+            <li><span class="mono k">⇄</span>Compare agents on one task, each in its own worktree</li>
+            <li><span class="mono k">PR</span>Pull requests, reviews and CI checks in the Changes panel</li>
+            <li><span class="mono k">◎</span>Preview your app and pick elements for the agent</li>
+            <li><span class="mono k">%</span>How much plan is left, and one-click account switching</li>
+            <li><span class="mono k">WSL</span>Agents and git inside WSL distros</li>
             <li><span class="mono k">↑</span>Updates in one click, whenever it suits you</li>
           </ul>
         </div>
@@ -429,6 +570,11 @@
                 <tr><td>Review every change as it lands</td><td class="us"><span class="y">Changes panel with diffs</span></td><td><span class="n">No</span></td><td><span class="y">Source Control</span></td></tr>
                 <tr><td>Snapshot your code before each agent starts</td><td class="us"><span class="y">One-click restore, never on your branches</span></td><td><span class="n">No</span></td><td><span class="n">Not for agents in the terminal</span></td></tr>
                 <tr><td>Send one prompt to several agents</td><td class="us"><span class="y">Composer, with snippets</span></td><td><span class="p">Broadcast typing to panes</span></td><td><span class="n">No</span></td></tr>
+                <tr><td>Give one task to several agents and keep the best result</td><td class="us"><span class="y">Compare: a worktree each, apply one</span></td><td><span class="n">No</span></td><td><span class="n">No</span></td></tr>
+                <tr><td>Notes on changed lines, sent to the agent</td><td class="us"><span class="y">Click a line in any diff</span></td><td><span class="n">No</span></td><td><span class="p">Comments, but not to the agent</span></td></tr>
+                <tr><td>Failing CI and review comments, sent to the agent</td><td class="us"><span class="y">One click, through the GitHub CLI</span></td><td><span class="n">No</span></td><td><span class="p">With extensions</span></td></tr>
+                <tr><td>Point at an element in your running app</td><td class="us"><span class="y">Preview, then Pick element</span></td><td><span class="n">No</span></td><td><span class="n">No</span></td></tr>
+                <tr><td>How much of your Claude or ChatGPT plan is left</td><td class="us"><span class="y">Live in the status bar</span></td><td><span class="n">No</span></td><td><span class="n">No</span></td></tr>
                 <tr><td>Install agent CLIs in one click</td><td class="us"><span class="y">18 agents and Ollama</span></td><td><span class="n">No</span></td><td><span class="n">No</span></td></tr>
                 <tr><td>Switch an agent to OpenRouter or a local model</td><td class="us"><span class="y">Per session, no config files</span></td><td><span class="p">Set environment variables yourself</span></td><td><span class="p">Set environment variables yourself</span></td></tr>
                 <tr><td>Start an agent from File Explorer</td><td class="us"><span class="y">Right-click a folder → Open in Termium</span></td><td><span class="p">Opens a shell</span></td><td><span class="p">Opens the editor</span></td></tr>
@@ -510,6 +656,8 @@
             <li><span class="tick" aria-hidden="true"></span><div><strong>No account.</strong> Install it and start working. There is nothing to sign in to.</div></li>
             <li><span class="tick" aria-hidden="true"></span><div><strong>Keys in Windows Credential Manager.</strong> Never written to a settings file.</div></li>
             <li><span class="tick" aria-hidden="true"></span><div><strong>Passwords stay out of history.</strong> Clipboard history skips tokens, keys and anything a password manager marks private.</div></li>
+            <li><span class="tick" aria-hidden="true"></span><div><strong>Your sign-ins stay yours.</strong> Plan usage is read with the sign-in your agent already has, and sent only to Anthropic or OpenAI. Saved accounts are encrypted for your Windows user and never leave your PC.</div></li>
+            <li><span class="tick" aria-hidden="true"></span><div><strong>Previewed pages can't reach Termium.</strong> The preview window has no access to the app; a picked element only lands in your prompt, never sent until you press Enter.</div></li>
             <li><span class="tick" aria-hidden="true"></span><div><strong>Links can't run programs.</strong> Ctrl+Click opens URLs in your browser and files in your editor, never as executables.</div></li>
           </ul>
         </div>
@@ -542,7 +690,7 @@
             <a class="doc-card rv" href="/docs/#checkpoints">
               <svg class="dc-ic" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>
               <h3>Git and checkpoints</h3>
-              <p>The Changes panel, restoring a checkpoint, and agents in worktrees.</p>
+              <p>Changes and review notes, checkpoints, comparing agents, GitHub, and worktrees.</p>
               <span class="dc-go mono">Checkpoints →</span>
             </a>
             <a class="doc-card rv" href="/docs/#spaces">
@@ -608,6 +756,22 @@
               <p>Claude Code, Codex, Gemini CLI, Copilot CLI, Cursor Agent, OpenCode, Qwen Code, Antigravity, Pi, Amp, Droid, Kimi Code, Kiro CLI, Cline, Kilo Code, Auggie, Crush and Aider, plus Ollama for local models. Each is found if you have it and installed in one click if you don't. Any other command-line tool can be added as a custom agent.</p>
             </details>
             <details>
+              <summary>How does comparing agents work?</summary>
+              <p>Open Changes → Compare (or the launcher) and give one prompt to two to five agents. Each gets its own git worktree and branch, started from your last commit, so they never touch your folder or each other. The Compare tab shows what each one changed, with the diff of every file. Apply the one you like: Termium takes a checkpoint, then puts its changes into your folder as uncommitted changes for you to review and commit. Remove the others in one click.</p>
+            </details>
+            <details>
+              <summary>Can I see how much of my Claude or ChatGPT plan is left?</summary>
+              <p>Yes. The ring in the bottom-left of the status bar shows how much is left for the agent you're using, from the same numbers Claude Code's and Codex's own /usage show. Click it for each limit and when it resets. If you have more than one account, save them there and switch with one click.</p>
+            </details>
+            <details>
+              <summary>Does it work with WSL?</summary>
+              <p>Yes. Open a folder inside a WSL distro (\\wsl.localhost\Ubuntu\home\you\project) and its terminals and agents run inside that distro, with your Linux shell and the agents you installed there. Git, Changes, checkpoints and Compare run there too.</p>
+            </details>
+            <details>
+              <summary>Does it work with GitHub?</summary>
+              <p>Through the GitHub CLI. Install it and run <code>gh auth login</code> once; the Changes panel then shows your branch's pull request, its review and its checks, and sends failing CI logs or review comments to your agent in one click. Termium keeps no GitHub token of its own.</p>
+            </details>
+            <details>
               <summary>What if an agent breaks something?</summary>
               <p>In a git repository, Termium saves a checkpoint of your working tree before each agent starts. Restore it from the Changes panel: changed and deleted files come back, files created since are kept, and ignored files such as <code>.env</code> are never touched. Restoring saves a checkpoint first, so even a restore can be undone, and checkpoints never touch your branches, commits or staging area. The <a href="/docs/#checkpoints">docs</a> walk through it with examples.</p>
             </details>
@@ -625,7 +789,7 @@
             </details>
             <details>
               <summary>How do updates work?</summary>
-              <p>Termium checks for a new version in the background. When one is out, an Update button appears in the status bar; nothing installs until you click it. After the update, a short What's new shows what changed. Updates are signed, and Termium refuses any that aren't.</p>
+              <p>Termium checks for a new version in the background. When one is out, an Update button appears in the status bar; nothing installs until you click it. Your spaces, tabs and agents come back after the restart. After the update, a short What's new shows what changed. Updates are signed, and Termium refuses any that aren't.</p>
             </details>
             <details>
               <summary>When are macOS and Linux coming?</summary>

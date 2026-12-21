@@ -548,6 +548,18 @@ export function sendText(paneId: string, text: string) {
   if (e?.ptyId != null) api.write(e.ptyId, text).catch(() => {});
 }
 
+/**
+ * Paste a prompt into an agent and press Enter. Enter waits half a second: Codex treats an
+ * Enter that arrives right after a paste as part of the paste (a new line), not as "send".
+ */
+export function submit(paneId: string, text: string, onSent?: () => void) {
+  pasteText(paneId, text);
+  setTimeout(() => {
+    sendText(paneId, "\r");
+    onSent?.();
+  }, 500);
+}
+
 /** Paste with bracketed-paste semantics (xterm handles it). */
 export function pasteText(paneId: string, text: string) {
   const e = entries.get(paneId);
