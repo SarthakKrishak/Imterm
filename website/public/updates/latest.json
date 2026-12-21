@@ -1,11 +1,11 @@
 {
-    "version":  "0.4.0",
-    "notes":  "- Compare agents on one task\n- Leave notes on the lines an agent changed\n- Pull requests and CI checks\n- Preview your app and pick an element\n- See how much of your plan is left\n- Switch accounts in a click\n- Agents inside WSL\n- Commit from the Changes panel\n- Fix: prompts send in Codex",
-    "pub_date":  "2026-12-21T19:20:26Z",
+    "version":  "0.4.1",
+    "notes":  "- See what changed since the last commit\n- Undo your edits and the file is clean again\n- Edited files that went back",
+    "pub_date":  "2026-12-21T19:35:43Z",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRa2h5aU5EUTQ4RE5GeW1aMlF2cUdqcXZZbE1idU13MTFXVndkT2FyV096U1c2dGYwcHp3WHFsS1ZBRFVEdHdVUFpXR08yTWo5bktjaXU4Q1pDUTJhWjZ4YUtJNnJ1endZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODgwODI2CWZpbGU6VGVybWl1bV8wLjQuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC40LjAKeENMaHF5RkVVdUQ1TlU2Qmd0Z21IRjdaOGxtQ0FqYWVXcFZrMUpJNkd3OHRVVnVPejNYbEFUTkVKODJFVkFMRzdMNUhkRklBd1NXM09rbnlKbE8vQVE9PQo=",
-                                             "url":  "https://termium.imaginum.in/download/Termium_0.4.0_x64-setup.exe"
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRa2h5aU5EUTQ4RE9QNjVhSWZyYTNZK2ZtMTVkQU5TRXhsakhtS2pFa1lQS3hIWjRUQkVqaWxvSGJaSkw5QWhVNzdGekhTek5mUXMrZUlIRGQyY05Eb29NQU5VZ09mUEFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODgxNzQzCWZpbGU6VGVybWl1bV8wLjQuMV94NjQtc2V0dXAuZXhlCXZlcnNpb246MC40LjEKUmJNTGFHMGpuNXdsWVUrdDJrNUhNbE15SndkV3BJZjZxMk1tb1R3a0RBR0dIcGZpODA4ZGNZQTV4bU9sYUIrYzRXVExkVngwUm5tL2tGQWtrMkhIQ1E9PQo=",
+                                             "url":  "https://termium.imaginum.in/download/Termium_0.4.1_x64-setup.exe"
                                          }
                   }
 }
