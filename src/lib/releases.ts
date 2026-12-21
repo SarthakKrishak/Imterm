@@ -13,6 +13,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.4.1",
+    date: "December 2026",
+    items: [
+      { title: "See what changed since the last commit", text: "In the Code view, lines you or an agent changed since the last commit get a coloured bar beside the line numbers and a soft background: green for new lines, blue for changed ones, and a red notch where lines were removed. The marks follow your typing and update after each commit." },
+      { title: "Undo your edits and the file is clean again", text: "Unsaved now means different from the file on disk. Type a change, then remove it, and the unsaved dot clears and the status bar says your edits are undone, with nothing to save." },
+      { title: "Edited files that went back", text: "In the Code view's Edited list, a file an agent changed and then put back the way it was in the last commit is marked no changes." },
+    ],
+  },
+  {
     version: "0.4.0",
     date: "December 2026",
     items: [

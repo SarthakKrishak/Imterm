@@ -399,7 +399,9 @@
           <p>Open it with <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>I</kbd> or <b>Code</b> on the icon rail. The current space's files open beside its terminals, so you can watch an agent and its edits side by side.</p>
           <ul class="dl">
             <li><b>Follow agents</b> (on by default) opens each file the moment an agent saves it. Files you have open reload in place, with the changed lines highlighted for a few seconds.</li>
-            <li><b>Edited</b> lists every file agents touched, newest first. The tree hides what <code>.gitignore</code> ignores and marks changed files with their git status.</li>
+            <li><b>Edited</b> lists every file agents touched, newest first, and marks <em>no changes</em> on one that went back to its last commit. The tree hides what <code>.gitignore</code> ignores and marks changed files with their git status.</li>
+            <li><b>Change marks</b> show what differs from the last commit, as you type: a green bar and background on new lines, blue on changed lines, and a red notch where lines were removed. They update after each commit.</li>
+            <li><b>Unsaved</b> means different from the file on disk: undo or delete your edits and the dot clears, and the status bar says your edits are undone.</li>
             <li><kbd>Ctrl</kbd><kbd>P</kbd> jumps to any file, <kbd>Ctrl</kbd><kbd>F</kbd> searches inside one, <kbd>Ctrl</kbd><kbd>S</kbd> saves. If an agent changed the file after you started editing, Termium asks before overwriting it.</li>
           </ul>
           <p>It only watches while it's open, and only the space you're looking at, using Windows' own change notifications, so it adds no load when nothing changes.</p>

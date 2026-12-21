@@ -89,6 +89,7 @@ export const api = {
   codeListDir: (root: string, rel: string) => invoke<{ name: string; path: string; dir: boolean }[]>("code_list_dir", { root, rel }),
   codeListFiles: (root: string) => invoke<string[]>("code_list_files", { root }),
   codeRead: (root: string, rel: string) => invoke<{ text: string | null; size: number; mtime: number; binary: boolean; notUtf8: boolean }>("code_read", { root, rel }),
+  codeHead: (root: string, rel: string) => invoke<{ status: "tracked" | "new" | "none"; text: string | null }>("code_head", { root, rel }),
   codeWrite: (root: string, rel: string, text: string, expected: number | null) => invoke<number>("code_write", { root, rel, text, expected }),
   codeWatch: (root: string) => invoke<void>("code_watch", { root }),
   codeUnwatch: () => invoke<void>("code_unwatch"),

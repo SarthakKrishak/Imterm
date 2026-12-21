@@ -13,7 +13,9 @@ import * as A from "@/state/actions";
 import { api } from "@/lib/api";
 import { fuzzyScore } from "@/lib/util";
 import { IconButton, Kbd } from "@/ui/primitives";
-import { createEditor, languageLabel, type Editor, type EditorState } from "./editor";
+import { createEditor, languageLabel, sameText, type Editor, type EditorState } from "./editor";
+import { allAdded, lineChanges } from "./linediff";
+import type { Text } from "@codemirror/state";
 import { FileIcon } from "./fileIcon";
 
 type Entry = { name: string; path: string; dir: boolean };
@@ -28,6 +30,10 @@ type Tab = {
   note?: string; // binary, too large, not UTF-8, or deleted
   /** The file's line ending. The editor always holds "\n"; a save writes this one back. */
   eol: "\n" | "\r\n";
+  /** The text as last read from or saved to disk: unsaved means "differs from this". */
+  saved?: Text;
+  /** The file in the last commit, for the change marks ("none": not in git, no marks). */
+  head?: { status: "tracked" | "new" | "none"; text: string | null };
 };
 // Keep dirty documents and their undo history across panel and space changes.
 const drafts = new Map<string, Tab[]>();
@@ -74,6 +80,11 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
   const [quick, setQuick] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [cursor, setCursor] = useState("");
+  // "Your edits are undone": shown for a moment when a file goes back to what's on disk.
+  const [reverted, setReverted] = useState<string | null>(null);
+  const revertTimer = useRef(0);
+  const marksTimer = useRef(0);
+  const [gitOk, setGitOk] = useState(false);
   const hostRef = useRef<HTMLDivElement>(null);
   const edRef = useRef<Editor | null>(null);
   const tabsRef = useRef(tabs);
@@ -93,16 +104,22 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
   }, [root]);
   useEffect(() => { loadDir(""); }, [loadDir]);
   const refreshGit = useCallback(() => {
-    api.gitChanges(root).then((c) => setGit(Object.fromEntries(c.map((f) => [f.path.replace(/\\/g, "/"), f.status.trim()[0] ?? "M"])))).catch(() => setGit({}));
+    api.gitChanges(root).then((c) => { setGitOk(true); setGit(Object.fromEntries(c.map((f) => [f.path.replace(/\\/g, "/"), f.status.trim()[0] ?? "M"]))); })
+      .catch(() => { setGitOk(false); setGit({}); });
+    // Commits move the baseline: read each open file's last-commit version again.
+    for (const t of tabsRef.current) if (!t.note) void loadHead(t.path);
   }, [root]);
-  useEffect(() => { refreshGit(); }, [refreshGit]);
+  // Again whenever the space's git status moves (a commit, a checkout, a stash), so the marks
+  // follow the new last commit. Termium already polls that status; this adds no polling.
+  const gitSig = useStore((s) => { const g = s.git[s.activeSpaceId]; return g ? `${g.branch}|${g.changed}` : ""; });
+  useEffect(() => { refreshGit(); }, [refreshGit, gitSig]);
 
   // ── Editor ──
   useLayoutEffect(() => {
     if (!hostRef.current) return;
     const ed = createEditor(hostRef.current, {
       onSave: () => void save(),
-      onChange: () => { const p = activeRef.current; if (p) patchTab(p, { dirty: true }); },
+      onChange: () => onEdit(),
     });
     edRef.current = ed;
     const restored = tabsRef.current.find((t) => t.path === activeRef.current);
@@ -125,6 +142,43 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** After a keystroke: unsaved only while the text differs from the file on disk. */
+  const onEdit = () => {
+    const p = activeRef.current;
+    const ed = edRef.current;
+    const t = tabsRef.current.find((x) => x.path === p);
+    if (!p || !ed || !t) return;
+    const dirty = t.saved ? !sameText(ed.view.state.doc, t.saved) : true;
+    if (t.dirty && !dirty) {
+      setReverted(p);
+      clearTimeout(revertTimer.current);
+      revertTimer.current = window.setTimeout(() => setReverted(null), 3500);
+    } else if (dirty) setReverted(null);
+    if (t.dirty !== dirty) patchTab(p, { dirty, conflict: dirty ? t.conflict : false });
+    scheduleMarks();
+  };
+
+  /** Recompute the change marks for the file on screen, once typing pauses. */
+  const scheduleMarks = (delay = 220) => {
+    clearTimeout(marksTimer.current);
+    marksTimer.current = window.setTimeout(() => {
+      const ed = edRef.current;
+      const t = tabsRef.current.find((x) => x.path === activeRef.current);
+      if (!ed || !t || t.note || !t.head) { ed?.showChanges(null); return; }
+      const text = ed.view.state.doc.toString();
+      ed.showChanges(t.head.status === "tracked" ? lineChanges(toLf(t.head.text ?? ""), text) : t.head.status === "new" ? allAdded(text) : null);
+    }, delay);
+  };
+
+  const loadHead = async (path: string) => {
+    try {
+      const h = await api.codeHead(root, path);
+      if (!tabsRef.current.some((t) => t.path === path)) return;
+      patchTab(path, { head: h });
+      if (activeRef.current === path) scheduleMarks(0);
+    } catch { /* outside the space, or gone */ }
+  };
+
   /** Show a tab's state in the editor, keeping the outgoing tab's state (undo, cursor). */
   const show = (path: string | null) => {
     const ed = edRef.current;
@@ -135,6 +189,8 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
     if (t?.state) ed.view.setState(t.state);
     activeRef.current = path;
     setActive(path);
+    setReverted(null);
+    scheduleMarks(0);
   };
 
   const openFile = async (path: string, opts: { line?: number; quiet?: boolean } = {}) => {
@@ -153,13 +209,14 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
       if (edRef.current !== ed || tabsRef.current.some((t) => t.path === path)) return;
       const cur = activeRef.current;
       if (cur) patchTab(cur, { state: ed.view.state });
-      const tab: Tab = { path, state, mtime: f.mtime, dirty: false, conflict: false, note, eol: eolOf(f.text ?? "") };
+      const tab: Tab = { path, state, mtime: f.mtime, dirty: false, conflict: false, note, eol: eolOf(f.text ?? ""), saved: state.doc };
       setTabs((ts) => [...ts, tab]);
       tabsRef.current = [...tabsRef.current, tab];
       ed.view.setState(state);
       activeRef.current = path;
       setActive(path);
       if (opts.line) reveal(opts.line);
+      if (!note) void loadHead(path);
     } catch (e) {
       if (!opts.quiet) toast(String(e), "error");
     }
@@ -204,7 +261,7 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
       if (edRef.current !== ed) return;
       const tab = tabsRef.current.find((x) => x.path === path);
       const live = activeRef.current === path ? ed.view.state : tab?.state;
-      if (tab && live && tab.mtime === t.mtime) patchTab(path, { mtime, dirty: live.doc !== state.doc, conflict: false, state: live });
+      if (tab && live && tab.mtime === t.mtime) patchTab(path, { mtime, dirty: !sameText(live.doc, state.doc), conflict: false, state: live, saved: state.doc });
     } catch (e) {
       if (edRef.current !== ed) return;
       if (String(e).includes("changed-on-disk")) {
@@ -263,7 +320,9 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
           const r = ed.applyExternal(st, toLf(f.text));
           // Written again after being deleted (agents often delete and rewrite): editable again.
           const back = t.note === DELETED ? { note: undefined } : {};
-          patchTab(c.path, { state: r?.state ?? st, mtime: f.mtime, conflict: false, eol: eolOf(f.text), ...back });
+          const next = r?.state ?? st;
+          patchTab(c.path, { state: next, mtime: f.mtime, conflict: false, eol: eolOf(f.text), saved: next.doc, ...back });
+          if (activeRef.current === c.path) scheduleMarks();
         } catch { /* gone again */ }
       }
       // Follow: open the most recent edited text file, at the change.
@@ -347,6 +406,7 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
                 {e.kind === "create" ? <FilePlus2 size={13} className="k-a" /> : e.kind === "remove" ? <X size={13} className="k-d" /> : <CircleDot size={13} className="k-m" />}
                 <span className="cv-edit-name truncate">{base(e.path)}</span>
                 <span className="cv-edit-dir truncate">{dirOf(e.path)}</span>
+                {gitOk && e.kind !== "remove" && !git[e.path] ? <span className="cv-edit-same" data-tip="Same as the last commit">no changes</span> : null}
                 <span className="cv-edit-time">{ago(e.at, now)}</span>
               </button>
             ))}
@@ -389,7 +449,9 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
                 <span className="grow" />
                 <span>{cursor}</span>
                 <span>{languageLabel(base(tab.path))}</span>
-                <span>{tab.dirty ? "Unsaved · Ctrl+S" : "Saved"}</span>
+                {reverted === tab.path && !tab.dirty
+                  ? <span className="cv-reverted">Edits undone · no changes to save</span>
+                  : <span>{tab.dirty ? "Unsaved · Ctrl+S" : "Saved"}</span>}
               </>
             ) : <span className="muted">{root}</span>}
           </footer>

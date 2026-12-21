@@ -262,6 +262,8 @@
 .cv-status { flex-shrink: 0; display: flex; align-items: center; gap: 14px; height: 26px; padding: 0 12px; border-top: 1px solid var(--line); font-size: 11px; color: var(--fg-3); white-space: nowrap; }
 .cv-status .mono { min-width: 0; }
 .cv-warn { color: var(--st-needs-text); font-weight: 500; }
+.cv-reverted { color: var(--st-done); font-weight: 500; animation: in-up var(--dur) var(--ease); }
+.cv-edit .cv-edit-same { flex: none; padding: 0 5px; border-radius: var(--r-xs); font-size: 10px; color: var(--fg-4); background: var(--bg-raised-2); }
 
 .cv-quick {
   position: absolute; z-index: 30; top: 52px; left: 50%; width: min(560px, calc(100% - 40px)); transform: translateX(-50%); max-height: 60%;

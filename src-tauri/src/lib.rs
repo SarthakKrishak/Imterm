@@ -457,6 +457,12 @@ async fn code_read(root: String, rel: String) -> Result<code::FileText, String> 
     blocking(move || code::read(&root, &rel)).await?
 }
 
+/// A file as of the last commit, for the Code view's change marks.
+#[tauri::command]
+async fn code_head(root: String, rel: String) -> Result<code::HeadText, String> {
+    blocking(move || code::head_text(&root, &rel)).await?
+}
+
 #[tauri::command]
 async fn code_write(root: String, rel: String, text: String, expected: Option<u64>) -> Result<u64, String> {
     blocking(move || code::write(&root, &rel, &text, expected)).await?
@@ -814,6 +820,7 @@ pub fn run() {
             code_list_files,
             code_read,
             code_write,
+            code_head,
             code_watch,
             code_unwatch,
             ollama_status,

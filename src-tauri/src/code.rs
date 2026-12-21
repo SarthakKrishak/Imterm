@@ -207,6 +207,42 @@ pub fn read(root: &str, rel: &str) -> Result<FileText, String> {
     }
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HeadText {
+    /// "tracked": `text` is the file as of the last commit. "new": not in the last commit
+    /// (every line is new). "none": not a git repository, ignored, binary or too large: no marks.
+    pub status: &'static str,
+    pub text: Option<String>,
+}
+
+/// A file as it was in the last commit, for the Code view's change marks. One `git show`
+/// per call; the view asks once per file it opens and again after git changes.
+pub fn head_text(root: &str, rel: &str) -> Result<HeadText, String> {
+    let none = HeadText { status: "none", text: None };
+    resolve(root, rel)?;
+    let Ok(inside) = crate::system::git(root, &["rev-parse", "--is-inside-work-tree"]) else { return Ok(none) };
+    if inside.trim() != "true" {
+        return Ok(none);
+    }
+    // `HEAD:./path` is relative to the folder git runs in (the space, maybe below the repo root).
+    match crate::system::git(root, &["show", &format!("HEAD:./{}", rel.replace('\\', "/"))]) {
+        Ok(text) => {
+            if text.len() as u64 > MAX_READ || text.contains('\0') {
+                return Ok(none);
+            }
+            Ok(HeadText { status: "tracked", text: Some(text) })
+        }
+        Err(_) => {
+            // Not in the last commit: new, unless git ignores it (build output and the like).
+            if crate::system::git(root, &["check-ignore", "-q", "--", rel]).is_ok() {
+                return Ok(none);
+            }
+            Ok(HeadText { status: "new", text: None })
+        }
+    }
+}
+
 /// Save `text`, unless the file changed on disk since it was read at `expected` (an agent wrote
 /// it meanwhile): then nothing is written and the UI offers to reload or overwrite.
 pub fn write(root: &str, rel: &str, text: &str, expected: Option<u64>) -> Result<u64, String> {
@@ -406,5 +442,35 @@ mod tests {
         let l = read(&root, "latin1.txt").unwrap();
         assert!(l.text.is_none() && l.not_utf8 && !l.binary);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn head_text_for_change_marks() {
+        use std::process::Command;
+        let dir = std::env::temp_dir().join(format!("termium-head-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("app")).unwrap();
+        let g = |args: &[&str]| assert!(Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]).args(args).current_dir(&dir).output().unwrap().status.success());
+        g(&["init", "-q", "-b", "main"]);
+        std::fs::write(dir.join("app").join("a.ts"), "one\ntwo\n").unwrap();
+        std::fs::write(dir.join(".gitignore"), "*.log\n").unwrap();
+        g(&["add", "."]);
+        g(&["commit", "-q", "-m", "x"]);
+        std::fs::write(dir.join("app").join("a.ts"), "one\nTWO\n").unwrap();
+        std::fs::write(dir.join("app").join("new.ts"), "x\n").unwrap();
+        std::fs::write(dir.join("app").join("out.log"), "x\n").unwrap();
+        // The space is a subfolder of the repository.
+        let root = dir.join("app").to_string_lossy().into_owned();
+        let h = head_text(&root, "a.ts").unwrap();
+        assert_eq!((h.status, h.text.as_deref().map(|t| t.replace("\r\n", "\n"))), ("tracked", Some("one\ntwo\n".to_string())));
+        assert_eq!(head_text(&root, "new.ts").unwrap().status, "new");
+        assert_eq!(head_text(&root, "out.log").unwrap().status, "none");
+        assert!(head_text(&root, "../escape.ts").is_err());
+        let plain = std::env::temp_dir().join(format!("termium-nogit-{}", std::process::id()));
+        std::fs::create_dir_all(&plain).unwrap();
+        std::fs::write(plain.join("f.txt"), "x").unwrap();
+        assert_eq!(head_text(&plain.to_string_lossy(), "f.txt").unwrap().status, "none");
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&plain);
     }
 }

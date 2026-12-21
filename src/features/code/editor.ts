@@ -2,8 +2,9 @@
 // loaded only when a file needs it), and a highlight on lines an agent just changed.
 // CodeMirror draws only the lines on screen, so a 100k-line file costs the same as a short one.
 
-import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, Decoration, type DecorationSet } from "@codemirror/view";
-import { EditorState, Compartment, StateEffect, StateField, Transaction, type Extension } from "@codemirror/state";
+import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, Decoration, gutter, GutterMarker, type DecorationSet } from "@codemirror/view";
+import { EditorState, Compartment, RangeSet, StateEffect, StateField, Transaction, type Extension, type Range, type Text } from "@codemirror/state";
+import type { LineChanges } from "./linediff";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
 import { bracketMatching, foldGutter, foldKeymap, indentOnInput, syntaxHighlighting, HighlightStyle, StreamLanguage, type StreamParser } from "@codemirror/language";
@@ -34,6 +35,16 @@ const theme = EditorView.theme(
     ".cm-button": { backgroundImage: "none", backgroundColor: "var(--bg-raised)", border: "1px solid var(--line-2)", borderRadius: "6px", color: "var(--fg)" },
     ".cm-agent-line": { backgroundColor: "rgba(62,207,142,0.13)", transition: "background-color 1.2s ease" },
     ".cm-agent-gutter": { color: "var(--st-done)" },
+    // Changes since the last commit: a bar beside the line numbers and a soft line background.
+    ".cm-chg-gutter": { width: "4px", paddingLeft: "0", marginRight: "2px" },
+    ".cm-chg-gutter .cm-gutterElement": { position: "relative", padding: "0" },
+    ".cm-chg": { position: "absolute", left: "0", top: "0", bottom: "0", width: "3px", borderRadius: "1.5px" },
+    ".cm-chg-add": { backgroundColor: "rgba(62,207,142,0.85)" },
+    ".cm-chg-mod": { backgroundColor: "rgba(110,168,255,0.85)" },
+    ".cm-chg-del, .cm-chg-del-end": { width: "0", height: "0", borderRadius: "0", borderTop: "4px solid transparent", borderBottom: "4px solid transparent", borderLeft: "5px solid rgba(242,107,112,0.95)", bottom: "auto", top: "-4px" },
+    ".cm-chg-del-end": { top: "auto", bottom: "-4px" },
+    ".cm-chg-line-add": { backgroundColor: "rgba(62,207,142,0.07)" },
+    ".cm-chg-line-mod": { backgroundColor: "rgba(110,168,255,0.07)" },
   },
   { dark: true },
 );
@@ -129,6 +140,69 @@ const flashField = StateField.define<DecorationSet>({
   provide: (f) => EditorView.decorations.from(f),
 });
 
+// ── Changes since the last commit (the VS Code-style bar and line background) ──
+
+class ChangeBar extends GutterMarker {
+  constructor(readonly kind: "add" | "mod" | "del" | "del-end") { super(); }
+  eq(o: ChangeBar) { return o.kind === this.kind; }
+  toDOM() {
+    const el = document.createElement("div");
+    el.className = `cm-chg cm-chg-${this.kind}`;
+    return el;
+  }
+}
+const BARS = { add: new ChangeBar("add"), mod: new ChangeBar("mod"), del: new ChangeBar("del"), "del-end": new ChangeBar("del-end") };
+const addLine = Decoration.line({ class: "cm-chg-line-add" });
+const modLine = Decoration.line({ class: "cm-chg-line-mod" });
+
+type ChangeDecos = { lines: DecorationSet; bars: RangeSet<GutterMarker> };
+const EMPTY_CHANGES: ChangeDecos = { lines: Decoration.none, bars: RangeSet.empty };
+const setChanges = StateEffect.define<LineChanges | null>();
+
+function buildChanges(doc: Text, c: LineChanges): ChangeDecos {
+  const lines: Range<Decoration>[] = [];
+  const bars: Range<GutterMarker>[] = [];
+  const total = doc.lines;
+  const mark = (ranges: [number, number][], deco: Decoration, bar: GutterMarker) => {
+    for (const [a, b] of ranges) {
+      for (let n = Math.max(1, a); n <= Math.min(b, total); n++) {
+        const from = doc.line(n).from;
+        lines.push(deco.range(from));
+        bars.push(bar.range(from));
+      }
+    }
+  };
+  mark(c.added, addLine, BARS.add);
+  mark(c.modified, modLine, BARS.mod);
+  for (const n of c.deleted) {
+    // Removed lines are shown as a notch on the line after them, or under the last line.
+    if (total === 0) continue;
+    if (n > total) bars.push(BARS["del-end"].range(doc.line(total).from));
+    else bars.push(BARS.del.range(doc.line(Math.max(1, n)).from));
+  }
+  return { lines: Decoration.set(lines, true), bars: RangeSet.of(bars, true) };
+}
+
+const changeField = StateField.define<ChangeDecos>({
+  create: () => EMPTY_CHANGES,
+  update(value, tr) {
+    for (const e of tr.effects) if (e.is(setChanges)) return e.value ? buildChanges(tr.state.doc, e.value) : EMPTY_CHANGES;
+    // Until the next diff (a moment after typing stops), marks move with the text.
+    return tr.docChanged ? { lines: value.lines.map(tr.changes), bars: value.bars.map(tr.changes) } : value;
+  },
+  provide: (f) => EditorView.decorations.from(f, (v) => v.lines),
+});
+
+const changeGutter = gutter({
+  class: "cm-chg-gutter",
+  markers: (v) => v.state.field(changeField).bars,
+});
+
+/** The editor's text is the same as `saved` (cheap when the lengths differ, as most edits do). */
+export function sameText(doc: Text, saved: Text): boolean {
+  return doc.length === saved.length && doc.eq(saved);
+}
+
 /** The changed span between two versions: common prefix and suffix trimmed off. */
 export function changedSpan(prev: string, next: string): { from: number; to: number; insert: string; nextTo: number } | null {
   if (prev === next) return null;
@@ -153,6 +227,8 @@ export interface Editor {
    * first changed line, or null when nothing changed.
    */
   applyExternal(state: EditorState, next: string): { state: EditorState; line: number } | null;
+  /** Show which lines differ from the last commit (null: no marks), on the visible document. */
+  showChanges(changes: LineChanges | null): void;
   destroy(): void;
 }
 
@@ -166,10 +242,10 @@ export function createEditor(parent: HTMLElement, opts: EditorCallbacks): Editor
     if (u.docChanged && !u.transactions.some((tr) => tr.annotation(Transaction.remote))) callbacks.get(u.view)?.onChange();
   });
   const base = (lang: Extension): Extension[] => [
-    lineNumbers(), foldGutter(), highlightActiveLineGutter(), history(), drawSelection(), indentOnInput(), bracketMatching(),
+    lineNumbers(), changeGutter, foldGutter(), highlightActiveLineGutter(), history(), drawSelection(), indentOnInput(), bracketMatching(),
     highlightActiveLine(), highlightSelectionMatches(), EditorState.tabSize.of(2),
     keymap.of([{ key: "Mod-s", preventDefault: true, run: (v) => { callbacks.get(v)?.onSave(); return true; } }, indentWithTab, ...defaultKeymap, ...historyKeymap, ...searchKeymap, ...foldKeymap]),
-    theme, syntaxHighlighting(highlight, { fallback: true }), flashField, listener, new Compartment().of(lang),
+    theme, syntaxHighlighting(highlight, { fallback: true }), changeField, flashField, listener, new Compartment().of(lang),
   ];
   const view = new EditorView({ parent, state: EditorState.create({ doc: "", extensions: base([]) }) });
   callbacks.set(view, opts);
@@ -197,6 +273,9 @@ export function createEditor(parent: HTMLElement, opts: EditorCallbacks): Editor
         out = state.update(spec).state;
       }
       return { state: out, line: out.doc.lineAt(span.from).number };
+    },
+    showChanges(changes) {
+      view.dispatch({ effects: setChanges.of(changes), annotations: Transaction.addToHistory.of(false) });
     },
     destroy() {
       callbacks.delete(view);
