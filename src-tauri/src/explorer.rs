@@ -1,4 +1,5 @@
 //! Windows Explorer right-click menu: "Open in Termium ▸ Termium / Claude Code / Codex …".
+//! Each agent has its own logo, from termium.exe's resources (see build.rs).
 //! Per-user (HKCU), no admin needed. Installed and removed only from Settings.
 //! On Windows 11 the entries live under "Show more options" (Shift+F10). The new compact
 //! menu needs a packaged (MSIX) app, which is planned for the installer.
@@ -6,6 +7,16 @@
 use serde::{Deserialize, Serialize};
 use winreg::enums::HKEY_CURRENT_USER;
 use winreg::RegKey;
+
+include!(concat!(env!("OUT_DIR"), "/agent_icons.rs"));
+
+/// An agent's logo inside `exe`, the way Explorer reads it; Termium's own for a custom agent.
+fn icon_for(exe: &str, agent: &str) -> String {
+    match AGENT_ICONS.iter().find(|(id, _)| *id == agent) {
+        Some((_, res)) => format!("\"{exe}\",-{res}"),
+        None => format!("\"{exe}\",0"),
+    }
+}
 
 /// Registry key of the plain-terminal entry (sorted last; also used to detect the install).
 const TERMINAL_KEY: &str = "90terminal";
@@ -58,17 +69,18 @@ fn install_at(bases: &[&str], exe: &str, agents: &[MenuAgent]) -> Result<(), Str
         root.set_value("Icon", &icon).map_err(|e| e.to_string())?;
         root.set_value("SubCommands", &"").map_err(|e| e.to_string())?;
         // Agents first (what people open Termium for), then a plain terminal after a separator.
-        let mut entries: Vec<(String, String, String)> = vec![];
+        let mut entries: Vec<(String, String, String, String)> = vec![];
         for (i, a) in agents.iter().enumerate() {
             let safe_id: String = a.id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
             entries.push((
                 format!("{:02}{}", i + 1, safe_id),
                 a.name.clone(),
                 format!("\"{exe}\" --open {target} --agent {safe_id}"),
+                icon_for(exe, &a.id),
             ));
         }
-        entries.push((TERMINAL_KEY.into(), "Terminal".into(), format!("\"{exe}\" --open {target}")));
-        for (key, label, cmd) in entries {
+        entries.push((TERMINAL_KEY.into(), "Terminal".into(), format!("\"{exe}\" --open {target}"), icon.clone()));
+        for (key, label, cmd, icon) in entries {
             let (item, _) = root.create_subkey(format!(r"shell\{key}")).map_err(|e| e.to_string())?;
             item.set_value("MUIVerb", &label).map_err(|e| e.to_string())?;
             if key == TERMINAL_KEY {
@@ -170,6 +182,7 @@ mod tests {
         let agents = vec![
             MenuAgent { id: "claude".into(), name: "Claude Code".into() },
             MenuAgent { id: "codex".into(), name: "Codex".into() },
+            MenuAgent { id: "my-agent".into(), name: "My agent".into() },
         ];
         install_at(&[base], exe, &agents).unwrap();
         let hkcu = RegKey::predef(HKEY_CURRENT_USER);
@@ -178,15 +191,28 @@ mod tests {
         let shell = root.open_subkey("shell").unwrap();
         let mut keys: Vec<String> = shell.enum_keys().flatten().collect();
         keys.sort();
-        assert_eq!(keys, vec!["01claude", "02codex", TERMINAL_KEY]);
+        assert_eq!(keys, vec!["01claude", "02codex", "03my-agent", TERMINAL_KEY]);
         let claude: String = shell.open_subkey(r"01claude\command").unwrap().get_value("").unwrap();
         assert_eq!(claude, r#""C:\Apps\Termium\termium.exe" --open "%V\." --agent claude"#);
         assert_eq!(shell.open_subkey(TERMINAL_KEY).unwrap().get_value::<u32, _>("CommandFlags").unwrap(), 0x20);
+        let icon = |k: &str| shell.open_subkey(k).unwrap().get_value::<String, _>("Icon").unwrap();
+        assert!(icon("01claude").starts_with(r#""C:\Apps\Termium\termium.exe",-"#));
+        assert_ne!(icon("01claude"), icon("02codex"));
+        assert_eq!(icon("03my-agent"), r#""C:\Apps\Termium\termium.exe",0"#);
+        assert_eq!(icon(TERMINAL_KEY), r#""C:\Apps\Termium\termium.exe",0"#);
         let st = status_at(base, exe.into());
         assert!(st.installed && st.exe_matches);
         remove_at(&[base]);
         let _ = hkcu.delete_subkey_all(r"Software\TermiumTest");
         assert!(!status_at(base, exe.into()).installed);
+    }
+
+    /// Every agent Termium can start has a logo for the menu, above Termium's own icon id.
+    #[test]
+    fn every_agent_has_a_logo() {
+        for a in crate::profiles::agent_ids() {
+            assert!(AGENT_ICONS.iter().any(|(id, res)| *id == a && *res > 32_512), "no icon for {a}: add its logo and run scripts/agent-icons.mjs");
+        }
     }
 
     #[test]

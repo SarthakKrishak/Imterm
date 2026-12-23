@@ -240,6 +240,12 @@ const KNOWN_AGENTS: &[KnownAgent] = &[
 ];
 
 /// An agent's command: on PATH, or in a folder its installer is known to use.
+/// The ids of every agent Termium knows.
+#[cfg(test)]
+pub fn agent_ids() -> impl Iterator<Item = &'static str> {
+    KNOWN_AGENTS.iter().map(|a| a.id)
+}
+
 fn find_agent(a: &KnownAgent) -> Option<(&'static str, PathBuf)> {
     if let Some(found) = a.bins.iter().find_map(|b| find_in_path(b).map(|p| (*b, p))) {
         return Some(found);

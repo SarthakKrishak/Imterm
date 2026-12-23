@@ -154,7 +154,7 @@ export function TitleBar() {
   const sidebarWidth = useStore((s) => s.settings.sidebarWidth);
   const profile = useStore((s) => s.profile);
   const codeOpen = useStore((s) => s.ui.code);
-  const page = useStore((s) => s.ui.settings || s.ui.onboarding);
+  const page = useStore((s) => s.ui.settings || s.ui.onboarding || s.ui.whatsNew);
 
   if (page) {
     // Settings and first-run setup fill the window under the title bar: no tabs to switch there.

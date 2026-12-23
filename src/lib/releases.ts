@@ -1,9 +1,13 @@
 // Release notes, newest first. Shown once in What's new after an update (src/lib/updates.ts).
 // Write each item for users: what they can do now, in one or two short sentences.
 
+import type { ReleaseArtId } from "./releaseArt";
+
 export interface ReleaseItem {
   title: string;
   text: string;
+  /** Its picture (releaseArt.ts). Notes with one are shown large, first. */
+  art?: ReleaseArtId;
 }
 export interface Release {
   version: string;
@@ -11,16 +15,30 @@ export interface Release {
   items: ReleaseItem[];
 }
 
+/** Fixes are written as "Fix: …" and listed on their own, after what's new. */
+export const isFix = (i: ReleaseItem) => i.title.startsWith("Fix: ");
+export const fixTitle = (i: ReleaseItem) => i.title.charAt(5).toUpperCase() + i.title.slice(6);
+
 export const RELEASES: Release[] = [
+  {
+    version: "0.5.1",
+    date: "December 2026",
+    items: [
+      { title: "Every agent's own logo", art: "logos", text: "Muse Code, Grok, DeepSeek Harness, Mistral Vibe, Goose and the rest of the 12 new agents now show their makers' real logos instead of two letters." },
+      { title: "Logos in File Explorer too", art: "menu", text: "Right-click a folder and point at Open in Termium: each agent in the list has its own logo, so you can pick one at a glance." },
+      { title: "A better What's new", text: "Each version has its own page, with pictures of the big changes and buttons that take you straight to them." },
+      { title: "Less to load at startup", text: "The parts for searching a terminal and for showing pictures in it now load the first time you use them." },
+    ],
+  },
   {
     version: "0.5.0",
     date: "December 2026",
     items: [
-      { title: "A new look, everywhere", text: "Settings, What's new, Usage, Diagnostics, the first-run setup and every menu are redesigned, so they're easier to read and find your way around in." },
-      { title: "Terminals on other machines, over SSH", text: "Add a server or another PC in Settings → SSH and remote, and open it like any other terminal: in a tab, a split or an empty space. Hosts in your SSH config appear by themselves. Passwords are asked for in the terminal, and Termium never stores them." },
-      { title: "12 more agents", text: "Muse Code, Grok, DeepSeek Harness, Deep Code, CodeWhale, Mistral Vibe, Goose, Hermes Agent, Continue, Qoder, CodeBuddy and Freebuff are found by themselves once they're installed." },
-      { title: "About 60% less CPU while agents work", text: "Measured with four agents working at once, next to 0.4.1. Termium also stops drawing when other windows cover it completely, and catches up when you come back." },
-      { title: "A better Preview", text: "Preview shows which of your dev servers are running. Pick element now works inside menus, dialogs and popovers, and on disabled buttons." },
+      { title: "A new look, everywhere", art: "look", text: "Settings, What's new, Usage, Diagnostics, the first-run setup and every menu are redesigned, so they're easier to read and find your way around in." },
+      { title: "Terminals on other machines, over SSH", art: "ssh", text: "Add a server or another PC in Settings → SSH and remote, and open it like any other terminal: in a tab, a split or an empty space. Hosts in your SSH config appear by themselves. Passwords are asked for in the terminal, and Termium never stores them." },
+      { title: "12 more agents", art: "agents", text: "Muse Code, Grok, DeepSeek Harness, Deep Code, CodeWhale, Mistral Vibe, Goose, Hermes Agent, Continue, Qoder, CodeBuddy and Freebuff are found by themselves once they're installed." },
+      { title: "About 60% less CPU while agents work", art: "cpu", text: "Measured with four agents working at once, next to 0.4.1. Termium also stops drawing when other windows cover it completely, and catches up when you come back." },
+      { title: "A better Preview", art: "preview", text: "Preview shows which of your dev servers are running. Pick element now works inside menus, dialogs and popovers, and on disabled buttons." },
       { title: "Fix: tooltips on one line", text: "A button's name and its shortcut now sit side by side on one line, and tooltips stay inside the window." },
       { title: "Fix: plan usage that stopped updating", text: "Termium asks for your plan's numbers less often, so Claude and ChatGPT stop turning it away. If they do, you see the last numbers and how old they are." },
     ],
@@ -29,7 +47,7 @@ export const RELEASES: Release[] = [
     version: "0.4.1",
     date: "December 2026",
     items: [
-      { title: "See what changed since the last commit", text: "In the Code view, lines you or an agent changed since the last commit get a coloured bar beside the line numbers and a soft background: green for new lines, blue for changed ones, and a red notch where lines were removed. The marks follow your typing and update after each commit." },
+      { title: "See what changed since the last commit", art: "marks", text: "In the Code view, lines you or an agent changed since the last commit get a coloured bar beside the line numbers and a soft background: green for new lines, blue for changed ones, and a red notch where lines were removed. The marks follow your typing and update after each commit." },
       { title: "Undo your edits and the file is clean again", text: "Unsaved now means different from the file on disk. Type a change, then remove it, and the unsaved dot clears and the status bar says your edits are undone, with nothing to save." },
       { title: "Edited files that went back", text: "In the Code view's Edited list, a file an agent changed and then put back the way it was in the last commit is marked no changes." },
     ],
@@ -38,11 +56,11 @@ export const RELEASES: Release[] = [
     version: "0.4.0",
     date: "December 2026",
     items: [
-      { title: "Compare agents on one task", text: "Give the same prompt to two to five agents at once. Each works in its own git worktree, so they can't get in each other's way. Changes → Compare shows what each one did; apply the best result to your folder, with a checkpoint first, and remove the rest in a click." },
-      { title: "Leave notes on the lines an agent changed", text: "Click a line number in any diff, in Changes or Compare, and write what should change. Send all your notes to the agent as one message, with the file, line and code each one is about." },
-      { title: "Pull requests and CI checks", text: "With the GitHub CLI signed in, the Changes panel shows your branch's pull request, its review and its checks. Fix checks sends the failing CI log to your agent, Address review sends the reviewers' comments, and Open pull request pushes and opens one." },
+      { title: "Compare agents on one task", art: "compare", text: "Give the same prompt to two to five agents at once. Each works in its own git worktree, so they can't get in each other's way. Changes → Compare shows what each one did; apply the best result to your folder, with a checkpoint first, and remove the rest in a click." },
+      { title: "Leave notes on the lines an agent changed", art: "notes", text: "Click a line number in any diff, in Changes or Compare, and write what should change. Send all your notes to the agent as one message, with the file, line and code each one is about." },
+      { title: "Pull requests and CI checks", art: "checks", text: "With the GitHub CLI signed in, the Changes panel shows your branch's pull request, its review and its checks. Fix checks sends the failing CI log to your agent, Address review sends the reviewers' comments, and Open pull request pushes and opens one." },
       { title: "Preview your app and pick an element", text: "Preview in the status bar opens your dev server in its own window. Click Pick element, then any part of the page: its selector, HTML, styles, and the component and source file when your dev build exposes them, land in your agent's prompt." },
-      { title: "See how much of your plan is left", text: "A ring in the status bar shows how much of your Claude or ChatGPT plan is left for the agent you're using, straight from the same numbers /usage shows. Click it for every limit and when each one resets." },
+      { title: "See how much of your plan is left", art: "plan", text: "A ring in the status bar shows how much of your Claude or ChatGPT plan is left for the agent you're using, straight from the same numbers /usage shows. Click it for every limit and when each one resets." },
       { title: "Switch accounts in a click", text: "Save your Claude Code and Codex sign-ins in the plan menu and switch between them with one click. They're encrypted for your Windows account and never leave your PC." },
       { title: "Agents inside WSL", text: "Open a folder that lives in a WSL distro and its terminals and agents run inside that distro, with your Linux shell and the agents installed there. Git, Changes, checkpoints and Compare work there too." },
       { title: "Commit from the Changes panel", text: "Write a message and commit everything, or let the agent in that space write the message and commit for you." },
@@ -53,9 +71,9 @@ export const RELEASES: Release[] = [
     version: "0.3.0",
     date: "December 2026",
     items: [
-      { title: "Colour your spaces", text: "Right-click a space and pick one of nine colours. Its folder icon takes the colour, and the space you're in gets a soft tint, so you can tell projects apart at a glance." },
+      { title: "Colour your spaces", art: "colours", text: "Right-click a space and pick one of nine colours. Its folder icon takes the colour, and the space you're in gets a soft tint, so you can tell projects apart at a glance." },
       { title: "Group spaces, like browser tab groups", text: "Right-click a space and choose Add to new group, or drag spaces onto a group's label. Groups have a name and a colour, fold away with a click, and still show when an agent inside needs you." },
-      { title: "Skills for Claude Code", text: "The new Skills page (Ctrl+Shift+L) lists every skill Claude Code can use: yours, the project's, your plugins' and claude.ai's. Browse popular skills or search thousands on skills.sh, read one, and add it in one click." },
+      { title: "Skills for Claude Code", art: "skills", text: "The new Skills page (Ctrl+Shift+L) lists every skill Claude Code can use: yours, the project's, your plugins' and claude.ai's. Browse popular skills or search thousands on skills.sh, read one, and add it in one click." },
       { title: "Skills show up by themselves", text: "A skill you copy in, one Claude Code writes for you, or one a plugin brings appears in Skills within a second, with a note that it's new." },
       { title: "A tab for each agent in a team", text: "When Claude Code starts subagents, a tab for each one appears under its pane. Open one to follow its task, the tools it runs and what they return, live, while the main session keeps running." },
       { title: "Lighter while you're not looking", text: "Termium no longer runs git every few seconds in spaces where nothing is happening, and checks an agent's screen only when it changes, so it uses less CPU while idle." },

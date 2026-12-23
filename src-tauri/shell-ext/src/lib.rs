@@ -31,6 +31,8 @@ const MENU_KEY: &str = r"Software\Classes\Directory\shell\Termium";
 pub struct MenuEntry {
     pub label: String,
     pub command: String,
+    /// `path,index`, unquoted.
+    pub icon: Option<String>,
 }
 
 /// The entries Termium wrote, in its order (agents first, then "Terminal").
@@ -44,7 +46,8 @@ pub fn read_entries() -> Vec<MenuEntry> {
             let item = shell.open_subkey(k).ok()?;
             let label: String = item.get_value("MUIVerb").ok()?;
             let command: String = item.open_subkey("command").ok()?.get_value("").ok()?;
-            Some(MenuEntry { label, command })
+            let icon = item.get_value::<String, _>("Icon").ok().map(|v| v.replace('"', ""));
+            Some(MenuEntry { label, command, icon })
         })
         .collect()
 }
@@ -117,8 +120,7 @@ impl IExplorerCommand_Impl for RootCommand_Impl {
         Ok(ECF_HASSUBCOMMANDS.0 as u32)
     }
     fn EnumSubCommands(&self) -> windows_core::Result<IEnumExplorerCommand> {
-        let icon = read_icon();
-        let cmds: Vec<IExplorerCommand> = read_entries().into_iter().map(|e| SubCommand { entry: e, icon: icon.clone() }.into()).collect();
+        let cmds: Vec<IExplorerCommand> = read_entries().into_iter().map(|e| SubCommand { entry: e }.into()).collect();
         Ok(CommandEnum { cmds, pos: Mutex::new(0) }.into())
     }
 }
@@ -128,7 +130,6 @@ impl IExplorerCommand_Impl for RootCommand_Impl {
 #[implement(IExplorerCommand)]
 struct SubCommand {
     entry: MenuEntry,
-    icon: Option<String>,
 }
 
 impl IExplorerCommand_Impl for SubCommand_Impl {
@@ -136,7 +137,7 @@ impl IExplorerCommand_Impl for SubCommand_Impl {
         dup(&self.entry.label)
     }
     fn GetIcon(&self, _: Ref<IShellItemArray>) -> windows_core::Result<PWSTR> {
-        self.icon.as_deref().map(dup).unwrap_or_else(|| Err(E_NOTIMPL.into()))
+        self.entry.icon.as_deref().map(dup).unwrap_or_else(|| Err(E_NOTIMPL.into()))
     }
     fn GetToolTip(&self, _: Ref<IShellItemArray>) -> windows_core::Result<PWSTR> {
         Err(E_NOTIMPL.into())

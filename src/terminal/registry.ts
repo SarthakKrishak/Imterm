@@ -8,10 +8,10 @@ import { FitAddon } from "@xterm/addon-fit";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebLinksAddon } from "@xterm/addon-web-links";
-import { SearchAddon } from "@xterm/addon-search";
-import { ImageAddon } from "@xterm/addon-image";
+import type { SearchAddon } from "@xterm/addon-search";
 import "@xterm/xterm/css/xterm.css";
 
+import { imagesOnDemand } from "./images";
 import { api } from "@/lib/api";
 import { applyChrome, themeById } from "@/lib/themes";
 import { formatPathForShell } from "@/lib/util";
@@ -24,7 +24,8 @@ interface Entry {
   paneId: string;
   term: Terminal;
   fit: FitAddon;
-  search: SearchAddon;
+  /** Loaded the first time you search this terminal. */
+  search: Promise<SearchAddon> | null;
   webgl: WebglAddon | null;
   host: HTMLDivElement;
   container: HTMLElement | null;
@@ -132,23 +133,19 @@ function ensure(paneId: string): Entry {
   const settings = get().settings;
   const term = new Terminal(termOptions(settings));
   const fit = new FitAddon();
-  const search = new SearchAddon();
   term.loadAddon(fit);
-  term.loadAddon(search);
   const uni = new Unicode11Addon();
   term.loadAddon(uni);
   term.unicode.activeVersion = "11";
   term.loadAddon(
     new WebLinksAddon(openExternal),
   );
-  try {
-    term.loadAddon(new ImageAddon({ sixelSupport: true, iipSupport: true }));
-  } catch { /* optional */ }
+  try { imagesOnDemand(term); } catch { /* optional */ }
 
   const host = document.createElement("div");
   host.className = "term-host";
   e = {
-    paneId, term, fit, search, webgl: null, host, container: null, ptyId: null, generation: 0, spawning: false,
+    paneId, term, fit, search: null, webgl: null, host, container: null, ptyId: null, generation: 0, spawning: false,
     pendingAck: 0, cols: 0, rows: 0, resizeTimer: null, ro: null, lastOutputAt: 0, lastInputAt: 0, screenVersion: 0, exited: false, early: [],
     parsed: 0, remoteSize: null, keyEvents: false,
   };
@@ -739,9 +736,17 @@ export function clear(paneId: string) {
   screenChanged(e);
 }
 
+function searchOf(e: Entry): Promise<SearchAddon> {
+  return (e.search ??= import("@xterm/addon-search").then(({ SearchAddon }) => {
+    const s = new SearchAddon();
+    e.term.loadAddon(s);
+    return s;
+  }));
+}
+
 export function findNext(paneId: string, q: string, prev = false) {
   const e = entries.get(paneId);
-  if (!e || !q) return false;
+  if (!e || !q) return;
   const opts = {
     caseSensitive: false,
     decorations: {
@@ -753,19 +758,22 @@ export function findNext(paneId: string, q: string, prev = false) {
       activeMatchColorOverviewRuler: "#f5a524",
     },
   };
-  return prev ? e.search.findPrevious(q, opts) : e.search.findNext(q, opts);
+  // One promise per terminal, so what you type is searched in the order you typed it.
+  void searchOf(e).then((s) => { if (entries.has(paneId)) prev ? s.findPrevious(q, opts) : s.findNext(q, opts); }).catch(() => {});
 }
 
 export function clearSearch(paneId: string) {
-  entries.get(paneId)?.search.clearDecorations();
+  void entries.get(paneId)?.search?.then((s) => s.clearDecorations()).catch(() => {});
 }
 
 /** Subscribe to "match N of M" updates for the find bar. Returns an unsubscribe fn. */
 export function onSearchResults(paneId: string, cb: (index: number, count: number) => void): () => void {
   const e = entries.get(paneId);
   if (!e) return () => {};
-  const d = e.search.onDidChangeResults((r) => cb(r.resultIndex, r.resultCount));
-  return () => d.dispose();
+  let off = false;
+  let d: { dispose(): void } | null = null;
+  void searchOf(e).then((s) => { if (!off) d = s.onDidChangeResults((r) => cb(r.resultIndex, r.resultCount)); }).catch(() => {});
+  return () => { off = true; d?.dispose(); };
 }
 
 /**

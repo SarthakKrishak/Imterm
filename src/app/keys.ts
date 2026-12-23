@@ -101,6 +101,7 @@ export function handleKey(e: KeyboardEvent, paneId?: string): boolean {
     return true;
   }
   // Modal dialogs own the keyboard while open: Esc closes them, nothing reaches the terminal.
+  if (s.ui.whatsNew && !s.ui.prompt) return false; // handles its own Esc, and nothing else gets through
   if (s.ui.prompt || s.ui.settings || s.ui.modelPicker || s.ui.onboarding) {
     if (k === "Escape") {
       if (s.ui.prompt) setUi({ prompt: null });
