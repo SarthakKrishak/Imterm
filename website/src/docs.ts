@@ -1,13 +1,7 @@
 // Stylesheets are linked from docs/index.html so the first paint is already styled.
-import { initDownloadCount, initTheme, initTopLinks } from "./theme";
-import { initSmoothScroll } from "./smooth";
-import { initSketches } from "./sketch";
+import { initSite } from "./site";
 
-initTheme();
-initSmoothScroll();
-initTopLinks();
-initDownloadCount();
-initSketches();
+initSite();
 
 const side = document.querySelector<HTMLElement>(".docs-side")!;
 const links = [...side.querySelectorAll<HTMLAnchorElement>(".side-nav a")];

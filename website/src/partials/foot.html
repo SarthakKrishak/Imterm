@@ -1,0 +1,50 @@
+    <footer class="foot">
+      <div class="wrap foot-in">
+        <div class="foot-brand">
+          <a class="brand" href="/"><img src="/favicon.svg" width="24" height="24" alt="" />Termium</a>
+          <p>The terminal for coding agents, made for Windows and built in Rust.</p>
+        </div>
+        <nav class="foot-cols" aria-label="Footer">
+          <div>
+            <p class="foot-h">Product</p>
+            <a href="/#features">Features</a>
+            <a href="/#agents">Agents</a>
+            <a href="/#compare">Compare</a>
+            <a href="/#themes">Themes</a>
+            <a href="/#download">Download</a>
+          </div>
+          <div>
+            <p class="foot-h">Docs</p>
+            <a href="/docs/#install">Install</a>
+            <a href="/docs/#status">Live status</a>
+            <a href="/docs/#checkpoints">Checkpoints</a>
+            <a href="/docs/#shortcuts">Shortcuts</a>
+            <a href="/docs/#troubleshooting">Troubleshooting</a>
+          </div>
+          <div>
+            <p class="foot-h">More</p>
+            <a href="/releases/">Releases</a>
+            <a href="/#privacy">Privacy</a>
+            <a href="/#faq">Questions</a>
+          </div>
+        </nav>
+      </div>
+      <div class="wrap foot-base">
+        <p>© 2026 Termium. Created by <a href="https://github.com/Sarthakkrishak" target="_blank" rel="noopener"><svg class="ic-gh"><use href="#i-github" /></svg>Sarthak Krishak</a>, who also makes Glyph, terminal UI components for React and Ink (coming soon).</p>
+        <p>Product names and logos belong to their owners.</p>
+      </div>
+    </footer>
+
+    <!-- Opens under the Download button that was clicked (the download starts at the same time): the
+         installer isn't code-signed yet, so say which warnings to expect and how to pass them. -->
+    <aside class="dlh" id="dl-help" data-dl-help hidden role="dialog" aria-labelledby="dlh-t">
+      <button class="icon-btn dlh-x" type="button" data-dl-close aria-label="Close"><svg class="ic"><use href="#i-x" /></svg></button>
+      <p class="dlh-t" id="dlh-t">Your download has started</p>
+      <p class="dlh-p">The installer isn't code-signed yet, so Chrome and Windows may show a warning. Here's how to get past it.</p>
+      <ol class="dlh-steps">
+        <li><b>Chrome may scan it for a few seconds.</b> If it says the file isn't commonly downloaded, open your downloads and choose <em>Keep</em>.</li>
+        <li><b>Open %TERMIUM_INSTALLER%.</b> If Windows says "Windows protected your PC", choose <em>More info</em>, then <em>Run anyway</em>.</li>
+        <li><b>Start Termium from the Start menu.</b> No admin rights needed.</li>
+      </ol>
+      <p class="dlh-foot"><span class="dlh-sha" title="%TERMIUM_SHA256%">SHA-256 %TERMIUM_SHA256%</span><a data-dl-retry href="/download/%TERMIUM_INSTALLER%">Didn't start? Try again</a></p>
+    </aside>

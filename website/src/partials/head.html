@@ -1,0 +1,22 @@
+    <meta name="theme-color" content="#0d0d0d" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Termium" />
+    <meta property="og:image" content="https://termium.imaginum.in/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Termium, the terminal for coding agents, made for Windows" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://termium.imaginum.in/og-image.png" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32" />
+    <link rel="icon" href="/favicon-16x16.png" type="image/png" sizes="16x16" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <!-- Stylesheets are linked here, not imported from the script, so the browser waits for them before the first paint. -->
+    <link rel="stylesheet" href="/src/fonts.css" />
+    <link rel="stylesheet" href="/src/site.css" />
+    <script>
+      // Dark by default; a saved choice wins. Runs before paint so there is no flash.
+      try { document.documentElement.dataset.theme = localStorage.getItem("termium-theme") === "light" ? "light" : "dark"; } catch { document.documentElement.dataset.theme = "dark"; }
+    </script>

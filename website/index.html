@@ -3,935 +3,302 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Termium: the terminal for coding agents</title>
-    <meta name="description" content="Termium is a free Windows terminal for coding agents, with a built-in code editor. Run Claude Code, Codex, Gemini CLI, Pi and 14 more side by side, on their own accounts, OpenRouter or local Ollama models. Give them one task and keep the best result, see which one needs you and how much of your plan is left, and rewind anything they break." />
-    <meta name="theme-color" content="#0d0d0d" />
-    <meta property="og:image" content="https://termium.imaginum.in/og-image.png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Termium, the terminal for coding agents" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="https://termium.imaginum.in/og-image.png" />
-    <meta property="og:title" content="Termium: the terminal for coding agents" />
-    <meta property="og:description" content="Run every coding agent side by side. Know which one needs you. Watch their edits live. Rewind anything they break. Free, on Windows." />
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Termium" />
-    <link rel="icon" href="/favicon.ico" sizes="32x32" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32" />
-    <link rel="icon" href="/favicon-16x16.png" type="image/png" sizes="16x16" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="manifest" href="/site.webmanifest" />
-    <!-- Stylesheets are linked here, not imported from the script, so the browser waits for them before the first paint. -->
-    <link rel="stylesheet" href="/src/fonts.css" />
-    <link rel="stylesheet" href="/src/styles.css" />
-    <link rel="stylesheet" href="/src/app.css" />
-    <script>
-      // Light by default; a saved choice wins. Runs before paint so there is no flash.
-      try { document.documentElement.dataset.theme = localStorage.getItem("termium-theme") === "light" ? "light" : "dark"; } catch { document.documentElement.dataset.theme = "dark"; }
-    </script>
+    <title>Termium: the terminal for coding agents, made for Windows</title>
+    <meta name="description" content="Termium is a free Windows terminal for coding agents. Run Claude Code, Codex, Gemini CLI and more side by side, see which one needs you, review every line they change, compare their answers, and undo anything they break." />
+    <link rel="canonical" href="https://termium.imaginum.in/" />
+    <meta property="og:title" content="Termium: the terminal for coding agents, made for Windows" />
+    <meta property="og:description" content="Run every coding agent side by side. Know which one needs you. Review every line they change, and undo anything. Free, on Windows." />
+    <!-- @head -->
+    <link rel="stylesheet" href="/src/demo.css" />
+    <link rel="stylesheet" href="/src/home.css" />
   </head>
   <body>
-    <span id="top" class="top-anchor" aria-hidden="true"></span>
     <a class="skip" href="#main">Skip to content</a>
-    <div class="grain" aria-hidden="true"></div>
-
-    <header class="nav">
-      <div class="nav-in">
-        <a class="brand" href="#top" aria-label="Termium home">
-          <img src="/favicon.svg" width="24" height="24" alt="" />
-          <span class="brand-name">Termium</span>
-        </a>
-        <nav class="nav-links" aria-label="Sections">
-          <a href="#new">What's new</a>
-          <a href="#start">Get started</a>
-          <a href="#features">Features</a>
-          <a href="#compare">Compare</a>
-          <a href="#docs">Docs</a>
-          <a href="/releases/">Releases</a>
-          <a href="#faq">FAQ</a>
-        </nav>
-        <button class="theme-btn" type="button" data-theme-toggle aria-label="Switch to light theme">
-          <svg class="i-sun" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
-          <svg class="i-moon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z" /></svg>
-        </button>
-        <a class="btn btn-sm btn-primary" href="#download">
-          <svg class="win" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M0 0h7.5v7.5H0zM8.5 0H16v7.5H8.5zM0 8.5h7.5V16H0zM8.5 8.5H16V16H8.5z" /></svg>
-          Download
-        </a>
-      </div>
-    </header>
+    <!-- @icons -->
+    <!-- @nav -->
 
     <main id="main">
-      <!-- Hero -->
-      <section class="hero">
-        <div class="hero-glow" aria-hidden="true"></div>
-        <div class="frame hero-in">
-          <a class="kicker" href="/releases/">
-            <span><span class="k-ver">v%TERMIUM_VERSION_SHORT%</span> is out · see what's new</span>
-            <svg class="k-ar" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13c4-1 9-1 15-1M14 7c2 2 4 3.5 5 5-1.5 1.5-3 3-5 5" /></svg>
-          </a>
-          <h1>The terminal for<br /><span class="h1-em sketch-u" data-underline>coding agents.</span></h1>
-          <p class="lede">Run Claude&nbsp;Code, Codex, Gemini&nbsp;CLI and 15 more agents side by side, or give them all the same task and keep the best result. Termium shows which one needs you, how much of your plan is left, and every line they change, and saves a checkpoint before any of them touch your files.</p>
-          <div class="cta">
-            <span class="hand-note hero-note" data-arrow>free, no sign-up</span>
-            <a class="btn btn-primary btn-lg" data-download="windows" href="/api/download/">
-              <svg class="win" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M0 0h7.5v7.5H0zM8.5 0H16v7.5H8.5zM0 8.5h7.5V16H0zM8.5 8.5H16V16H8.5z" /></svg>
-              Download for Windows
-            </a>
-            <a class="btn btn-ghost btn-lg" href="#tour">
-              Take the tour
-              <svg class="btn-ar" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M4 9l4 4 4-4" /></svg>
-            </a>
-          </div>
-          <p class="cta-meta mono">Windows 10 &amp; 11, 64-bit · %TERMIUM_SIZE%<span data-dl-count hidden> · <b data-dl-n></b> downloads so far</span></p>
-          <ul class="hero-facts mono">
-            <li>Free</li>
-            <li>No account</li>
-            <li>No admin rights</li>
-            <li>18 agents + local models</li>
-            <li>Compare agents</li>
-            <li>Plan usage</li>
-            <li>WSL</li>
-            <li>Built in Rust</li>
-          </ul>
-        </div>
-      </section>
-
-      <!-- Tour: the window sticks while six scenes play, one per scroll step. -->
-      <section class="tour" id="tour" aria-label="How Termium works">
-        <div class="tour-sticky">
-          <ol class="steps" role="tablist" aria-label="Tour steps"></ol>
-          <div class="stage">
-            <div class="app" aria-hidden="true">
-              <div class="app-scale"></div>
+      <section class="hero" id="top">
+        <div class="wrap">
+          <h1 class="display">The terminal for coding agents, made for Windows.</h1>
+          <div class="hero-row">
+            <p class="lede">Run Claude Code, Codex, Gemini CLI and <!--until 0.4.1-->15<!--/until--><!--after 0.4.1-->27<!--/after--> more agents side by side. Termium shows which one needs you and every line they change, and it can undo any of it.</p>
+            <div class="hero-get">
+              <div class="cta">
+                <a class="btn btn-primary" data-download="windows" href="/api/download/"><svg class="ic-win"><use href="#i-win" /></svg>Download for Windows</a>
+                <a class="btn btn-ghost" href="/docs/">Read the docs</a>
+              </div>
+              <p class="meta">Free, no account. Windows 10 and 11, %TERMIUM_SIZE%.<span data-dl-count hidden> Downloaded <b data-dl-n></b> times.</span></p>
             </div>
           </div>
-          <div class="caption" aria-live="polite">
-            <p class="cap-title"></p>
-            <p class="cap-text"></p>
-          </div>
         </div>
-      </section>
 
-      <!-- New in this release: the newest features, each with a small picture of the real UI. -->
-      <section class="band new-band" id="new">
-        <div class="frame">
-          <div class="sec-head center rv">
-            <p class="eyebrow mono"><span class="eb-n eb-new">NEW</span>In version %TERMIUM_VERSION_SHORT%</p>
-            <h2>Let them compete. <span class="sketch-u" data-underline>Keep the best.</span></h2>
-            <p class="sec-sub">Give one task to several agents and compare what they did, leave notes on their lines, send CI failures back, point at your running app, and always know how much of your plan is left.</p>
+        <div class="wrap demo" id="tour">
+          <div class="demo-tabs" role="group" aria-label="Look around Termium">
+            <button type="button" data-demo="work">Agents side by side</button>
+            <button type="button" data-demo="overview">Overview</button>
+            <button type="button" data-demo="changes">Changes</button>
+            <button type="button" data-demo="compare">Compare</button>
+            <button type="button" data-demo="code">Code</button>
           </div>
-
-          <div class="bento new-bento">
-            <article class="tile t-wide rv">
-              <div class="viz viz-cmp" aria-hidden="true">
-                <div class="cmp-prompt mono"><span class="c-acc">›</span> Add a dark mode toggle to the settings page</div>
-                <div class="cmp-cols">
-                  <div class="cmp-col best">
-                    <div class="cc-h"><img src="/brands/agent-claude.svg" alt="" />Claude Code<span class="cc-applied">applied</span></div>
-                    <div class="cc-n mono"><span>4 files</span><b class="a">+86</b><b class="d">−12</b></div>
-                    <div class="cc-f mono"><i class="M">M</i>settings.tsx<i class="N">N</i>theme.ts</div>
-                  </div>
-                  <div class="cmp-col">
-                    <div class="cc-h"><img src="/brands/agent-codex.svg" alt="" />Codex<span class="cc-btn">Apply</span></div>
-                    <div class="cc-n mono"><span>3 files</span><b class="a">+61</b><b class="d">−9</b></div>
-                    <div class="cc-f mono"><i class="M">M</i>settings.tsx<i class="M">M</i>app.css</div>
-                  </div>
-                  <div class="cmp-col">
-                    <div class="cc-h"><img src="/brands/agent-gemini.svg" alt="" />Gemini CLI<span class="cc-work"></span></div>
-                    <div class="cc-n mono"><span>Working…</span></div>
-                    <div class="cc-f mono"><i class="M">M</i>settings.tsx</div>
-                  </div>
-                </div>
-              </div>
-              <div class="tx">
-                <h3>Compare agents on one task.</h3>
-                <p>One prompt goes to two to five agents, each in its own git worktree from the same commit. See every file each one changed, apply the result you like to your folder (a checkpoint is taken first), and remove the rest in a click.</p>
-              </div>
-            </article>
-
-            <article class="tile rv">
-              <div class="viz viz-plan" aria-hidden="true">
-                <div class="pl-ring">
-                  <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" class="tr" /><circle cx="32" cy="32" r="27" class="fl" pathLength="100" style="stroke-dasharray: 62 100" /></svg>
-                  <img src="/brands/agent-claude.svg" alt="" />
-                </div>
-                <div class="pl-left"><b>62%</b> left</div>
-                <div class="pl-rows mono">
-                  <div class="pl-r"><span>Current session</span><span>38% used</span><i style="--w: 38%"></i><small>resets in 2h 14m</small></div>
-                  <div class="pl-r"><span>This week</span><span>21% used</span><i style="--w: 21%"></i><small>resets Sun 9:30 PM</small></div>
-                </div>
-              </div>
-              <div class="tx">
-                <h3>Know how much plan is left.</h3>
-                <p>A ring in the status bar shows how much of your Claude or ChatGPT plan is left, from the same numbers <code>/usage</code> shows. Save accounts and switch between them in one click.</p>
-              </div>
-            </article>
-
-            <article class="tile rv">
-              <div class="viz viz-note mono" aria-hidden="true">
-                <div class="nl add"><span class="no">41</span>+  const limit = 100;</div>
-                <div class="nl add"><span class="no">42</span>+  const window = 60_000;</div>
-                <div class="nbub"><span class="nbar"></span>Read these from config, not constants.</div>
-                <div class="nl"><span class="no">43</span>   return rateLimit(limit, window);</div>
-                <div class="nsend"><span>2 notes</span><span class="nbtn"><img src="/brands/agent-claude.svg" alt="" />Send to Claude Code</span></div>
-              </div>
-              <div class="tx">
-                <h3>Notes on the lines they changed.</h3>
-                <p>Click a line number in any diff and say what should change. Your notes go to the agent as one message, each with its file, line and code.</p>
-              </div>
-            </article>
-
-            <article class="tile t-wide rv">
-              <div class="viz viz-pr" aria-hidden="true">
-                <div class="pr-card">
-                  <div class="pr-h"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5" /><circle cx="6" cy="18" r="2.5" /><circle cx="18" cy="18" r="2.5" /><path d="M6 8.5v7M18 15.5V9a3 3 0 0 0-3-3h-4M13 3.5 10.5 6 13 8.5" /></svg><span class="mono pr-n">#128</span>Add rate limiting to the public API</div>
-                  <div class="pr-s">
-                    <span class="pr-b bad">Changes requested</span>
-                    <span class="pr-c ok mono">✓ 5</span><span class="pr-c bad mono">✗ 1</span><span class="pr-c wait mono">● 1</span>
-                    <span class="pr-fill"></span>
-                    <span class="pr-btn">Fix checks</span><span class="pr-btn">Address review</span>
-                  </div>
-                </div>
-                <div class="pr-log mono"><span class="dim">→ Claude Code</span>  These CI checks are failing on #128: <span class="del">test / unit</span>
-<span class="dim">  FAIL src/api/limit.test.ts › returns 429 after 100 requests</span></div>
-              </div>
-              <div class="tx">
-                <h3>Pull requests and CI, sent to the agent.</h3>
-                <p>With the GitHub CLI signed in, Changes shows your branch's pull request, its review and its checks. One click sends the failing CI log, or the reviewers' comments, to your agent. Open a pull request without leaving Termium, and commit from the same panel.</p>
-              </div>
-            </article>
-
-            <article class="tile t-wide rv">
-              <div class="viz viz-pick" aria-hidden="true">
-                <div class="pk-win">
-                  <div class="pk-bar"><i></i><i></i><i></i><span class="mono">localhost:5173/settings</span></div>
-                  <div class="pk-page">
-                    <div class="pk-h"></div>
-                    <div class="pk-line"></div><div class="pk-line s"></div>
-                    <div class="pk-btn-wrap"><span class="pk-tag mono">button.save-btn  120×36</span><span class="pk-btn">Save changes</span></div>
-                    <span class="pk-tool">◎ Click an element… (Esc)</span>
-                  </div>
-                </div>
-                <div class="pk-out mono">
-                  <div class="po-h"><img src="/brands/agent-claude.svg" alt="" />Claude Code's prompt</div>
-                  <div>[Element from the preview of localhost:5173/settings]</div>
-                  <div><span class="dim">Component:</span> SaveButton (src/settings/SaveButton.tsx:12)</div>
-                  <div><span class="dim">Selector:</span> main &gt; form &gt; button.save-btn</div>
-                  <div><span class="dim">Computed styles:</span> padding: 8px 14px; border-radius: 6px…</div>
-                  <div class="po-ask">Change this element: <span class="caret"></span></div>
-                </div>
-              </div>
-              <div class="tx">
-                <h3>Point at your running app.</h3>
-                <p>Preview opens your dev server in its own window. Pick any element and its selector, HTML, styles, and the component and source file when your dev build exposes them, land in your agent's prompt. Say what to change, press Enter.</p>
-              </div>
-            </article>
-
-            <article class="tile rv">
-              <div class="viz viz-inst viz-wsl mono" aria-hidden="true">
-                <div class="term"><span class="ok">you@laptop</span>:<span class="hi">~/acme-api</span>$ claude
-<span class="hi">✻ Welcome to Claude Code</span>
-<span class="dim">  cwd: /home/you/acme-api</span>
-› Upgrade to Postgres 17
-<span class="ok">● Update(db/migrate.sql)</span></div>
-                <div class="wsl-tag"><img src="/brands/shell-ubuntu.svg" alt="" />Ubuntu · main · 3 changed</div>
-              </div>
-              <div class="tx">
-                <h3>Agents inside WSL.</h3>
-                <p>Open a folder that lives in a WSL distro and its terminals and agents run in that distro, with your Linux shell. Git, Changes, checkpoints and Compare work there too.</p>
-              </div>
-            </article>
+          <div class="app" data-app role="group" aria-label="A working picture of Termium"></div>
+          <div class="demo-foot">
+            <p data-say aria-live="polite"></p>
+            <button type="button" class="link" data-again>Start over</button>
           </div>
-        </div>
-      </section>
-
-      <!-- Get started: what a new user does, in order -->
-      <section class="band" id="start">
-        <div class="frame">
-          <div class="sec-head center rv">
-            <p class="eyebrow mono"><span class="eb-n">00</span>Get started</p>
-            <h2>Up and running in <span class="sketch-u" data-underline>three steps.</span></h2>
-            <p class="sec-sub">Termium is a terminal built around AI coding agents: command-line tools like Claude Code or Codex that read and change your code while you watch. Here's all it takes.</p>
-          </div>
-        <div class="steps3">
-          <article class="step3 rv">
-            <span class="sn">1</span>
-            <h3>Install Termium</h3>
-            <p>A %TERMIUM_SIZE% installer for 64-bit Windows 10 and 11. No admin rights, no account. It finds your shells and the agents you already have.</p>
-            <div class="sx"><span>PowerShell</span><span>Git Bash</span><span>WSL</span><span>Command Prompt</span></div>
-          </article>
-          <article class="step3 rv">
-            <span class="sn">2</span>
-            <h3>Open your project</h3>
-            <p>Open a folder and it becomes a <b>space</b>: its own tabs, agents and git status. Pin the ones you use most, or right-click any folder in File Explorer and choose Open in Termium.</p>
-            <div class="sx"><span>Spaces</span><span>Pinned spaces</span><span>Explorer menu</span></div>
-          </article>
-          <article class="step3 rv">
-            <span class="sn">3</span>
-            <h3>Start an agent</h3>
-            <p>Press <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Space</kbd> and pick one. Don't have it yet? Termium runs its official installer for you, then starts it on your account, OpenRouter, or a local model.</p>
-            <div class="sx"><span><img src="/brands/agent-claude.svg" alt="" />Claude Code</span><span><img src="/brands/agent-codex.svg" alt="" />Codex</span><span><img src="/brands/agent-gemini.svg" alt="" />Gemini</span><span>+15</span></div>
-          </article>
-        </div>
-        <p class="then rv"><b>Then let them work.</b> The sidebar shows every agent as working, done or needing you (an orange dot), and a chime plays when one wants you. Open the <b>Code</b> view, the built-in editor, to see their edits land, the <b>Changes</b> panel to review the diff, and restore a checkpoint if anything goes wrong.</p>
         </div>
       </section>
 
       <!-- Agents -->
-      <section class="band" id="agents">
-        <div class="frame">
-          <div class="sec-head center rv">
-            <p class="eyebrow mono"><span class="eb-n">01</span>Agents</p>
-            <h2>Bring the agents <span class="sketch-u" data-underline>you already use.</span></h2>
-            <p class="sec-sub">Termium knows 18 agent CLIs and Ollama. It finds the ones you have, installs the ones you don't with each vendor's own installer, knows how each one asks for input, and resumes it where it left off. Any other command can be added in Settings.</p>
-          </div>
-        <div class="marquee rv" aria-label="Supported agents">
-          <ul class="mq-track">
-            <li><img src="/brands/agent-claude.svg" alt="" width="24" height="24" />Claude Code</li>
-            <li><img src="/brands/agent-codex.svg" alt="" width="24" height="24" />Codex</li>
-            <li><img src="/brands/agent-gemini.svg" alt="" width="24" height="24" />Gemini CLI</li>
-            <li><img src="/brands/agent-copilot.svg" alt="" width="24" height="24" />Copilot CLI</li>
-            <li><img src="/brands/agent-cursor.svg" alt="" width="24" height="24" />Cursor Agent</li>
-            <li><img src="/brands/agent-opencode.svg" alt="" width="24" height="24" />OpenCode</li>
-            <li><img src="/brands/agent-qwen.svg" alt="" width="24" height="24" />Qwen Code</li>
-            <li><img src="/brands/agent-antigravity.svg" alt="" width="24" height="24" />Antigravity</li>
-            <li><img src="/brands/agent-pi.svg" alt="" width="24" height="24" />Pi</li>
-            <li><img src="/brands/agent-amp.svg" alt="" width="24" height="24" />Amp</li>
-            <li><img src="/brands/agent-droid.svg" alt="" width="24" height="24" />Droid</li>
-            <li><img src="/brands/agent-kimi.svg" alt="" width="24" height="24" />Kimi Code</li>
-            <li><img src="/brands/agent-kiro.svg" alt="" width="24" height="24" />Kiro CLI</li>
-            <li><img src="/brands/agent-cline.svg" alt="" width="24" height="24" />Cline</li>
-            <li><img src="/brands/agent-kilo.svg" alt="" width="24" height="24" />Kilo Code</li>
-            <li><img src="/brands/agent-auggie.svg" alt="" width="24" height="24" />Auggie</li>
-            <li><img src="/brands/agent-crush.svg" alt="" width="24" height="24" />Crush</li>
-            <li><img src="/brands/agent-aider.svg" alt="" width="24" height="24" />Aider</li>
-            <li><img src="/brands/agent-ollama.svg" alt="" width="24" height="24" />Ollama</li>
-          </ul>
+      <section class="sec wrap" id="agents">
+        <div class="head">
+          <h2 class="display">Bring the agents you already use.</h2>
+          <p class="lede">Termium finds the ones on your PC, and installs any others with their maker's own command. They sign in the way they always do, so your plans and keys keep working.</p>
         </div>
-          <div class="shells rv">
-            <p class="mono shells-label">In the shells you know</p>
-            <ul>
-              <li><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M3.2 1.5h12L12.8 14.5H.8z" fill="#2671be" /><path d="m4.6 5 3.1 3-3.9 3M7.8 11.2h3.4" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>PowerShell</li>
-              <li><img src="/brands/shell-git.svg" alt="" width="18" height="18" />Git Bash</li>
-              <li><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><rect x=".5" y="1.5" width="15" height="13" rx="2.5" fill="#0c0c0c" stroke="#6b6b73" /><path d="m4 6 2.2 2L4 10M7.5 10.5H11" fill="none" stroke="#e6e6e6" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg>Command Prompt</li>
-              <li><img src="/brands/shell-ubuntu.svg" alt="" width="18" height="18" />Ubuntu</li>
-              <li><img src="/brands/shell-debian.svg" alt="" width="18" height="18" />Debian</li>
-              <li><img src="/brands/shell-archlinux.svg" alt="" width="18" height="18" />Arch</li>
-              <li><span class="mono shells-more">and every WSL distro</span></li>
-            </ul>
+        <div class="agents">
+          <div class="pane agent-grid" data-agents role="group" aria-label="Agents Termium knows"></div>
+          <div class="pane ui agent-out" aria-live="polite">
+            <div class="pane-h"><svg class="ic-ps"><use href="#i-pwsh" /></svg><b data-ag-title></b></div>
+            <div class="mono agent-term" data-ag-term></div>
           </div>
+        </div>
+        <p class="after">Any other command works too: add it in Settings. Claude Code, Codex and OpenCode can also run on models from OpenRouter, or on your own PC with Ollama.</p>
+      </section>
+
+      <!-- Knowing who needs you -->
+      <section class="sec wrap" id="features">
+        <div class="wait">
+          <div class="wait-text">
+            <h2 class="display">Stop checking on your agents.</h2>
+            <p class="lede">An agent that needs a yes just sits there. Termium notices the moment one stops, plays a chime, and marks it in orange. Press <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>J</kbd> to go straight to it.</p>
+            <div class="sounds">
+              <button type="button" class="btn btn-ghost" data-chime="needs"><svg class="ic"><use href="#i-speaker" /></svg>Hear “needs you”</button>
+              <button type="button" class="btn btn-ghost" data-chime="done"><svg class="ic"><use href="#i-speaker" /></svg>Hear “done”</button>
+            </div>
+          </div>
+          <figure class="pane ui lanes" data-lanes>
+            <div class="lanes-grid" data-lanes-grid></div>
+            <figcaption><span class="lg working"></span>Working<span class="lg needs"></span>Needs you<span class="lg done"></span>Done<span class="lanes-t mono" data-lanes-t></span></figcaption>
+          </figure>
         </div>
       </section>
 
-      <!-- Features: bento tiles, each with a small live picture of the feature. -->
-      <section class="band" id="features">
-        <div class="frame">
-          <div class="sec-head rv">
-            <p class="eyebrow mono"><span class="eb-n">02</span>Features</p>
-            <h2>Built around what agents <span class="sketch-u" data-underline>actually do.</span></h2>
-            <p class="sec-sub">Agents ask for approval, go quiet, edit dozens of files, finish, and sometimes break things. Termium is built for each of those moments, around the shell you already know.</p>
-          </div>
+      <!-- Compare agents -->
+      <section class="sec wrap" id="compete">
+        <div class="head">
+          <h2 class="display">One task, three answers. Keep the best.</h2>
+          <p class="lede">Give the same task to up to five agents. Each works in its own copy of your project, so they never touch your files or each other. Pick one and its changes land in your folder.</p>
+        </div>
+        <div class="fork" data-fork role="radiogroup" aria-label="Pick the answer to keep"></div>
+      </section>
 
-          <div class="bento">
-            <article class="tile t-wide rv">
-              <div class="viz viz-status" aria-hidden="true">
-                <div class="row"><img src="/brands/agent-claude.svg" alt="" /><span class="nm">Claude Code</span><span class="st st-working"></span><span class="lbl working">Working</span><span class="act mono">Update(src/api/limit.ts)</span></div>
-                <div class="row hl"><img src="/brands/agent-codex.svg" alt="" /><span class="nm">Codex</span><span class="st st-needs"></span><span class="lbl needs">Needs you</span><span class="act mono">Allow: pnpm add -D supertest?</span></div>
-                <div class="row"><img src="/brands/agent-gemini.svg" alt="" /><span class="nm">Gemini CLI</span><span class="st st-done"></span><span class="lbl done">Done</span><span class="act mono">All 14 tests pass</span></div>
-                <div class="row dim"><img src="/brands/agent-opencode.svg" alt="" /><span class="nm">OpenCode</span><span class="st st-idle"></span><span class="lbl">Idle</span><span class="act mono">Waiting for a prompt</span></div>
+      <!-- Review and undo -->
+      <section class="sec wrap" id="review">
+        <div class="head head-one">
+          <h2 class="display">Read every line. Undo any of it.</h2>
+        </div>
+        <div class="two two-wide">
+          <article class="pane cell">
+            <h3>Go back to before it went wrong</h3>
+            <p>Termium saves your project before each agent starts, files git doesn't track included. Your branches and commits are never touched. Drag to go back.</p>
+            <div class="ui inset rewind" data-rewind>
+              <div class="mono rw-code" data-rw-code></div>
+              <div class="rw-bar">
+                <input type="range" min="0" max="2" step="1" value="2" aria-label="Checkpoint" data-rw />
+                <div class="rw-stops"><span>Before Claude Code<small>9:41</small></span><span>Before Codex<small>9:47</small></span><span>Now<small data-rw-n>4 files changed</small></span></div>
               </div>
-              <div class="tx">
-                <h3>Know which agent needs you.</h3>
-                <p>Every agent shows Working, Needs you, Done or Idle, and the Overview shows what each one is doing right now. <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>J</kbd> jumps to the next one waiting.</p>
-              </div>
-            </article>
-
-            <article class="tile rv">
-              <div class="viz viz-chime" aria-hidden="true">
-                <div class="toast-x">
-                  <img src="/brands/agent-codex.svg" alt="" />
-                  <div><p class="t1">Codex needs you</p><p class="t2">acme-web · wants to run a command</p></div>
-                  <span class="eq"><i></i><i></i><i></i><i></i><i></i></span>
-                </div>
-                <div class="toast-x ghost">
-                  <img src="/brands/agent-claude.svg" alt="" />
-                  <div><p class="t1">Claude Code finished</p><p class="t2">acme-web · 2m 14s</p></div>
-                </div>
-              </div>
-              <div class="tx">
-                <h3>A chime when it's your turn.</h3>
-                <p>A rising two-note chime when an agent asks, a soft chord when it finishes. Even with Termium minimised.</p>
-              </div>
-            </article>
-
-            <article class="tile t-wide rv">
-              <div class="viz viz-code mono" aria-hidden="true">
-                <div class="ed">
-                  <div class="bar"><span class="tab">limit.ts</span><span>server.ts</span><span class="fill"></span><span class="follow"><i></i>Following Claude Code</span></div>
-                  <div class="body">
-                    <div class="ln"><span>1</span><span><span class="k">import</span> { <span class="t">Request</span> } <span class="k">from</span> <span class="s">"express"</span>;</span></div>
-                    <div class="ln"><span>2</span><span></span></div>
-                    <div class="ln new"><span>3</span><span><span class="c">// 100 requests a minute per key</span></span></div>
-                    <div class="ln new"><span>4</span><span><span class="k">export function</span> <span class="f">rateLimit</span>(perMinute = <span class="t">100</span>) {</span></div>
-                    <div class="ln new"><span>5</span><span>  <span class="k">const</span> hits = <span class="k">new</span> <span class="t">Map</span>&lt;<span class="t">string</span>, <span class="t">number</span>&gt;();</span></div>
-                    <div class="ln"><span>6</span><span>  <span class="k">return</span> (req: <span class="t">Request</span>) =&gt; { … }</span></div>
-                  </div>
-                </div>
-              </div>
-              <div class="tx">
-                <h3>A code editor, built in.</h3>
-                <p>The Code view is an IDE-style editor beside the terminal: file tree, tabs, <kbd>Ctrl</kbd><kbd>P</kbd>, search, and syntax highlighting for TypeScript, Python, Rust, Go and more. As an agent saves a file it opens there with the new lines highlighted, and a bar beside each line shows what changed since your last commit, green for new and blue for changed. Edit and save too: Termium won't overwrite a file an agent just changed.</p>
-              </div>
-            </article>
-
-            <article class="tile rv">
-              <div class="viz viz-local" aria-hidden="true">
-                <div class="lm on"><img src="/brands/agent-ollama.svg" alt="" /><span>qwen3-coder:30b<small>30.5B · Q4_K_M · 18 GB</small></span><span class="use">Default</span></div>
-                <div class="lm"><img src="/brands/agent-ollama.svg" alt="" /><span>gpt-oss:20b<small>20.9B · MXFP4 · 13 GB</small></span><span class="mono" style="font-size:11px;color:var(--fg-4)">Use</span></div>
-                <div class="lm"><img src="/brands/agent-ollama.svg" alt="" /><span>devstral:24b<small>23.6B · Q4_K_M · 14 GB</small></span><span class="mono" style="font-size:11px;color:var(--fg-4)">Use</span></div>
-              </div>
-              <div class="tx">
-                <h3>Your account, any model, or local.</h3>
-                <p>Run Claude Code, Codex and OpenCode on their own login, on 300+ models through OpenRouter, or on a model on your own PC with Ollama. Termium installs and starts Ollama for you.</p>
-              </div>
-            </article>
-
-            <article class="tile rv">
-              <div class="viz viz-cp" aria-hidden="true">
-                <div class="cpl on"><span class="dot"></span><div><p class="l">Before Codex</p><p class="m mono">main · 2 min ago · 4 files</p></div><span class="rs">Restore</span></div>
-                <div class="cpl"><span class="dot"></span><div><p class="l">Before Claude Code</p><p class="m mono">main · 6 min ago</p></div></div>
-                <div class="cpl"><span class="dot"></span><div><p class="l">Before the router refactor</p><p class="m mono">manual · yesterday</p></div></div>
-              </div>
-              <div class="tx">
-                <h3>Rewind anything.</h3>
-                <p>Your working tree, untracked files included, is saved before each agent starts. Never on your branches.</p>
-              </div>
-            </article>
-
-            <article class="tile rv">
-              <div class="viz viz-fan" aria-hidden="true">
-                <div class="prompt mono"><span class="c-acc">›</span> Add rate limiting to the public API<span class="caret"></span></div>
-                <svg class="fan" viewBox="0 0 200 44" preserveAspectRatio="none"><path d="M100 0v10c0 7-6 12-13 12H49c-7 0-13 5-13 12v10M100 10c0 7 6 12 13 12h46c7 0 13 5 13 12v10" /></svg>
-                <div class="chips"><span><img src="/brands/agent-claude.svg" alt="" />Claude Code</span><span><img src="/brands/agent-codex.svg" alt="" />Codex</span></div>
-              </div>
-              <div class="tx">
-                <h3>One prompt, many agents.</h3>
-                <p>Write once, send to several agents and compare their answers. Keep the prompts you reuse as snippets.</p>
-              </div>
-            </article>
-
-
-            <article class="tile rv">
-              <div class="viz viz-menu" aria-hidden="true">
-                <div class="xm">
-                  <div class="xi"><span class="fold"></span>Open</div>
-                  <div class="xi on"><img src="/favicon.svg" alt="" />Open in Termium<span class="ar">›</span></div>
-                  <div class="xi dim">Copy as path</div>
-                </div>
-                <div class="xm sub">
-                  <div class="xi on"><img src="/brands/agent-claude.svg" alt="" />Claude Code</div>
-                  <div class="xi"><img src="/brands/agent-codex.svg" alt="" />Codex</div>
-                  <div class="xi"><img src="/brands/agent-gemini.svg" alt="" />Gemini CLI</div>
-                  <div class="xsep"></div>
-                  <div class="xi"><svg viewBox="0 0 16 16"><path d="M3.2 1.5h12L12.8 14.5H.8z" fill="#2671be"/><path d="m4.6 5 3.1 3-3.9 3M7.8 11.2h3.4" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Terminal</div>
-                </div>
-              </div>
-              <div class="tx">
-                <h3>Start from any folder.</h3>
-                <p>Right-click a project in File Explorer and open an agent right there, as a new tab in the running window.</p>
-              </div>
-            </article>
-            <article class="tile rv">
-              <div class="viz viz-pins" aria-hidden="true">
-                <!-- The app's sidebar in miniature: a pinned space with its agents, then the others, folded. -->
-                <div class="vp-h">Pinned</div>
-                <div class="vp-sp on"><svg viewBox="0 0 24 24"><path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>acme-web<span class="br">main</span></div>
-                <div class="vp-ag hl"><img src="/brands/agent-codex.svg" alt="" />Command palette v2<i class="needs"></i></div>
-                <div class="vp-ag"><img src="/brands/agent-claude.svg" alt="" />Fix flaky auth tests<i class="spin"></i></div>
-                <div class="vp-h">Spaces</div>
-                <div class="vp-sp"><svg viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>api<span class="ct">2</span></div>
-                <div class="vp-sp"><svg viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>docs<span class="ct">1</span></div>
-              </div>
-              <div class="tx">
-                <h3>Spaces you can colour, group and fold.</h3>
-                <p>Each project is a space. Give it a colour, club related ones into a named group like browser tab groups, pin the ones you live in and fold the rest. An orange dot shows when an agent inside needs you.</p>
-              </div>
-            </article>
-            <article class="tile rv">
-              <div class="viz viz-inst mono" aria-hidden="true">
-                <div class="term"><span class="hi">&gt;t  Installing Gemini CLI</span>
-<span class="dim">    with npm (@google/gemini-cli)</span>
-1. Node.js 20 or newer
-<span class="ok">   Node.js 22 found.</span>
-2. Gemini CLI
-<span class="ok">OK Gemini CLI is installed: 0.21.0</span>
-<span class="hi">[Press Enter to start Gemini CLI.]</span></div>
-              </div>
-              <div class="tx">
-                <h3>Any agent, one click away.</h3>
-                <p>Pick an agent you don't have and Termium runs its official installer in a tab, adds Node.js first if it needs it, and checks it works. Enter starts it.</p>
-              </div>
-            </article>
-            <article class="tile rv">
-              <div class="viz viz-usage mono" aria-hidden="true">
-                <div class="ur"><span>Termium</span><span class="ubar b1"></span><span class="v">1.2%</span></div>
-                <div class="ur"><span>Claude Code</span><span class="ubar b2"></span><span class="v">412 MB</span></div>
-                <div class="ur"><span>Codex</span><span class="ubar b3"></span><span class="v">188 MB</span></div>
-                <div class="ur"><span>vite dev</span><span class="ubar b4"></span><span class="v">96 MB</span></div>
-              </div>
-              <div class="tx">
-                <h3>See what it costs your PC.</h3>
-                <p>A live dashboard of CPU and memory for Termium, each agent, and every MCP and dev server they started.</p>
-              </div>
-            </article>
-            <article class="tile t-wide t-diff rv">
-              <div class="viz viz-diff mono" aria-hidden="true">
-                <div class="dh"><span class="k M">M</span>src/api/server.ts<span class="n"><b class="a">+9</b><b class="d">−3</b></span></div>
-                <div class="hunk">@@ -1,8 +1,9 @@</div>
-                <div class="ctx"> import express from "express";</div>
-                <div class="add">+import { rateLimit } from "./limit";</div>
-                <div class="ctx"> const app = express();</div>
-                <div class="del">-app.use("/api", routes);</div>
-                <div class="add">+app.use("/api", rateLimit({ perMinute: 100 }), routes);</div>
-              </div>
-              <div class="tx">
-                <h3>Review every change as it lands.</h3>
-                <p>The Changes panel follows git while agents work: every file, its totals and its diff. Copy a diff, or drop a path straight into the prompt.</p>
-              </div>
-            </article>
-            <article class="tile rv">
-              <div class="viz viz-inst mono" aria-hidden="true">
-                <div class="term"><span class="dim">PS C:\code\acme-web&gt;</span> claude --continue
-<span class="hi">✻ Resuming conversation</span>
-<span class="dim">  "Add rate limiting to the public API"</span>
-<span class="ok">  ✓ 3 of 5 steps done</span>
-  › Next: tests for limit.ts</div>
-              </div>
-              <div class="tx">
-                <h3>Pick up where you left off.</h3>
-                <p>Close Termium mid-task and your spaces, tabs and splits come back next time, with Claude Code, Codex, OpenCode and Pi resuming their conversations.</p>
-              </div>
-            </article>
-          </div>
-
-          <ul class="more rv">
-            <li><span class="mono k">GPU</span>WebGL rendering with Unicode 11 widths</li>
-            <li><span class="mono k">IMG</span>Sixel and inline images in the terminal</li>
-            <li><span class="mono k">19</span>Themes; the whole app takes on each one's tint</li>
-            <li><span class="mono k">⊞</span>Split panes, and spaces that group tabs by repo</li>
-            <li><span class="mono k">SKL</span>Skills page: every Claude Code skill you have, and popular ones added in a click</li>
-            <li><span class="mono k">⑂</span>A tab for each subagent when Claude Code works as a team</li>
-            <li><span class="mono k">↺</span>Layouts and agents come back on relaunch</li>
-            <li><span class="mono k">⎇</span>Start an agent in its own git worktree</li>
-            <li><span class="mono k">300+</span>Models through OpenRouter, key kept in Credential Manager</li>
-            <li><span class="mono k">LLM</span>Local models with Ollama: detected, installed, pulled and chosen in Settings</li>
-            <li><span class="mono k">CODE</span>Built-in code editor: file tree, tabs, Ctrl+P, search, live reload and Follow agents</li>
-            <li><span class="mono k">⧉</span>Clipboard history that never records passwords</li>
-            <li><span class="mono k">→</span>"Open in Termium" from the File Explorer menu</li>
-            <li><span class="mono k">✓</span>Diagnostics: one check for agents, shells, git and Windows pieces</li>
-            <li><span class="mono k">≠</span>Warns when two agents edit the same file in the same folder</li>
-            <li><span class="mono k">KEY</span>Flags API keys and private keys in changes before you commit</li>
-            <li><span class="mono k">TOK</span>Tokens per agent, read from Claude Code and Codex's own logs</li>
-            <li><span class="mono k">↻</span>Continues Codex by itself when its usage limit resets</li>
-            <li><span class="mono k">▮</span>The taskbar button shows when an agent works or needs you</li>
-            <li><span class="mono k">⇄</span>Compare agents on one task, each in its own worktree</li>
-            <li><span class="mono k">PR</span>Pull requests, reviews and CI checks in the Changes panel</li>
-            <li><span class="mono k">◎</span>Preview your app and pick elements for the agent</li>
-            <li><span class="mono k">%</span>How much plan is left, and one-click account switching</li>
-            <li><span class="mono k">WSL</span>Agents and git inside WSL distros</li>
-            <li><span class="mono k">↑</span>Updates in one click, whenever it suits you</li>
-          </ul>
+            </div>
+          </article>
+          <article class="pane cell">
+            <h3>Leave notes on their lines</h3>
+            <p>Pick a line and say what's wrong with it. Your notes go to the agent as one message, each with its file, line and code.</p>
+            <div class="ui inset notes" data-notes></div>
+          </article>
         </div>
       </section>
 
-      <!-- Compare: what you get over the terminals people already use for agents -->
-      <section class="band" id="compare">
-        <div class="frame">
-          <div class="sec-head rv">
-            <p class="eyebrow mono"><span class="eb-n">03</span>Compare</p>
-            <h2>Why not just use <span class="sketch-u" data-underline>a terminal?</span></h2>
-            <p class="sec-sub">Most people run coding agents in Windows Terminal or in VS Code's terminal. Both run them well. What they don't do is keep track of the agents for you, and that's what Termium adds.</p>
+      <!-- Preview and plan -->
+      <section class="sec wrap" id="preview">
+        <div class="two two-pick">
+          <article class="pane cell">
+            <h2 class="display small">Point at it instead of describing it.</h2>
+            <p>Open your dev server in Preview and pick anything on the page. The agent gets its component, source file, selector and styles. You say what to change.</p>
+            <div class="pick" data-pick>
+              <div class="pick-page" data-pick-page>
+                <div class="pp-bar mono">localhost:5173/pricing</div>
+                <div class="pp-in">
+                  <button type="button" class="pp-h" data-el="h">Simple pricing</button>
+                  <button type="button" class="pp-p" data-el="p">Start free. Upgrade when your team grows.</button>
+                  <button type="button" class="pp-b" data-el="b">Choose Pro</button>
+                  <button type="button" class="pp-l" data-el="l">Compare plans</button>
+                </div>
+              </div>
+              <div class="ui pick-out mono" data-pick-out aria-live="polite"></div>
+            </div>
+          </article>
+          <article class="pane cell plan" id="plan">
+            <h2 class="display small">See how much plan is left.</h2>
+            <p>The same numbers <span class="mono">/usage</span> shows, always in the status bar. Save your accounts and switch in one click.</p>
+            <div class="ui inset plan-ui" data-plan-ui></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Works with -->
+      <section class="sec wrap" id="works-with">
+        <div class="works">
+          <h2 class="display">Fits the setup you already have.</h2>
+          <dl class="works-list">
+            <div><dt><svg class="ic"><use href="#i-pwsh" /></svg>PowerShell, Git Bash, Command Prompt</dt><dd>Your shells, profiles and prompts, with splits and tabs.</dd></div>
+            <div><dt><img src="/brands/shell-ubuntu.svg" alt="" />WSL</dt><dd>Open a folder inside a distro and its agents, git and checkpoints run there.</dd></div>
+            <!--after 0.4.1-->
+            <div><dt><svg class="ic"><use href="#i-server" /></svg>SSH</dt><dd>Save your servers once. Open a terminal there in a click, with port forwarding, and reconnect with Enter.</dd></div>
+            <!--/after-->
+            <div><dt><svg class="ic"><use href="#i-github" /></svg>GitHub</dt><dd>See your pull request and its checks. Send a failing log or a reviewer's comments to the agent.</dd></div>
+            <div><dt><svg class="ic"><use href="#i-folder" /></svg>File Explorer</dt><dd>Right-click any folder and start an agent in it.</dd></div>
+            <div><dt><svg class="ic"><use href="#i-code" /></svg>Your editor</dt><dd>Read and touch up files in the built-in one, or Ctrl+Click to open them in yours.</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <!-- Light -->
+      <section class="sec wrap" id="speed">
+        <div class="head">
+          <h2 class="display">Light enough to forget about.</h2>
+          <p class="lede">Agents already ask a lot of your PC. Termium is written in Rust and stays out of their way.</p>
+        </div>
+        <!--after 0.4.1-->
+        <figure class="pane cpu">
+          <figcaption><b>CPU with four agents working</b><span>Share of one core, lower is better</span></figcaption>
+          <div class="cpu-row"><span>Now</span><i style="--w: 40.3%"></i><b class="mono">7.3%</b></div>
+          <div class="cpu-row old"><span>0.4.1</span><i style="--w: 100%"></i><b class="mono">18.1%</b></div>
+          <p>Average of eight side-by-side samples of 10 seconds each, on a Ryzen 5 5600H laptop with other programs running, 23 December 2026.</p>
+        </figure>
+        <!--/after-->
+        <ul class="facts">
+          <li><b>0% CPU while agents wait</b><span>When nothing moves on screen, Termium does nothing.</span></li>
+          <li><b>Minimised means asleep</b><span>It stops drawing and hands memory back, but still hears your agents.</span></li>
+          <li><b>Nothing left behind</b><span>Close a pane and everything it started ends too: agents, servers, all of it.</span></li>
+        </ul>
+        <details class="more">
+          <summary>How fast it prints, next to Windows Terminal<svg class="ic"><use href="#i-down" /></svg></summary>
+          <div class="bench">
+            <table>
+              <thead><tr><th scope="col">MB per second, higher is better</th><th scope="col">Termium</th><th scope="col">Windows Terminal</th><th scope="col">Console Host</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Plain text</th><td>14.1</td><td>68.6</td><td>3.9</td></tr>
+                <tr><th scope="row">Coloured text</th><td>10.1</td><td>18.0</td><td>1.8</td></tr>
+                <tr><th scope="row">Unicode</th><td>15.6</td><td>56.0</td><td>4.1</td></tr>
+              </tbody>
+            </table>
+            <p>Windows Terminal is a native app. It's faster at raw output, 2 to 5 times in this test, and lighter on memory. Measured on 5 December 2026 with Termium 0.1, Windows Terminal 1.24.11321 and Windows 11; each number is the median of six runs. <a class="link" href="/bench/bench.ps1" download>Get the speed test</a> and run it on your PC.</p>
           </div>
-        <div class="cmp rv">
-          <table>
-            <thead>
-              <tr><th></th><th class="us">Termium</th><th>Windows Terminal</th><th>VS Code terminal</th></tr>
-            </thead>
+        </details>
+      </section>
+
+      <!-- Themes -->
+      <section class="sec wrap" id="themes">
+        <div class="head">
+          <h2 class="display">Nineteen themes. Try one on this page.</h2>
+          <p class="lede">In Termium the whole window takes on the theme, not just the text. The same goes here.</p>
+        </div>
+        <div class="themes" data-themes role="group" aria-label="Themes"></div>
+      </section>
+
+      <!-- Against other terminals -->
+      <section class="sec wrap" id="compare">
+        <div class="head">
+          <h2 class="display">What it adds to a terminal.</h2>
+          <p class="lede">Most people run agents in Windows Terminal or in VS Code's terminal. Both run them well, but neither keeps track of them for you.</p>
+        </div>
+        <div class="table-in" tabindex="0" role="region" aria-label="Termium next to other terminals">
+          <table class="vs">
+            <thead><tr><th></th><th scope="col">Termium</th><th scope="col">Windows Terminal</th><th scope="col">VS Code's terminal</th></tr></thead>
             <tbody>
-                <tr><td>Runs Claude Code, Codex, Gemini CLI and any other agent CLI</td><td class="us"><span class="y">Yes</span></td><td><span class="y">Yes</span></td><td><span class="y">Yes</span></td></tr>
-                <tr><td>Tabs, splits, PowerShell, Git Bash and WSL</td><td class="us"><span class="y">Yes</span></td><td><span class="y">Yes</span></td><td><span class="y">Yes</span></td></tr>
-                <tr><td>Knows each agent's state: working, needs you, done</td><td class="us"><span class="y">Yes</span></td><td><span class="n">No notion of agents</span></td><td><span class="n">No notion of agents</span></td></tr>
-                <tr><td>Tells you when an agent needs you</td><td class="us"><span class="y">Chime, Windows notification, taskbar</span></td><td><span class="p">Only the terminal bell</span></td><td><span class="p">Only the terminal bell</span></td></tr>
-                <tr><td>One overview of every agent across projects</td><td class="us"><span class="y">Jump to the next one waiting</span></td><td><span class="n">No</span></td><td><span class="n">No</span></td></tr>
-                <tr><td>A code editor beside the terminal</td><td class="us"><span class="y">Code view: tree, tabs, Ctrl+P, edit and save</span></td><td><span class="n">No</span></td><td><span class="y">Yes, a full IDE</span></td></tr>
-                <tr><td>See the files agents edit, live</td><td class="us"><span class="y">Code view, follows the agent</span></td><td><span class="n">No</span></td><td><span class="y">The editor reloads changed files</span></td></tr>
-                <tr><td>Review every change as it lands</td><td class="us"><span class="y">Changes panel with diffs</span></td><td><span class="n">No</span></td><td><span class="y">Source Control</span></td></tr>
-                <tr><td>Snapshot your code before each agent starts</td><td class="us"><span class="y">One-click restore, never on your branches</span></td><td><span class="n">No</span></td><td><span class="n">Not for agents in the terminal</span></td></tr>
-                <tr><td>Send one prompt to several agents</td><td class="us"><span class="y">Composer, with snippets</span></td><td><span class="p">Broadcast typing to panes</span></td><td><span class="n">No</span></td></tr>
-                <tr><td>Give one task to several agents and keep the best result</td><td class="us"><span class="y">Compare: a worktree each, apply one</span></td><td><span class="n">No</span></td><td><span class="n">No</span></td></tr>
-                <tr><td>Notes on changed lines, sent to the agent</td><td class="us"><span class="y">Click a line in any diff</span></td><td><span class="n">No</span></td><td><span class="p">Comments, but not to the agent</span></td></tr>
-                <tr><td>Failing CI and review comments, sent to the agent</td><td class="us"><span class="y">One click, through the GitHub CLI</span></td><td><span class="n">No</span></td><td><span class="p">With extensions</span></td></tr>
-                <tr><td>Point at an element in your running app</td><td class="us"><span class="y">Preview, then Pick element</span></td><td><span class="n">No</span></td><td><span class="n">No</span></td></tr>
-                <tr><td>How much of your Claude or ChatGPT plan is left</td><td class="us"><span class="y">Live in the status bar</span></td><td><span class="n">No</span></td><td><span class="n">No</span></td></tr>
-                <tr><td>Install agent CLIs in one click</td><td class="us"><span class="y">18 agents and Ollama</span></td><td><span class="n">No</span></td><td><span class="n">No</span></td></tr>
-                <tr><td>Switch an agent to OpenRouter or a local model</td><td class="us"><span class="y">Per session, no config files</span></td><td><span class="p">Set environment variables yourself</span></td><td><span class="p">Set environment variables yourself</span></td></tr>
-                <tr><td>Start an agent from File Explorer</td><td class="us"><span class="y">Right-click a folder → Open in Termium</span></td><td><span class="p">Opens a shell</span></td><td><span class="p">Opens the editor</span></td></tr>
+              <tr><th scope="row">Runs any agent, shell or WSL distro</th><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td></tr>
+              <tr><th scope="row">Knows when an agent is working, done or needs you</th><td class="y">Yes</td><td>No</td><td>No</td></tr>
+              <tr><th scope="row">Tells you when one needs you</th><td class="y">Chime, notification, taskbar</td><td>Terminal bell</td><td>Terminal bell</td></tr>
+              <tr><th scope="row">Shows files as agents edit them</th><td class="y">Yes, and follows the agent</td><td>No</td><td class="y">Reloads open files</td></tr>
+              <tr><th scope="row">Saves your project before each agent starts</th><td class="y">Yes, one-click restore</td><td>No</td><td>Not for agents in the terminal</td></tr>
+              <tr><th scope="row">Gives one task to several agents and keeps the best</th><td class="y">Yes</td><td>No</td><td>No</td></tr>
+              <tr><th scope="row">Shows how much of your Claude or ChatGPT plan is left</th><td class="y">Yes</td><td>No</td><td>No</td></tr>
+              <tr><th scope="row">Sends an element of your running app to the agent</th><td class="y">Yes</td><td>No</td><td>No</td></tr>
+              <tr><th scope="row">Installs agents for you</th><td class="y">%TERMIUM_AGENTS% agents and Ollama</td><td>No</td><td>No</td></tr>
+              <tr><th scope="row">Extensions and a debugger</th><td>No</td><td>No</td><td class="y">Yes</td></tr>
             </tbody>
           </table>
         </div>
-        <div class="bench rv" data-kind="speed">
-          <div class="bench-head mono">
-            <span>Output speed · MB/s · higher is better</span>
-            <span class="lg"><svg class="sw" viewBox="0 0 18 12" data-swatch="termium"></svg>Termium</span>
-            <span class="lg"><svg class="sw" viewBox="0 0 18 12" data-swatch="wt"></svg>Windows Terminal 1.24</span>
-            <span class="lg"><svg class="sw" viewBox="0 0 18 12" data-swatch="conhost"></svg>Console Host</span>
-          </div>
-          <div class="bench-row" data-values="14.1,68.6,3.9" data-unit="MB/s" data-seed="3">
-            <span class="bl">Plain text<small class="mono">16 MB of ASCII lines</small></span>
-            <svg class="sk" aria-hidden="true"></svg>
-          </div>
-          <div class="bench-row" data-values="10.1,18.0,1.8" data-unit="MB/s" data-seed="7">
-            <span class="bl">Coloured text<small class="mono">8 MB, a colour per word</small></span>
-            <svg class="sk" aria-hidden="true"></svg>
-          </div>
-          <div class="bench-row" data-values="15.6,56.0,4.1" data-unit="MB/s" data-seed="11">
-            <span class="bl">Unicode<small class="mono">8 MB, box drawing, CJK, accents</small></span>
-            <svg class="sk" aria-hidden="true"></svg>
-          </div>
-        </div>
-        <p class="footnote mono rv">Measured 5 December 2026 on an AMD Ryzen 5 5600H laptop with Windows 11 (build 22631): Termium 0.1 (then named Imterm), Windows Terminal 1.24.11321 and the Console Host, each at its default window size. Speed is how fast a program can write to the terminal, as with <code>cat</code>: the median of 6 runs over two interleaved rounds, after a warm-up. Termium is 3.6 to 5.6 times faster than the Console Host; Windows Terminal is 2 to 5 times faster than Termium.</p>
-        <p class="cmp-note rv">Where a plain terminal wins: Windows Terminal is a native app, faster at raw output and lighter on memory. Termium's interface runs in WebView2. To stay light it hides its interface when minimised, trims memory after a minute in the background, and uses no CPU while agents wait. <a href="/bench/bench.ps1" download>Get our speed test</a> and run it on your PC.</p>
-          <div class="callouts">
-            <div class="callout rv">
-              <p class="big"><span class="mono acc">ConPTY</span></p>
-              <p class="cl">Termium ships Microsoft's current console layer, the kind Windows Terminal uses, instead of the older one built into Windows.</p>
-            </div>
-            <div class="callout rv">
-              <p class="big"><span class="mono acc sketch-c" data-circle>0</span><span class="unit">left behind</span></p>
-              <p class="cl">Closing a pane or quitting ends every process it started: agents, MCP servers, dev servers, console hosts.</p>
-            </div>
-            <div class="callout rv">
-              <p class="big"><span class="mono acc">Flow</span><span class="unit">controlled</span></p>
-              <p class="cl">Output is back-pressured from Rust to the screen: a runaway command slows itself down, never the window.</p>
-            </div>
-          </div>
+      </section>
+
+      <!-- Keyboard and privacy -->
+      <section class="sec wrap">
+        <div class="two">
+          <article class="pane cell" id="keys">
+            <h2 class="display small">All from the keyboard.</h2>
+            <p>The usual keys follow Windows Terminal, and the ones your agents use are left alone.</p>
+            <dl class="keys">
+              <div><dt>Start an agent or shell</dt><dd><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Space</kbd></dd></div>
+              <div><dt>Go to the agent that needs you</dt><dd><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>J</kbd></dd></div>
+              <div><dt>See every agent</dt><dd><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>M</kbd></dd></div>
+              <div><dt>Changes and checkpoints</dt><dd><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>G</kbd></dd></div>
+              <div><dt>Prompt several agents at once</dt><dd><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Enter</kbd></dd></div>
+              <div><dt>Search every command</dt><dd><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>P</kbd></dd></div>
+            </dl>
+            <p><a class="link" href="/docs/#shortcuts">See every shortcut</a></p>
+          </article>
+          <article class="pane cell" id="privacy">
+            <h2 class="display small">Your code stays yours.</h2>
+            <p>Termium is an app on your PC, not a service. It has no accounts and nothing to sign in to.</p>
+            <ul class="ticks">
+              <li><svg class="ic"><use href="#i-check" /></svg><span>Keys are kept in Windows Credential Manager, never in a settings file.</span></li>
+              <li><svg class="ic"><use href="#i-check" /></svg><span>Plan usage is read with the sign-in your agent already has, and only from Anthropic or OpenAI.</span></li>
+              <li><svg class="ic"><use href="#i-check" /></svg><span>Clipboard history skips passwords, tokens and keys.</span></li>
+              <li><svg class="ic"><use href="#i-check" /></svg><span>A page open in Preview can't reach the app, and nothing it adds to a prompt is sent until you press Enter.</span></li>
+              <li><svg class="ic"><use href="#i-check" /></svg><span>Updates are signed. Termium refuses any that aren't, and installs none until you click.</span></li>
+            </ul>
+          </article>
         </div>
       </section>
 
-      <!-- Keyboard -->
-      <section class="band" id="keys">
-        <div class="frame split">
-          <div class="sec-head rv">
-            <p class="eyebrow mono"><span class="eb-n">04</span>Keyboard</p>
-            <h2>Never reach for <span class="sketch-u" data-underline>the mouse.</span></h2>
-            <p class="sec-sub">Defaults follow Windows Terminal. Keys your agents use themselves, like Ctrl+T, Ctrl+B and Ctrl+R, are left alone. Every action is also in the command palette.</p>
-          </div>
-          <ul class="keys-list rv">
-            <li><span>Command palette</span><span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>P</kbd></span></li>
-            <li><span>New agent or shell</span><span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Space</kbd></span></li>
-            <li><span>Jump to the agent that needs you</span><span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>J</kbd></span></li>
-            <li><span>Overview of every agent</span><span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>M</kbd></span></li>
-            <li><span>Prompt several agents</span><span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Enter</kbd></span></li>
-            <li><span>Split right</span><span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>D</kbd></span></li>
-            <li><span>Move between panes</span><span class="kc"><kbd>Alt</kbd><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></span></li>
-            <li><span>Code view: watch files as agents edit</span><span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>I</kbd></span></li>
-            <li><span>Changes and checkpoints</span><span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>G</kbd></span></li>
-            <li><span>Paste from clipboard history</span><span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>H</kbd></span></li>
-            <li><span>Usage dashboard</span><span class="kc"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>U</kbd></span></li>
-          </ul>
-        </div>
-      </section>
-
-      <!-- Privacy -->
-      <section class="band" id="privacy">
-        <div class="frame split">
-          <div class="sec-head rv">
-            <p class="eyebrow mono"><span class="eb-n">05</span>Privacy</p>
-            <h2><span class="sketch-u" data-underline>Local</span> by design.</h2>
-            <p class="sec-sub">Termium is a desktop app, not a service. Your code, prompts and keys stay on your machine.</p>
-          </div>
-          <ul class="checks rv">
-            <li><span class="tick" aria-hidden="true"></span><div><strong>No account.</strong> Install it and start working. There is nothing to sign in to.</div></li>
-            <li><span class="tick" aria-hidden="true"></span><div><strong>Keys in Windows Credential Manager.</strong> Never written to a settings file.</div></li>
-            <li><span class="tick" aria-hidden="true"></span><div><strong>Passwords stay out of history.</strong> Clipboard history skips tokens, keys and anything a password manager marks private.</div></li>
-            <li><span class="tick" aria-hidden="true"></span><div><strong>Your sign-ins stay yours.</strong> Plan usage is read with the sign-in your agent already has, and sent only to Anthropic or OpenAI. Saved accounts are encrypted for your Windows user and never leave your PC.</div></li>
-            <li><span class="tick" aria-hidden="true"></span><div><strong>Previewed pages can't reach Termium.</strong> The preview window has no access to the app; a picked element only lands in your prompt, never sent until you press Enter.</div></li>
-            <li><span class="tick" aria-hidden="true"></span><div><strong>Links can't run programs.</strong> Ctrl+Click opens URLs in your browser and files in your editor, never as executables.</div></li>
-          </ul>
-        </div>
-      </section>
-
-      <!-- Docs -->
-      <section class="band" id="docs">
-        <div class="frame">
-          <div class="sec-head docs-head rv">
-            <div>
-              <p class="eyebrow mono"><span class="eb-n">06</span>Docs</p>
-              <h2>Everything it does, <span class="sketch-u" data-underline>written down.</span></h2>
-              <p class="sec-sub">Setup, every agent feature, git and checkpoints, and the full shortcut list. Short pages, no fluff.</p>
-            </div>
-            <a class="btn btn-ghost" href="/docs/">Read the docs <svg class="btn-ar r" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg></a>
-          </div>
-          <div class="doc-cards">
-            <a class="doc-card rv" href="/docs/#install">
-              <svg class="dc-ic" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 19h16" /></svg>
-              <h3>Getting started</h3>
-              <p>Install, first run, and what Termium sets up for you.</p>
-              <span class="dc-go mono">Install →</span>
-            </a>
-            <a class="doc-card rv" href="/docs/#status">
-              <svg class="dc-ic" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
-              <h3>Agents</h3>
-              <p>Status, sounds, one-click installs, local models, the overview and the composer.</p>
-              <span class="dc-go mono">Live status →</span>
-            </a>
-            <a class="doc-card rv" href="/docs/#checkpoints">
-              <svg class="dc-ic" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>
-              <h3>Git and checkpoints</h3>
-              <p>Changes and review notes, checkpoints, comparing agents, GitHub, and worktrees.</p>
-              <span class="dc-go mono">Checkpoints →</span>
-            </a>
-            <a class="doc-card rv" href="/docs/#spaces">
-              <svg class="dc-ic" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M12 3v18M12 12h9" /></svg>
-              <h3>Workspace</h3>
-              <p>Pinned spaces, tabs and splits, the Code view, shells, clipboard and themes.</p>
-              <span class="dc-go mono">Spaces →</span>
-            </a>
-            <a class="doc-card rv" href="/docs/#shortcuts">
-              <svg class="dc-ic" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" /></svg>
-              <h3>Keyboard shortcuts</h3>
-              <p>Every default, grouped by what you're doing.</p>
-              <span class="dc-go mono">Shortcuts →</span>
-            </a>
-            <a class="doc-card rv" href="/docs/#troubleshooting">
-              <svg class="dc-ic" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z" /></svg>
-              <h3>Troubleshooting</h3>
-              <p>SmartScreen, missing agents, and the Windows 11 menu.</p>
-              <span class="dc-go mono">Fix it →</span>
-            </a>
-          </div>
-        </div>
-      </section>
-
-      <!-- FAQ -->
-      <section class="band" id="faq">
-        <div class="frame split">
-          <div class="sec-head rv">
-            <p class="eyebrow mono"><span class="eb-n">07</span>FAQ</p>
-            <h2>Questions.</h2>
-          </div>
-          <div class="faq rv">
-            <details>
-              <summary>What is a coding agent?</summary>
-              <p>A program that reads and changes your code from the command line when you ask it to, like Claude Code, Codex or Gemini CLI. Termium is the terminal you run them in: it starts them, shows what each one is doing, and keeps your code safe while they work.</p>
-            </details>
-            <details>
-              <summary>Is Termium the same app as Imterm?</summary>
-              <p>Yes. Imterm was renamed Termium in version 0.2.5. Updating from Imterm installs Termium and removes the old app; your spaces, settings, saved keys and checkpoints carry over on the first start.</p>
-            </details>
-            <details>
-              <summary>Is Termium an IDE?</summary>
-              <p>Not a full one. It's a terminal first, with a built-in code editor, the Code view (Ctrl+Shift+I), for reading and touching up what agents write: a file tree, tabs, quick open with Ctrl+P, search, syntax highlighting and save. For debugging, extensions and big refactors, keep your IDE: Ctrl+Click a file in the terminal opens it there.</p>
-            </details>
-            <details>
-              <summary>Why does Chrome scan the download, or Windows warn me?</summary>
-              <p>Chrome checks every new installer for viruses before it finishes saving; that takes a few seconds. If it says the file isn't commonly downloaded, choose Keep. Then, if Windows shows "Windows protected your PC", choose More info → Run anyway. Both happen because the installer isn't code-signed yet, not because something is wrong with it. You can check the file against its SHA-256 in the <a href="/docs/#troubleshooting">troubleshooting guide</a>.</p>
-            </details>
-            <details>
-              <summary>Is there a 32-bit version?</summary>
-              <p>No. Termium needs 64-bit Windows 10 or 11, which nearly every PC from the last decade has; Windows 11 on ARM PCs runs it too. Most coding agents, including Codex and Claude Code, only come in 64-bit, so a 32-bit Termium couldn't run them. To check your PC, open Settings → System → About and look at System type.</p>
-            </details>
-            <details>
-              <summary>Does it replace Windows Terminal?</summary>
-              <p>It can. PowerShell, Git Bash, Command Prompt and WSL all run in Termium with GPU rendering, splits, themes and search. What it adds is everything around the agents you run in them.</p>
-            </details>
-            <details>
-              <summary>Do I need an API key?</summary>
-              <p>No. Agents sign in the way they always do; Termium only runs them. Optionally, add an OpenRouter key to run an agent on one of 300+ other models, or use Ollama to run one on a model on your own PC with no key at all.</p>
-            </details>
-            <details>
-              <summary>Which agents does it support?</summary>
-              <p>Claude Code, Codex, Gemini CLI, Copilot CLI, Cursor Agent, OpenCode, Qwen Code, Antigravity, Pi, Amp, Droid, Kimi Code, Kiro CLI, Cline, Kilo Code, Auggie, Crush and Aider, plus Ollama for local models. Each is found if you have it and installed in one click if you don't. Any other command-line tool can be added as a custom agent.</p>
-            </details>
-            <details>
-              <summary>How does comparing agents work?</summary>
-              <p>Open Changes → Compare (or the launcher) and give one prompt to two to five agents. Each gets its own git worktree and branch, started from your last commit, so they never touch your folder or each other. The Compare tab shows what each one changed, with the diff of every file. Apply the one you like: Termium takes a checkpoint, then puts its changes into your folder as uncommitted changes for you to review and commit. Remove the others in one click.</p>
-            </details>
-            <details>
-              <summary>Can I see how much of my Claude or ChatGPT plan is left?</summary>
-              <p>Yes. The ring in the bottom-left of the status bar shows how much is left for the agent you're using, from the same numbers Claude Code's and Codex's own /usage show. Click it for each limit and when it resets. If you have more than one account, save them there and switch with one click.</p>
-            </details>
-            <details>
-              <summary>Does it work with WSL?</summary>
-              <p>Yes. Open a folder inside a WSL distro (\\wsl.localhost\Ubuntu\home\you\project) and its terminals and agents run inside that distro, with your Linux shell and the agents you installed there. Git, Changes, checkpoints and Compare run there too.</p>
-            </details>
-            <details>
-              <summary>Does it work with GitHub?</summary>
-              <p>Through the GitHub CLI. Install it and run <code>gh auth login</code> once; the Changes panel then shows your branch's pull request, its review and its checks, and sends failing CI logs or review comments to your agent in one click. Termium keeps no GitHub token of its own.</p>
-            </details>
-            <details>
-              <summary>What if an agent breaks something?</summary>
-              <p>In a git repository, Termium saves a checkpoint of your working tree before each agent starts. Restore it from the Changes panel: changed and deleted files come back, files created since are kept, and ignored files such as <code>.env</code> are never touched. Restoring saves a checkpoint first, so even a restore can be undone, and checkpoints never touch your branches, commits or staging area. The <a href="/docs/#checkpoints">docs</a> walk through it with examples.</p>
-            </details>
-            <details>
-              <summary>Can I see what an agent is changing while it works?</summary>
-              <p>Yes. Open the Code view (Ctrl+Shift+I): with Follow agents on, each file opens the moment an agent saves it, with the new lines highlighted. The Changes panel shows the full diff against git.</p>
-            </details>
-            <details>
-              <summary>Will it slow my PC down?</summary>
-              <p>Termium itself stays small next to the agents it runs. It uses no CPU while agents wait, hides its interface when minimised, and trims its memory after a minute in the background. The Usage dashboard (Ctrl+Shift+U) shows exactly what Termium and each agent are using.</p>
-            </details>
-            <details>
-              <summary>Do agents keep running when I minimise it?</summary>
-              <p>Yes. Detection keeps full pace in the background, and a chime tells you when an agent needs you or finishes.</p>
-            </details>
-            <details>
-              <summary>How do updates work?</summary>
-              <p>Termium checks for a new version in the background. When one is out, an Update button appears in the status bar; nothing installs until you click it. Your spaces, tabs and agents come back after the restart. After the update, a short What's new shows what changed. Updates are signed, and Termium refuses any that aren't.</p>
-            </details>
-            <details>
-              <summary>When are macOS and Linux coming?</summary>
-              <p>Termium is built on Rust and Tauri, so both are on the roadmap. Windows comes first because it has had the fewest good options.</p>
-            </details>
+      <!-- Questions -->
+      <section class="sec wrap" id="faq">
+        <div class="faq">
+          <h2 class="display">Questions</h2>
+          <div class="qs">
+            <details><summary>What is a coding agent?<svg class="ic"><use href="#i-down" /></svg></summary><p>A program that reads and changes your code from the command line when you ask it to, like Claude Code, Codex or Gemini CLI. Termium is where you run them: it starts them, shows what each one is doing, and keeps your code safe while they work.</p></details>
+            <details><summary>Do I need an API key?<svg class="ic"><use href="#i-down" /></svg></summary><p>No. Agents sign in the way they always do, with your plan or your key. If you like, add an OpenRouter key to run them on 300+ other models, or use Ollama to run one on your own PC with no key at all.</p></details>
+            <details><summary>Why does Chrome or Windows warn me about the download?<svg class="ic"><use href="#i-down" /></svg></summary><p>The installer isn't code-signed yet, so they don't recognise it. In Chrome, choose Keep. If Windows says it protected your PC, choose More info, then Run anyway. You can check the file against its SHA-256 in the <a class="link" href="/docs/#troubleshooting">troubleshooting guide</a>.</p></details>
+            <details><summary>What if an agent breaks something?<svg class="ic"><use href="#i-down" /></svg></summary><p>In a git project, Termium saves a checkpoint before each agent starts. Restore it from the Changes panel: changed and deleted files come back, and files made since are kept. Ignored files such as .env are never touched. A restore saves a checkpoint first, so you can undo that too.</p></details>
+            <details><summary>Does it replace Windows Terminal?<svg class="ic"><use href="#i-down" /></svg></summary><p>It can. PowerShell, Git Bash, Command Prompt and WSL all run in it, with splits, themes and search. Windows Terminal prints faster and uses less memory. What Termium adds is everything around the agents.</p></details>
+            <details><summary>Does it replace my editor?<svg class="ic"><use href="#i-down" /></svg></summary><p>No. It has a built-in editor for reading and touching up what agents write, with a file tree, tabs, search and saving. For debugging, extensions and big refactors, keep the one you have: Ctrl+Click a file in the terminal opens it there.</p></details>
+            <details><summary>Do agents keep running when it's minimised?<svg class="ic"><use href="#i-down" /></svg></summary><p>Yes, and you still get the chime when one needs you or finishes. The taskbar button shows it too.</p></details>
+            <details><summary>How do updates work?<svg class="ic"><use href="#i-down" /></svg></summary><p>When a new version is out, an Update button appears in the status bar. Nothing installs until you click it, and your spaces, tabs and agents come back after the restart.</p></details>
+            <details><summary>When are macOS and Linux coming?<svg class="ic"><use href="#i-down" /></svg></summary><p>Both are planned. Windows came first because it had the fewest good options.</p></details>
+            <details><summary>Is this the same app as Imterm?<svg class="ic"><use href="#i-down" /></svg></summary><p>Yes. Imterm became Termium in version 0.2.5. Updating from Imterm brings your spaces, settings, saved keys and checkpoints along.</p></details>
           </div>
         </div>
       </section>
 
       <!-- Download -->
-      <section class="band download" id="download">
-        <div class="dl-glow" aria-hidden="true"></div>
-        <div class="frame">
-          <div class="sec-head center rv">
-            <img class="dl-logo" src="/favicon.svg" width="72" height="72" alt="" />
-            <h2 class="dl-h">Give your agents<br />a <span class="sketch-u" data-underline>better terminal.</span></h2>
-            <p class="sec-sub">One installer, per user, no admin rights needed.</p>
+      <section class="sec wrap" id="download">
+        <div class="pane get">
+          <div class="get-main">
+            <h2 class="display">Your turn.</h2>
+            <p class="lede">Install Termium, open a project and start the first agent.</p>
+            <a class="btn btn-primary btn-xl" data-download="windows" href="/api/download/"><svg class="ic-win"><use href="#i-win" /></svg>Download for Windows</a>
+            <p class="meta">Version %TERMIUM_VERSION%, %TERMIUM_SIZE%. Free.<span data-dl-count hidden> Downloaded <b data-dl-n></b> times.</span> <a class="link" href="/releases/">What's new</a></p>
           </div>
-          <div class="platforms rv">
-            <div class="plat plat-on">
-              <div class="plat-head">
-                <svg class="plat-ic win" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M0 0h7.5v7.5H0zM8.5 0H16v7.5H8.5zM0 8.5h7.5V16H0zM8.5 8.5H16V16H8.5z" /></svg>
-                <span class="plat-name">Windows</span>
-                <span class="plat-badge mono">Available</span>
-              </div>
-              <p class="mono plat-meta">Windows 10 &amp; 11 · 64-bit (x64) · v%TERMIUM_VERSION% · %TERMIUM_SIZE%<span data-dl-count hidden> · <b data-dl-n></b> downloads</span></p>
-              <a class="btn btn-primary" data-download="windows" href="/api/download/">Download installer</a>
-              <p class="plat-note">Chrome checks new installers for a few seconds before saving them, and Windows may show a SmartScreen notice. Both are normal while the installer isn't code-signed. <a href="/docs/#troubleshooting">What you'll see</a></p>
-            </div>
-            <div class="plat">
-              <div class="plat-head">
-                <img class="plat-ic" src="/brands/os-apple.svg" width="18" height="18" alt="" />
-                <span class="plat-name">macOS</span>
-              </div>
-              <p class="mono plat-meta">Apple silicon &amp; Intel</p>
-              <span class="soon">Coming soon</span>
-            </div>
-            <div class="plat">
-              <div class="plat-head">
-                <img class="plat-ic" src="/brands/os-linux.svg" width="18" height="18" alt="" />
-                <span class="plat-name">Linux</span>
-              </div>
-              <p class="mono plat-meta">x64 · AppImage &amp; .deb</p>
-              <span class="soon">Coming soon</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Built with Glyph -->
-      <section class="band glyph" id="glyph">
-        <div class="frame glyph-in">
-          <div class="sec-head rv">
-            <p class="eyebrow mono"><span class="eb-n">◆</span>Built with Glyph</p>
-            <h2>Termium's dashboards are drawn with <span class="sketch-u" data-underline>Glyph.</span></h2>
-            <p class="sec-sub">Glyph is a set of terminal UI components for React and Ink: panels, sparklines, tables, progress bars, spinners, and a full kit for AI agent command lines. Termium's usage dashboard and its setup check are built from them, rendered right inside the app.</p>
-            <ul class="glyph-chips mono">
-              <li>Panel</li><li>Sparkline</li><li>ProgressBar</li><li>Table</li><li>BarChart</li><li>StatusBar</li><li>KeyHints</li><li>Diagnostics</li><li>Spinner</li>
-            </ul>
-            <div class="glyph-cta">
-              <span class="glyph-soon"><span class="gs-dot"></span>Glyph is coming soon</span>
-              <p class="hand glyph-note">need components like these for your own CLI? that's what Glyph is for.</p>
-            </div>
-          </div>
-          <figure class="glyph-demo rv" aria-label="Termium's setup check, drawn with Glyph's Diagnostics component">
-            <div class="gd-bar"><span class="gd-dots"><i></i><i></i><i></i></span><span class="gd-title">Diagnostics</span></div>
-            <pre class="gd-term mono"><b class="t-hi">Termium setup</b>
-
-<span class="t-ok">✓</span> Shells  <span class="t-mu">Windows PowerShell, Git Bash, Command Prompt, Ubuntu</span>
-<span class="t-ok">✓</span> Coding agents  <span class="t-mu">Claude Code, Codex, OpenCode</span>
-<span class="t-ok">✓</span> Git  <span class="t-mu">2.39.1.windows.1</span>
-<span class="t-ok">✓</span> Console layer  <span class="t-mu">bundled ConPTY (fast output)</span>
-<span class="t-ok">✓</span> WebView2  <span class="t-mu">158.0.4370.45</span>
-<span class="t-ok">✓</span> Settings folder  <span class="t-mu">C:\Users\you\AppData\Roaming\Termium</span>
-<span class="t-warn">▲</span> Explorer menu  <span class="t-warn">points to another Termium build</span>
-  <span class="t-dim">⎿</span> <span class="t-mu">fix:</span> <span class="t-info">Settings → Integrations: turn the menu off and on</span>
-<span class="t-ok">✓</span> OpenRouter  <span class="t-mu">not set (optional)</span>
-
-<span class="t-ok">7 passed</span><span class="t-warn">  ·  1 warning</span>
-
-<span class="t-key">r</span> <span class="t-dim">run again</span>  <span class="t-key">esc</span> <span class="t-dim">close</span></pre>
-          </figure>
+          <dl class="get-facts">
+            <div><dt>Works on</dt><dd>Windows 10 and 11, 64-bit. macOS and Linux are planned.</dd></div>
+            <div><dt>Installs for</dt><dd>Your user account only. No admin rights needed.</dd></div>
+            <div><dt>You may see</dt><dd>A warning from Chrome or Windows, because the installer isn't code-signed yet. <a class="link" href="/docs/#troubleshooting">What to do</a></dd></div>
+            <div><dt>SHA-256</dt><dd class="mono sha">%TERMIUM_SHA256%</dd></div>
+          </dl>
         </div>
       </section>
     </main>
 
-    <footer class="foot">
-      <div class="frame foot-in">
-        <div class="foot-brand">
-          <a class="brand" href="#top"><img src="/favicon.svg" width="22" height="22" alt="" /><span class="brand-name">Termium</span></a>
-          <p class="foot-tag">The terminal for coding agents.<br />Native on Windows. Built in Rust, with <a href="#glyph">Glyph</a>.</p>
-        </div>
-        <nav class="foot-cols" aria-label="Footer">
-          <div>
-            <p class="mono fh">Product</p>
-            <a href="#start">Get started</a>
-            <a href="#features">Features</a>
-            <a href="#compare">Compare</a>
-            <a href="#keys">Shortcuts</a>
-            <a href="/releases/">Releases</a>
-          </div>
-          <div>
-            <p class="mono fh">Docs</p>
-            <a href="/docs/#install">Getting started</a>
-            <a href="/docs/#status">Agents</a>
-            <a href="/docs/#shortcuts">Shortcuts</a>
-            <a href="/docs/#troubleshooting">Troubleshooting</a>
-          </div>
-          <div>
-            <p class="mono fh">Get it</p>
-            <a href="#download">Download</a>
-            <a href="#privacy">Privacy</a>
-            <a href="#faq">FAQ</a>
-          </div>
-        </nav>
-      </div>
-      <div class="frame foot-base">
-        <p class="mono">© 2026 Termium · Created by <a class="foot-by" href="https://github.com/Sarthakkrishak" target="_blank" rel="noopener"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>Sarthak Krishak</a></p>
-        <p class="mono">Product names and logos belong to their owners.</p>
-      </div>
-    </footer>
-
-    <!-- Drops down under the Download button that was clicked (the download starts at the same
-         time): the installer isn't code-signed yet, so say which warnings to expect and how to pass them. -->
-    <aside class="dl-toast" id="dl-help" data-dl-toast hidden role="dialog" aria-labelledby="dlt-title">
-      <span class="dlt-caret" aria-hidden="true"></span>
-      <button class="dlt-x" type="button" data-dl-close aria-label="Close">
-        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-      </button>
-      <p class="dlt-title" id="dlt-title">Your download has started</p>
-      <div class="dlt-warn">
-        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3z" /><path d="M12 10v4M12 17h.01" /></svg>
-        <p><b>The installer isn't code-signed yet.</b> Until it is, Chrome and Windows don't recognise it and may show a warning. Nothing is wrong with the file, and signing is coming shortly.</p>
-      </div>
-      <ol class="dlt-steps">
-        <li><b>Chrome may scan it for a few seconds.</b> If it says the file isn't commonly downloaded, open your downloads and choose <em>Keep</em>.</li>
-        <li><b>Open %TERMIUM_INSTALLER%.</b> If Windows says "Windows protected your PC", choose <em>More info</em> → <em>Run anyway</em>.</li>
-        <li><b>Start Termium from the Start menu.</b> No admin rights needed.</li>
-      </ol>
-      <p class="dlt-foot mono"><span title="%TERMIUM_SHA256%">SHA-256 <span class="dlt-hash">%TERMIUM_SHA256%</span></span><a data-download="windows" data-dl-retry href="/download/%TERMIUM_INSTALLER%">Didn't start? Try again</a></p>
-    </aside>
-
+    <!-- @foot -->
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

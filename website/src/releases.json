@@ -1,5 +1,39 @@
 [
   {
+    "version": "0.5.0",
+    "date": "December 2026",
+    "items": [
+      {
+        "title": "A new look, everywhere",
+        "text": "Settings, What's new, Usage, Diagnostics, the first-run setup and every menu are redesigned, so they're easier to read and find your way around in."
+      },
+      {
+        "title": "Terminals on other machines, over SSH",
+        "text": "Add a server or another PC in Settings → SSH and remote, and open it like any other terminal: in a tab, a split or an empty space. Hosts in your SSH config appear by themselves. Passwords are asked for in the terminal, and Termium never stores them."
+      },
+      {
+        "title": "12 more agents",
+        "text": "Muse Code, Grok, DeepSeek Harness, Deep Code, CodeWhale, Mistral Vibe, Goose, Hermes Agent, Continue, Qoder, CodeBuddy and Freebuff are found by themselves once they're installed."
+      },
+      {
+        "title": "About 60% less CPU while agents work",
+        "text": "Measured with four agents working at once, next to 0.4.1. Termium also stops drawing when other windows cover it completely, and catches up when you come back."
+      },
+      {
+        "title": "A better Preview",
+        "text": "Preview shows which of your dev servers are running. Pick element now works inside menus, dialogs and popovers, and on disabled buttons."
+      },
+      {
+        "title": "Fix: tooltips on one line",
+        "text": "A button's name and its shortcut now sit side by side on one line, and tooltips stay inside the window."
+      },
+      {
+        "title": "Fix: plan usage that stopped updating",
+        "text": "Termium asks for your plan's numbers less often, so Claude and ChatGPT stop turning it away. If they do, you see the last numbers and how old they are."
+      }
+    ]
+  },
+  {
     "version": "0.4.1",
     "date": "December 2026",
     "items": [

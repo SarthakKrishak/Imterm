@@ -1,51 +1,16 @@
-/* The Releases page: an intro, then one card per version along a pencil timeline. */
-.brand-sec { margin-left: 2px; padding-left: 10px; border-left: 1px solid var(--line-2); font-size: 12px; color: var(--fg-3); }
-
-.rel-wrap { width: min(860px, 100% - 48px); margin: 0 auto; padding: 72px 0 96px; position: relative; }
-.rel-wrap::before, .rel-wrap::after { display: none; }
-
-.rel-intro { position: relative; }
-.rel-intro::before {
-  /* the dot texture behind the heading, as on the home page */
-  content: ""; position: absolute; inset: -72px -20% -40px; z-index: -1; pointer-events: none;
-  background-image: radial-gradient(var(--dots) 1.1px, transparent 1.5px);
-  background-size: 7px 7px;
-  -webkit-mask-image: radial-gradient(ellipse 60% 70% at 30% 40%, #000 15%, transparent 75%);
-  mask-image: radial-gradient(ellipse 60% 70% at 30% 40%, #000 15%, transparent 75%);
-}
-.rel-intro h1 { margin-top: 16px; font-size: clamp(38px, 5.6vw, 60px); line-height: 1.02; letter-spacing: -0.05em; animation: none; }
-.rel-lede { margin-top: 20px; max-width: 600px; font-size: 17px; line-height: 1.65; color: var(--fg-2); }
-.rel-lede b { color: var(--fg); font-weight: 600; }
-.rel-cta { margin-top: 28px; display: flex; gap: 10px; flex-wrap: wrap; }
-.rel-sha { margin-top: 14px; font-size: 11.5px; line-height: 1.6; color: var(--fg-4); word-break: break-all; }
-.rel-sha code { color: var(--fg-3); user-select: all; }
-
-/* timeline */
-.rel-list { position: relative; margin-top: 64px; padding-left: 36px; display: flex; flex-direction: column; gap: 28px; }
-.rel-list::before { content: ""; position: absolute; left: 9px; top: 8px; bottom: 8px; width: 1.5px; background: repeating-linear-gradient(var(--line-3) 0 6px, transparent 6px 11px); }
-.rel { position: relative; padding: 24px 26px 22px; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-2), var(--shadow-1); scroll-margin-top: calc(var(--nav-h) + 16px); }
-.rel::before {
-  /* the dot on the timeline */
-  content: ""; position: absolute; left: -33px; top: 30px; width: 13px; height: 13px; border-radius: 50%;
-  background: var(--surface); box-shadow: inset 0 0 0 2px var(--fg-4);
-}
-.rel:first-child::before { background: var(--accent); box-shadow: 0 0 0 5px var(--accent-soft); }
-.rel-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.rel-head h2 { font-size: 24px; letter-spacing: -0.03em; }
-.rel-head h2 a:hover { color: var(--accent); }
-.rel-badge { font-size: 11px; padding: 4px 9px; border-radius: 999px; color: #fff; background: var(--accent-solid); }
-.rel-date { margin-left: auto; font-size: 12px; color: var(--fg-4); }
-.rel-items { margin-top: 18px; display: flex; flex-direction: column; gap: 14px; }
-.rel-items li { position: relative; padding-left: 20px; }
-.rel-items li::before { content: ""; position: absolute; left: 2px; top: 9px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-.rel-items b { font-weight: 600; letter-spacing: -0.01em; }
-.rel-items p { margin-top: 3px; font-size: 15px; line-height: 1.6; color: var(--fg-3); }
-
-@media (max-width: 720px) {
-  .rel-wrap { padding-top: 48px; }
-  .rel-list { padding-left: 26px; }
-  .rel::before { left: -23px; }
-  .rel-list::before { left: 4px; }
-  .rel { padding: 20px 18px; }
-  .rel-date { margin-left: 0; width: 100%; }
-}
+/* Releases: a version and its date on the left, what changed in a pane on the right. */
+.rel-intro { padding-top: clamp(36px, 5.4vw, 76px); }
+.rel-intro .lede { margin-top: 20px; max-width: 62ch; }
+.rel-intro .cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.rel-sha { margin-top: 16px; font-size: 14px; color: var(--fg-3); overflow-wrap: anywhere; } .rel-sha .mono { font-size: 13px; color: var(--fg-2); }
+.rel-list { margin-top: clamp(48px, 6vw, 88px); display: grid; gap: clamp(36px, 4.4vw, 60px); }
+.rel { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px 40px; align-items: start; }
+.rel-head { position: sticky; top: calc(var(--nav-h) + 24px); }
+.rel-head h2 { font: 600 34px/1.1 var(--mono); letter-spacing: -0.06em; } .rel-head h2 a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.rel-date { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 8px; font-size: 14.5px; color: var(--fg-3); }
+.rel-badge { padding: 1px 9px; border-radius: 6px; background: var(--raise); color: var(--fg); font-size: 13px; font-weight: 550; }
+.rel-items { border: 1px solid var(--line); border-radius: var(--r); background: var(--pane); padding: 6px clamp(18px, 2.6vw, 34px); }
+.rel-items li { padding: 20px 0; } .rel-items li + li { border-top: 1px solid var(--line); }
+.rel-items h3 { font-size: 17.5px; letter-spacing: -0.012em; line-height: 1.4; } .rel-items p { margin-top: 5px; max-width: 74ch; color: var(--fg-3); }
+.rel:not(:first-child) .rel-items { background: none; }
+@media (max-width: 760px) { .rel { grid-template-columns: 1fr; } .rel-head { position: static; display: flex; align-items: baseline; gap: 16px; } .rel-date { margin: 0; } .rel-head h2 { font-size: 28px; } }
