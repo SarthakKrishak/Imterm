@@ -1,11 +1,11 @@
 {
-    "version":  "0.4.1",
-    "notes":  "- See what changed since the last commit\n- Undo your edits and the file is clean again\n- Edited files that went back",
-    "pub_date":  "2026-12-21T19:35:43Z",
+    "version":  "0.5.0",
+    "notes":  "- A new look, everywhere\n- Terminals on other machines, over SSH\n- 12 more agents\n- About 60% less CPU while agents work\n- A better Preview\n- Fix: tooltips on one line\n- Fix: plan usage that stopped updating",
+    "pub_date":  "2026-12-23T06:04:44Z",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRa2h5aU5EUTQ4RE9QNjVhSWZyYTNZK2ZtMTVkQU5TRXhsakhtS2pFa1lQS3hIWjRUQkVqaWxvSGJaSkw5QWhVNzdGekhTek5mUXMrZUlIRGQyY05Eb29NQU5VZ09mUEFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODgxNzQzCWZpbGU6VGVybWl1bV8wLjQuMV94NjQtc2V0dXAuZXhlCXZlcnNpb246MC40LjEKUmJNTGFHMGpuNXdsWVUrdDJrNUhNbE15SndkV3BJZjZxMk1tb1R3a0RBR0dIcGZpODA4ZGNZQTV4bU9sYUIrYzRXVExkVngwUm5tL2tGQWtrMkhIQ1E9PQo=",
-                                             "url":  "https://termium.imaginum.in/download/Termium_0.4.1_x64-setup.exe"
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRa2h5aU5EUTQ4RElPZGFkR05QM245VUY0WkVDSnFoc0F5dWRSQTBEcm5RWDRaVGlBY0xVc3BsYkRqcFF1OGx4UDBwcnM0QnlWVk1nRThrYzF2bGlnUkFsT2lFdXN2NHdNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDA1ODgzCWZpbGU6VGVybWl1bV8wLjUuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC41LjAKUGdPRWtqdmhaR3lRUmJud2k4Y3g5SkdNTXZzWHZYaGNhUlRCTGdXTjhKYytpSisrV1o3QzlqS1JDRzV6Q3M0cEx6OVVJMUdrUzh0MEgzUXdRVDBOREE9PQo=",
+                                             "url":  "https://termium.imaginum.in/download/Termium_0.5.0_x64-setup.exe"
                                          }
                   }
 }

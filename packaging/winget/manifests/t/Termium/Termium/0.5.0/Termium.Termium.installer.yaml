@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+
+PackageIdentifier: Termium.Termium
+PackageVersion: 0.5.0
+InstallerType: nullsoft
+Scope: user
+InstallModes:
+  - interactive
+  - silent
+  - silentWithProgress
+UpgradeBehavior: install
+ReleaseDate: 2026-12-23
+MinimumOSVersion: 10.0.18362.0
+Dependencies:
+  PackageDependencies:
+    - PackageIdentifier: Microsoft.EdgeWebView2Runtime
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://termium.imaginum.in/download/Termium_0.5.0_x64-setup.exe
+    InstallerSha256: ED9C6BDDFB8D3EBEDEDEF3B40D4D83BE2CBD6D0D8EE502EE6D514944C979907B
+ManifestType: installer
+ManifestVersion: 1.6.0
