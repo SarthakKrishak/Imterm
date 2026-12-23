@@ -1,26 +1,55 @@
 [
   {
+    "version": "0.5.1",
+    "date": "December 2026",
+    "items": [
+      {
+        "title": "Every agent's own logo",
+        "art": "logos",
+        "text": "Muse Code, Grok, DeepSeek Harness, Mistral Vibe, Goose and the rest of the 12 new agents now show their makers' real logos instead of two letters."
+      },
+      {
+        "title": "Logos in File Explorer too",
+        "art": "menu",
+        "text": "Right-click a folder and point at Open in Termium: each agent in the list has its own logo, so you can pick one at a glance."
+      },
+      {
+        "title": "A better What's new",
+        "text": "Each version has its own page, with pictures of the big changes and buttons that take you straight to them."
+      },
+      {
+        "title": "Less to load at startup",
+        "text": "The parts for searching a terminal and for showing pictures in it now load the first time you use them."
+      }
+    ]
+  },
+  {
     "version": "0.5.0",
     "date": "December 2026",
     "items": [
       {
         "title": "A new look, everywhere",
+        "art": "look",
         "text": "Settings, What's new, Usage, Diagnostics, the first-run setup and every menu are redesigned, so they're easier to read and find your way around in."
       },
       {
         "title": "Terminals on other machines, over SSH",
+        "art": "ssh",
         "text": "Add a server or another PC in Settings → SSH and remote, and open it like any other terminal: in a tab, a split or an empty space. Hosts in your SSH config appear by themselves. Passwords are asked for in the terminal, and Termium never stores them."
       },
       {
         "title": "12 more agents",
+        "art": "agents",
         "text": "Muse Code, Grok, DeepSeek Harness, Deep Code, CodeWhale, Mistral Vibe, Goose, Hermes Agent, Continue, Qoder, CodeBuddy and Freebuff are found by themselves once they're installed."
       },
       {
         "title": "About 60% less CPU while agents work",
+        "art": "cpu",
         "text": "Measured with four agents working at once, next to 0.4.1. Termium also stops drawing when other windows cover it completely, and catches up when you come back."
       },
       {
         "title": "A better Preview",
+        "art": "preview",
         "text": "Preview shows which of your dev servers are running. Pick element now works inside menus, dialogs and popovers, and on disabled buttons."
       },
       {
@@ -39,6 +68,7 @@
     "items": [
       {
         "title": "See what changed since the last commit",
+        "art": "marks",
         "text": "In the Code view, lines you or an agent changed since the last commit get a coloured bar beside the line numbers and a soft background: green for new lines, blue for changed ones, and a red notch where lines were removed. The marks follow your typing and update after each commit."
       },
       {
@@ -57,14 +87,17 @@
     "items": [
       {
         "title": "Compare agents on one task",
+        "art": "compare",
         "text": "Give the same prompt to two to five agents at once. Each works in its own git worktree, so they can't get in each other's way. Changes → Compare shows what each one did; apply the best result to your folder, with a checkpoint first, and remove the rest in a click."
       },
       {
         "title": "Leave notes on the lines an agent changed",
+        "art": "notes",
         "text": "Click a line number in any diff, in Changes or Compare, and write what should change. Send all your notes to the agent as one message, with the file, line and code each one is about."
       },
       {
         "title": "Pull requests and CI checks",
+        "art": "checks",
         "text": "With the GitHub CLI signed in, the Changes panel shows your branch's pull request, its review and its checks. Fix checks sends the failing CI log to your agent, Address review sends the reviewers' comments, and Open pull request pushes and opens one."
       },
       {
@@ -73,6 +106,7 @@
       },
       {
         "title": "See how much of your plan is left",
+        "art": "plan",
         "text": "A ring in the status bar shows how much of your Claude or ChatGPT plan is left for the agent you're using, straight from the same numbers /usage shows. Click it for every limit and when each one resets."
       },
       {
@@ -99,6 +133,7 @@
     "items": [
       {
         "title": "Colour your spaces",
+        "art": "colours",
         "text": "Right-click a space and pick one of nine colours. Its folder icon takes the colour, and the space you're in gets a soft tint, so you can tell projects apart at a glance."
       },
       {
@@ -107,6 +142,7 @@
       },
       {
         "title": "Skills for Claude Code",
+        "art": "skills",
         "text": "The new Skills page (Ctrl+Shift+L) lists every skill Claude Code can use: yours, the project's, your plugins' and claude.ai's. Browse popular skills or search thousands on skills.sh, read one, and add it in one click."
       },
       {

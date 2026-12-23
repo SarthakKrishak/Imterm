@@ -1,0 +1,70 @@
+/* The pictures of lib/releaseArt.ts. Used by the app and, copied by scripts/sync-releases.mjs, by
+   the website: each colour is the site's own (--a-…) where that exists, else the app's token. */
+.ra {
+  --ra-bg: var(--a-chrome, var(--bg-chrome)); --ra-pane: var(--a-term, var(--page)); --ra-up: var(--a-raise, var(--bg-raised-2));
+  --ra-line: var(--a-line-2, var(--line-2)); --ra-fg: var(--a-fg, var(--fg)); --ra-dim: var(--a-fg-3, var(--fg-3));
+  --ra-ok: #4cc38a; --ra-bad: #f26b70; --ra-new: #6ea8ff; --ra-hot: #f0844c;
+  position: relative; display: grid; place-items: center; height: 196px; padding: 20px; overflow: hidden;
+  background: var(--ra-bg); color: var(--ra-fg); font: 450 12px/1.5 var(--font); text-align: left; user-select: none;
+}
+.ra :is(p, h6, pre) { margin: 0; max-width: none; color: inherit; font-size: inherit; line-height: inherit; }
+.ra :is(i, em) { font-style: normal; } .ra :is(u, s, ins, del) { text-decoration: none; }
+.ra img { display: block; flex: none; }
+.ra h6 { font-size: 13px; font-weight: 600; } .ra b { font-weight: 600; color: inherit; } .ra small { font-size: 11px; color: var(--ra-dim); }
+.ra .btn { all: unset; padding: 2px 9px; border: 1px solid var(--ra-line); border-radius: 5px; font-size: 11px; font-weight: 550; color: var(--ra-fg); }
+.ra .ok { color: var(--ra-ok); }
+
+/* a window or pane */
+.ra-win { width: 100%; max-width: 380px; border: 1px solid var(--ra-line); border-radius: 8px; background: var(--ra-pane); overflow: hidden; }
+.ra-win header { display: flex; align-items: center; gap: 8px; padding: 6px 11px; border-bottom: 1px solid var(--ra-line); font-size: 11px; font-weight: 550; }
+.ra-win header em { margin-left: auto; color: var(--ra-dim); font-weight: 450; }
+.ra pre { padding: 10px 12px; font: 450 11px/1.75 var(--mono); white-space: pre; background: none; border: 0; font-variant-ligatures: none; }
+.ra pre i { color: var(--ra-ok); } .ra pre s { color: var(--ra-dim); }
+.ra pre u { display: inline-block; width: 6px; height: 12px; vertical-align: -2px; background: var(--ra-fg); }
+
+.ra-split { display: grid; grid-template-columns: 1fr 1.25fr; gap: 8px; width: 100%; max-width: 470px; }
+.ra-split .ra-win { height: 128px; } .ra-split .on { border-color: var(--ra-dim); }
+
+.ra-set { display: grid; grid-template-columns: 116px 1fr; height: 170px; }
+.ra-set nav { display: flex; flex-direction: column; gap: 2px; padding: 11px 8px; border-right: 1px solid var(--ra-line); background: var(--ra-bg); }
+.ra-set nav > * { padding: 3px 8px; border-radius: 5px; color: var(--ra-dim); white-space: nowrap; } .ra-set nav b { color: var(--ra-fg); } .ra-set nav .on { background: var(--ra-up); color: var(--ra-fg); }
+.ra-set > div { padding: 13px 16px; } .ra-set p { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--ra-line); white-space: nowrap; } .ra-set p:last-child { border: 0; }
+.ra-set u { flex: none; width: 24px; height: 14px; border-radius: 7px; background: radial-gradient(circle at 7px 7px, #fff 4.5px, transparent 5px), var(--ra-up); }
+.ra-set u.on { background: radial-gradient(circle at 17px 7px, #fff 4.5px, transparent 5px), var(--ra-hot); }
+
+.ra-logos { display: grid; grid-template-columns: repeat(6, 44px); gap: 8px; }
+.ra-logos span { display: grid; place-items: center; height: 44px; border: 1px solid var(--ra-line); border-radius: 9px; background: var(--ra-pane); }
+
+.ra-menus { display: flex; align-items: flex-start; gap: 3px; }
+.ra-pop { width: 168px; padding: 4px; border: 1px solid var(--ra-line); border-radius: 8px; background: var(--ra-pane); } .ra-pop + .ra-pop { width: 146px; margin-top: 18px; }
+.ra-pop p { display: flex; align-items: center; gap: 9px; height: 25px; padding: 0 8px; border-radius: 5px; white-space: nowrap; } .ra-pop p.on { background: var(--ra-up); }
+.ra-pop:first-child p:not(.on) { padding-left: 33px; color: var(--ra-dim); } .ra-pop p b { margin-left: auto; font-weight: 400; }
+.ra-pop .sep { margin-top: 9px; position: relative; } .ra-pop .sep::before { content: ""; position: absolute; inset: -5px 4px auto; border-top: 1px solid var(--ra-line); }
+.ra-t { flex: none; width: 16px; height: 16px; border-radius: 4px; background: linear-gradient(#fff, #fff) 3.5px 4px / 7px 2.2px, linear-gradient(#fff, #fff) 6px 4px / 2.2px 8px, radial-gradient(circle at 12.4px 5px, var(--ra-hot) 1.3px, transparent 1.6px), #26262a; background-repeat: no-repeat; }
+
+.ra-rows { width: 100%; max-width: 320px; }
+.ra-rows p { display: flex; align-items: center; gap: 10px; min-height: 37px; white-space: nowrap; } .ra-rows p + p { border-top: 1px solid var(--ra-line); }
+.ra-rows p > :is(em, small):last-child { margin-left: auto; } .ra-rows p > .ok { font-size: 11px; font-weight: 550; }
+.ra-rows .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ra-ok); } .ra-rows .bad { background: var(--ra-bad); }
+.ra-spaces { max-width: 220px; } .ra-spaces > small { display: block; padding: 5px 9px 3px; } .ra-spaces p, .ra-spaces p + p { min-height: 31px; padding: 0 9px; border: 0; border-radius: 6px; }
+.ra-spaces p i { width: 15px; height: 11px; border-radius: 3px; background: var(--c); } .ra-spaces .on { background: color-mix(in srgb, var(--c) 17%, transparent); }
+
+.ra-bars { width: 100%; max-width: 400px; } .ra-bars > p { margin-bottom: 14px; color: var(--ra-dim); }
+.ra-bars div { display: grid; grid-template-columns: 42px 1fr 48px; align-items: center; gap: 10px; height: 34px; font-variant-numeric: tabular-nums; color: var(--ra-dim); }
+.ra-bars i { height: 20px; border-radius: 4px; background: var(--ra-up); } .ra-bars b { text-align: right; } .ra-bars .on { color: var(--ra-fg); } .ra-bars .on i { background: var(--ra-ok); }
+
+.ra-page > div { position: relative; height: 126px; padding: 14px 18px; } .ra-page header { flex-direction: row-reverse; justify-content: flex-end; color: var(--ra-dim); } .ra-page header em { padding: 1px 8px; border-radius: 5px; background: var(--ra-new); color: #0b1220; font-weight: 600; }
+.ra-page div > p { width: 74%; height: 8px; margin-top: 9px; border-radius: 4px; background: var(--ra-up); } .ra-page div > p.s { width: 52%; margin-top: 7px; }
+.ra-page .pick { position: absolute; left: 18px; bottom: 15px; padding: 5px 14px; border-radius: 6px; background: var(--ra-up); outline: 2px solid var(--ra-new); outline-offset: 3px; font-weight: 550; }
+.ra-page .pick b { position: absolute; left: calc(100% + 12px); top: 5px; padding: 1px 7px; border-radius: 4px; background: var(--ra-new); color: #0b1220; font: 550 10.5px/1.6 var(--mono); }
+
+.ra pre.ra-code { padding: 8px 0; } .ra-code span { display: block; min-height: 19px; padding: 0 12px; border-left: 3px solid transparent; }
+.ra-code .n { border-color: var(--ra-ok); background: color-mix(in srgb, var(--ra-ok) 13%, transparent); } .ra-code .c { border-color: var(--ra-new); background: color-mix(in srgb, var(--ra-new) 13%, transparent); }
+.ra .ra-note { margin: 2px 12px 12px; padding: 8px 11px; border-radius: 6px; background: var(--ra-up); }
+
+.ra-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; max-width: 430px; }
+.ra-cards > div { display: grid; justify-items: start; gap: 9px; padding: 13px 12px; border: 1px solid var(--ra-line); border-radius: 8px; background: var(--ra-pane); } .ra-cards .on { border-color: var(--ra-ok); }
+.ra-cards p { display: flex; align-items: center; gap: 7px; font-weight: 550; white-space: nowrap; } .ra-cards small { font-family: var(--mono); } .ra ins { color: var(--ra-ok); } .ra del { color: var(--ra-bad); }
+
+.ra-plan { display: flex; align-items: center; gap: 24px; } .ra-plan svg { fill: none; stroke: var(--ra-up); stroke-width: 3.6; } .ra-plan .v { stroke: #d97757; stroke-linecap: round; }
+.ra-plan p { display: flex; align-items: center; gap: 8px; } .ra-plan b { display: block; margin: 3px 0 1px; font-size: 21px; letter-spacing: -0.02em; }

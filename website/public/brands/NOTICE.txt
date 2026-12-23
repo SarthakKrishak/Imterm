@@ -2,12 +2,17 @@ Brand marks used to identify the tools Termium launches. Each mark is a trademar
 
 agent-*.svg  company logos from @lobehub/icons-static-svg 1.107.0 (MIT License, LobeHub):
              Claude (Anthropic), OpenAI (Codex), Gemini (Google), GitHub Copilot, Cursor, OpenCode, Qwen, Antigravity,
-             Amp (Sourcegraph), Cline, Kilo Code, Kimi (Moonshot AI), Kiro (AWS), Ollama
+             Amp (Sourcegraph), Cline, Kilo Code, Kimi (Moonshot AI), Kiro (AWS), Ollama, Muse (Meta), Grok (xAI),
+             DeepSeek (agent-dsh), Mistral (agent-vibe), Goose, Hermes Agent (Nous Research), Qoder, CodeBuddy (Tencent)
              one-colour marks are filled with #ededf0 for the dark UI
 agent-pi.svg      Pi's logo, from pi.dev/favicon.svg (fixed to its dark-mode colour)
 agent-droid.svg   Factory's logo, from factory.ai/favicon.svg (black tile removed)
 agent-auggie.svg  Augment Code's logo, from augmentcode.com/favicon.svg (fixed to the light colour)
 agent-aider.svg   Aider's logo, from the Aider-AI/aider repository (website/assets/icons/safari-pinned-tab.svg), in green
+agent-codewhale.svg  CodeWhale's logo, from the codewhale-hq/Codewhale repository (brand/mark-gradient.svg)
+agent-continue.svg   Continue's logo, from the continuedev/continue repository (docs/logo/dark.svg)
+agent-deepcode.svg   Deep Code's logo, from the lessweb/deepcode-cli repository (deepcoding_icon.svg)
+agent-freebuff.svg   Freebuff's logo, from freebuff.com/favicon.svg
 agent-crush.svg   Crush's pixel-heart mascot (Charm), redrawn on a pixel grid from the artwork in the charmbracelet/crush README
 shell-*.svg  from simple-icons 16.39.0 (CC0 1.0)
 PowerShell and Command Prompt marks are drawn in src/ui/icons.tsx.

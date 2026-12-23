@@ -2,13 +2,16 @@ import { defineConfig, type Plugin } from "vite";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import releases from "./src/releases.json" with { type: "json" };
+import { releaseArt, type ReleaseArtId } from "./src/releaseArt.ts";
 import installer from "./src/installer.json" with { type: "json" };
 
 // Three pages: the product page, the docs and the releases.
 const page = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
-type Release = { version: string; date: string; items: { title: string; text: string }[] };
-const RELEASES = releases as Release[];
+type Item = { title: string; text: string; art?: ReleaseArtId };
+type Release = { version: string; date: string; items: Item[] };
+// Notes for a version whose installer isn't here yet (scripts/release.ps1 brings it) wait for it.
+const RELEASES = (releases as Release[]).filter((r) => process.env.TERMIUM_SITE_NEXT === "1" || !newer(r.version, installer.version));
 const latest = RELEASES[0];
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -21,7 +24,11 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
  */
 function released(v: string): boolean {
   if (process.env.TERMIUM_SITE_NEXT === "1") return true;
-  const a = latest.version.split(".").map(Number), b = v.split(".").map(Number);
+  return newer(latest.version, v);
+}
+/** Is version `x` newer than `y`? */
+function newer(x: string, y: string): boolean {
+  const a = x.split(".").map(Number), b = y.split(".").map(Number);
   for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
   return false;
 }
@@ -40,6 +47,15 @@ const partial = (name: string) => readFileSync(page(`./src/partials/${name}.html
  *   %TERMIUM_INSTALLER% / %TERMIUM_SHA256%       →  the installer's file name and checksum
  *   %TERMIUM_SIZE%                               →  its size, as "4.7 MB"
  */
+const notes = (r: Release) => {
+  const note = (it: Item) => `<h3>${esc(it.title.replace(/^Fix: (.)/, (_, c: string) => c.toUpperCase()))}</h3><p>${esc(it.text)}</p>`;
+  const list = (items: Item[], title: string) => (items.length ? `${title && `<h4>${title}</h4>`}<ul class="rel-items">${items.map((it) => `<li>${note(it)}</li>`).join("")}</ul>` : "");
+  const big = r.items.filter((it) => it.art);
+  const fix = (it: Item) => it.title.startsWith("Fix: ");
+  return (big.length ? `<div class="rel-grid">${big.map((it) => `<section class="rel-card">${releaseArt(it.art!, (id) => `/brands/agent-${id}.svg`)}<div>${note(it)}</div></section>`).join("")}</div>` : "")
+    + list(r.items.filter((it) => !it.art && !fix(it)), big.length ? "Also new" : "") + list(r.items.filter(fix), "Fixed");
+};
+
 function termium(): Plugin {
   const list = RELEASES.map((r, i) => `
           <article class="rel" id="v${esc(r.version)}">
@@ -47,9 +63,7 @@ function termium(): Plugin {
               <h2><a href="#v${esc(r.version)}">${esc(r.version)}</a></h2>
               <p class="rel-date">${esc(r.date)}${i === 0 ? '<span class="rel-badge">Latest</span>' : ""}</p>
             </header>
-            <ul class="rel-items">
-              ${r.items.map((it) => `<li><h3>${esc(it.title)}</h3><p>${esc(it.text)}</p></li>`).join("\n              ")}
-            </ul>
+            <div class="rel-body">${notes(r)}</div>
           </article>`).join("\n");
   return {
     name: "termium-pages",

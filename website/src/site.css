@@ -156,7 +156,7 @@ kbd {
 .mono { font-family: var(--mono); font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
 
 /* Logos drawn in white turn dark on light panes. Pictures of the app stay dark, so theirs don't. */
-[data-theme="light"] img:is([src$="agent-auggie.svg"], [src$="agent-cline.svg"], [src$="agent-codex.svg"], [src$="agent-copilot.svg"], [src$="agent-cursor.svg"], [src$="agent-droid.svg"], [src$="agent-kilo.svg"], [src$="agent-kimi.svg"], [src$="agent-ollama.svg"], [src$="agent-opencode.svg"], [src$="agent-pi.svg"]):not(.ui img, .app img) { filter: invert(1) hue-rotate(180deg); }
+[data-theme="light"] img:is([src$="agent-auggie.svg"], [src$="agent-cline.svg"], [src$="agent-codex.svg"], [src$="agent-copilot.svg"], [src$="agent-cursor.svg"], [src$="agent-continue.svg"], [src$="agent-goose.svg"], [src$="agent-grok.svg"], [src$="agent-hermes.svg"], [src$="agent-qoder.svg"], [src$="agent-droid.svg"], [src$="agent-kilo.svg"], [src$="agent-kimi.svg"], [src$="agent-ollama.svg"], [src$="agent-opencode.svg"], [src$="agent-pi.svg"]):not(.ui img, .app img, .ra img) { filter: invert(1) hue-rotate(180deg); }
 
 /* agent states, as everywhere in the app */
 .st { flex: none; width: 8px; height: 8px; border-radius: 50%; }

@@ -43,7 +43,7 @@ initSite();
   const grid = $("[data-agents]");
   const title = $("[data-ag-title]");
   const term = $("[data-ag-term]");
-  grid.innerHTML = list.map((a) => `<button type="button" data-id="${a.id}" aria-pressed="false">${a.mark ? `<span class="mark" aria-hidden="true">${a.mark}</span>` : logo(a.id, 20)}<span>${a.name}</span></button>`).join("");
+  grid.innerHTML = list.map((a) => `<button type="button" data-id="${a.id}" aria-pressed="false">${logo(a.id, 20)}<span>${a.name}</span></button>`).join("");
   let typing = 0;
   const pick = (id: string, animate: boolean) => {
     const a = list.find((x) => x.id === id)!;

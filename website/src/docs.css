@@ -61,7 +61,6 @@
 
 .agent-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(164px, 1fr)); gap: 2px 12px; }
 .agent-grid > span { display: flex; align-items: center; gap: 11px; height: 38px; font-size: 15px; font-weight: 500; line-height: 1.25; color: var(--fg); } .agent-grid img { width: 18px; height: 18px; }
-.mark { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; background: var(--raise); color: var(--fg-2); font: 700 9.5px/1 var(--mono); letter-spacing: -0.04em; }
 
 .defs { display: grid; grid-template-columns: 158px minmax(0, 1fr); } .defs dt, .defs dd { padding: 13px 0; border-top: 1px solid var(--line); } .defs dt { padding-right: 16px; font-weight: 600; color: var(--fg); line-height: 1.7; }
 .trouble { border-top: 1px solid var(--line-2); } .doc section > .trouble + .trouble { margin-top: 0; } .trouble:last-of-type { border-bottom: 1px solid var(--line-2); }
