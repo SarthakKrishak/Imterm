@@ -823,10 +823,13 @@ pub fn save_json(name: &str, value: serde_json::Value) -> Result<(), String> {
 
 /// Windows build number (22000+ = Windows 11 → Mica available).
 pub fn os_build() -> u32 {
-    let Ok(out) = hidden(Command::new("cmd.exe").args(["/c", "ver"])).output() else { return 0 };
-    let s = String::from_utf8_lossy(&out.stdout);
-    // "Microsoft Windows [Version 10.0.22631.4602]"
-    s.split("10.0.").nth(1).and_then(|r| r.split(['.', ']']).next()).and_then(|b| b.parse().ok()).unwrap_or(0)
+    // Read, not asked of `cmd /c ver`: every launch waits for this, and a process takes far longer.
+    winreg::RegKey::predef(winreg::enums::HKEY_LOCAL_MACHINE)
+        .open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion")
+        .and_then(|k| k.get_value::<String, _>("CurrentBuildNumber"))
+        .ok()
+        .and_then(|b| b.trim().parse().ok())
+        .unwrap_or(0)
 }
 
 #[cfg(test)]

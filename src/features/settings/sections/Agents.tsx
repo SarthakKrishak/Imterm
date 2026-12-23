@@ -1,21 +1,26 @@
 // Agents and Models (OpenRouter).
 import { useEffect, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { ChevronDown, ExternalLink } from "lucide-react";
+import { Check, ChevronDown, Download, ExternalLink, RefreshCw, Search, Trash2 } from "lucide-react";
 import { useStore, setUi, toast } from "@/state/store";
 import * as A from "@/state/actions";
 import { api } from "@/lib/api";
 import { uid } from "@/lib/util";
+import { agentInfo, matchesAgent } from "@/lib/agents";
 import type { KeyStatus, Provider } from "@/types";
 import { LocalModelsGroup } from "@/features/models/LocalModels";
 import { AgentGlyph } from "@/ui/icons";
-import { Button, Segmented } from "@/ui/primitives";
+import { Button, IconButton, Segmented } from "@/ui/primitives";
 import { Group, Header, Row, Toggle } from "../controls";
 
 export function AgentsSettings() {
   const agents = useStore((s) => s.profiles.agents);
   const custom = useStore((s) => s.settings.customAgents);
   const [draft, setDraft] = useState({ name: "", command: "" });
+  const [q, setQ] = useState("");
+  const installed = agents.filter((a) => a.installed);
+  const missing = agents.filter((a) => !a.installed);
+  const offered = missing.filter((a) => matchesAgent(a, q));
   const add = () => {
     A.updateSettings({ customAgents: [...custom, { id: `custom-${uid()}`, name: draft.name.trim(), command: draft.command.trim() }] });
     toast(`Added ${draft.name.trim()}`, "success");
@@ -23,38 +28,68 @@ export function AgentsSettings() {
   };
   return (
     <>
-      <Header title="Agents" desc="How Termium runs and tracks coding agents." />
-      <Group>
-        <Row label="Continue Codex after a usage limit" desc="When the limit resets, types “continue” for you, unless you've typed in that pane since. Claude Code already does this on its own."><Toggle k="resumeAfterLimit" label="Continue after usage limit" /></Row>
-        <Row label="Shift+Enter inserts a new line" desc="Sends a line feed, which Claude Code and Codex read as a new line"><Toggle k="shiftEnterNewline" label="Shift+Enter newline" /></Row>
-        <Row label="Resume conversations on relaunch" desc="claude --continue, codex resume --last, opencode --continue, pi --continue"><Toggle k="resumeAgents" label="Resume conversations" /></Row>
-        <Row label="Checkpoint before an agent starts" desc="A restorable git snapshot each time an agent starts in a repo, skipped when nothing changed"><Toggle k="autoCheckpoint" label="Auto checkpoints" /></Row>
-      </Group>
-      <Group title="Installed agents" footer={<>Install runs the agent's official installer in a new tab, adding Node.js first if it needs it. Detected from your PATH; installs made outside Termium appear after <button className="link" onClick={() => A.reloadProfiles().then(() => toast("Agents re-detected", "success"))}>re-detecting</button>.</>}>
-        {agents.map((a) => (
-          <Row key={a.id} lead={<AgentGlyph id={a.id} size={18} />} label={a.name} desc={<span className="mono">{a.installed ? a.path : a.installHint}</span>}>
+      <Header title="Agents" desc="The coding agents on this PC, and how Termium runs them." />
+      <Group
+        title="On this PC"
+        action={<Button size="sm" variant="ghost" icon={<RefreshCw size={13} />} tip="Look again for agents installed outside Termium" onClick={() => A.reloadProfiles().then(() => toast("Looked for agents again", "success"))}>Refresh</Button>}
+      >
+        {installed.map((a) => (
+          <Row key={a.id} lead={<AgentGlyph id={a.id} size={18} />} label={a.name} desc={custom.some((c) => c.id === a.id) ? <span className="mono">{a.command}</span> : agentInfo(a.id)?.by}>
             {custom.some((c) => c.id === a.id)
-              ? <Button size="sm" variant="ghost" onClick={() => A.updateSettings({ customAgents: custom.filter((c) => c.id !== a.id) })}>Remove</Button>
-              : a.installed
-                ? <span className="pill ok">Installed</span>
-                : <Button size="sm" variant="ghost" onClick={() => { setUi({ settings: false }); A.installAgent(a.id); }}>Install</Button>}
+              ? <IconButton size="sm" tip="Remove" onClick={() => A.updateSettings({ customAgents: custom.filter((c) => c.id !== a.id) })}><Trash2 size={14} /></IconButton>
+              : <span className="set-ok" data-tip={a.path ?? undefined}><Check size={13} /> Ready</span>}
+            <Button size="sm" onClick={() => { setUi({ settings: false, settingsSection: undefined }); A.launchAgent(a.id); }}>Start</Button>
           </Row>
         ))}
+        {!installed.length && <Row label="No agents yet" desc="Install one below. Termium runs its official installer in a tab, so you see every step." />}
       </Group>
-      <Group title="Add a custom agent" footer="Any CLI works, for example aider, goose or your own script. It runs inside PowerShell.">
-        <div className="set-row">
-          <input className="input" style={{ width: 150 }} placeholder="Name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-          <input className="input grow" placeholder="Command, e.g. aider --model sonnet" spellCheck={false} value={draft.command} onChange={(e) => setDraft({ ...draft, command: e.target.value })}
-            onKeyDown={(e) => e.key === "Enter" && draft.name.trim() && draft.command.trim() && add()} />
-          <Button variant="primary" size="sm" disabled={!draft.name.trim() || !draft.command.trim()} onClick={add}>Add agent</Button>
+      {missing.length > 0 && (
+        <Group
+          title="More agents" bare
+          desc="Installed with each maker's own installer. Node.js is added first when an agent needs it."
+          action={(
+            <div className="field-search sm">
+              <Search size={13} />
+              <input placeholder={`Search ${missing.length} agents`} value={q} spellCheck={false} aria-label="Search agents" onChange={(e) => setQ(e.target.value)} />
+            </div>
+          )}
+        >
+          <div className="agent-grid">
+            {offered.map((a) => (
+              <div key={a.id} className="agent-tile">
+                <AgentGlyph id={a.id} size={20} />
+                <span className="at-text">
+                  <span className="at-name">{a.name}</span>
+                  <span className="at-about" data-tip={agentInfo(a.id)?.about}>{agentInfo(a.id)?.by}</span>
+                </span>
+                <Button size="sm" icon={<Download size={13} />} onClick={() => { setUi({ settings: false, settingsSection: undefined }); A.installAgent(a.id); }}>Install</Button>
+              </div>
+            ))}
+            {!offered.length && <div className="agent-none">No agent matches “{q.trim()}”. Add its command below.</div>}
+          </div>
+        </Group>
+      )}
+      <Group title="Custom agent" desc="Any command works. It runs inside PowerShell." bare>
+        <div className="set-card">
+          <div className="set-row set-form">
+            <input className="input" style={{ width: 160 }} placeholder="Name" aria-label="Name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+            <input className="input grow" placeholder="Command, for example aider --model sonnet" aria-label="Command" spellCheck={false} value={draft.command} onChange={(e) => setDraft({ ...draft, command: e.target.value })}
+              onKeyDown={(e) => e.key === "Enter" && draft.name.trim() && draft.command.trim() && add()} />
+            <Button disabled={!draft.name.trim() || !draft.command.trim()} onClick={add}>Add</Button>
+          </div>
         </div>
+      </Group>
+      <Group title="Behaviour">
+        <Row label="Resume conversations on relaunch" desc="Agents that can continue their last conversation do, when Termium reopens their tabs"><Toggle k="resumeAgents" label="Resume conversations" /></Row>
+        <Row label="Checkpoint before an agent starts" desc="A git snapshot you can restore, skipped when nothing changed"><Toggle k="autoCheckpoint" label="Auto checkpoints" /></Row>
+        <Row label="Continue Codex after a usage limit" desc="Types “continue” when the limit resets, unless you've typed in that pane since. Claude Code does this itself."><Toggle k="resumeAfterLimit" label="Continue after usage limit" /></Row>
+        <Row label="Shift+Enter inserts a new line" desc="In Claude Code, Codex and other agents that read a line feed that way"><Toggle k="shiftEnterNewline" label="Shift+Enter newline" /></Row>
       </Group>
     </>
   );
 }
 
 export function Models() {
-  const agents = useStore((s) => s.profiles.agents);
   const model = useStore((s) => s.settings.openrouterModel);
   const provider = useStore((s) => s.settings.defaultProvider);
   const ollamaModel = useStore((s) => s.settings.ollamaModel);
@@ -84,7 +119,20 @@ export function Models() {
   const usage = st?.usage != null ? `$${st.usage.toFixed(2)} used${st.limit != null ? ` of $${st.limit.toFixed(2)}` : ""}` : "";
   return (
     <>
-      <Header title="Models" desc="Run Claude Code, Codex and OpenCode on any model through OpenRouter, on a local model through Ollama, or keep using each agent's own login." />
+      <Header title="Models" desc="Claude Code, Codex and OpenCode can run on their own login, on any OpenRouter model, or on a model on this PC. Other agents use their own login." />
+      <Group title="Default">
+        <Row label="Start agents on" desc="Change it for one session in New session">
+          <Segmented<Provider>
+            value={provider}
+            onChange={(v) => {
+              if (v === "openrouter" && !st?.configured) return toast("Connect OpenRouter first — Add your API key below.", "error");
+              if (v === "ollama" && !ollamaModel) return toast("Pick a local model first — Use for agents, under Local models.", "error");
+              A.updateSettings({ defaultProvider: v });
+            }}
+            options={[{ value: "account", label: "Own login" }, { value: "openrouter", label: "OpenRouter" }, { value: "ollama", label: "Local model" }]}
+          />
+        </Row>
+      </Group>
       <Group
         title="OpenRouter"
         footer={<>Your key is stored in Windows Credential Manager. It's never written to a file and only goes to openrouter.ai and the agent you start. <button className="link" onClick={() => openUrl("https://openrouter.ai/keys")}>Get a key <ExternalLink size={11} /></button></>}
@@ -108,34 +156,6 @@ export function Models() {
         </Row>
       </Group>
       <LocalModelsGroup />
-      <Group title="Default">
-        <Row label="Start agents on" desc="Change it per session from New session → Run on">
-          <Segmented<Provider>
-            value={provider}
-            onChange={(v) => {
-              if (v === "openrouter" && !st?.configured) return toast("Connect OpenRouter first — Add your API key above.", "error");
-              if (v === "ollama" && !ollamaModel) return toast("Pick a local model first — Use for agents, under Local models.", "error");
-              A.updateSettings({ defaultProvider: v });
-            }}
-            options={[{ value: "account", label: "Their own login" }, { value: "openrouter", label: "OpenRouter" }, { value: "ollama", label: "Local model" }]}
-          />
-        </Row>
-      </Group>
-      <Group title="Supported agents">
-        {agents.filter((a) => !a.id.startsWith("custom") && a.id !== "ollama").map((a) => {
-          const ok = A.OPENROUTER_AGENTS.includes(a.id);
-          const local = A.LOCAL_AGENTS.includes(a.id);
-          return (
-            <div key={a.id} className="set-row compact">
-              <AgentGlyph id={a.id} size={16} />
-              <div className="set-label grow">{a.name}</div>
-              {ok && <span className="pill ok">OpenRouter</span>}
-              {local && <span className="pill ok">Local models</span>}
-              {!ok && !local && <span className="pill">Own login only</span>}
-            </div>
-          );
-        })}
-      </Group>
     </>
   );
 }

@@ -40,6 +40,7 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultProvider: "account",
   ollamaModel: "",
   customAgents: [],
+  sshHosts: [],
   remoteEnabled: false,
   remotePort: 7790,
 };

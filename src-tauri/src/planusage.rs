@@ -11,7 +11,7 @@
 //! would sign the agent out. When a sign-in has expired, the agent refreshes it on its next run.
 
 use parking_lot::Mutex;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::io::{Read, Seek, SeekFrom};
@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct PlanWindow {
     pub key: String,
@@ -31,14 +31,14 @@ pub struct PlanWindow {
     pub window_minutes: Option<u64>,
 }
 
-#[derive(Serialize, Clone, Debug, Default, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Extra {
     pub enabled: bool,
     pub used_percent: Option<f64>,
 }
 
-#[derive(Serialize, Clone, Debug, Default)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct PlanUsage {
     pub provider: String,
@@ -52,6 +52,9 @@ pub struct PlanUsage {
     /// When these numbers were true (unix ms).
     pub updated_at: u64,
     pub error: Option<String>,
+    /// The provider asked not to be asked again before this (unix ms).
+    #[serde(skip)]
+    retry_at: Option<u64>,
 }
 
 fn now_ms() -> u64 {
@@ -61,19 +64,45 @@ fn now_ms() -> u64 {
 fn http() -> ureq::Agent {
     ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(12)))
+        // Refusals are read too: "too many requests" says when to ask again.
+        .http_status_as_error(false)
         .user_agent(concat!("Termium/", env!("CARGO_PKG_VERSION")))
         .build()
         .into()
 }
 
-fn status_error(provider: &str, e: &ureq::Error) -> String {
-    match e {
-        ureq::Error::StatusCode(401) | ureq::Error::StatusCode(403) => {
-            format!("{provider} sign-in has expired. Run {provider} once to refresh it.")
-        }
-        ureq::Error::StatusCode(429) => format!("{provider} is limiting how often usage can be checked. Trying again shortly."),
-        ureq::Error::StatusCode(n) => format!("{provider} usage check failed (HTTP {n})."),
-        _ => format!("Couldn't reach {provider}: {e}"),
+/// A usage check that gave no numbers: what to tell the user, and when to ask again (unix ms) if
+/// the provider said.
+struct Refused {
+    text: String,
+    retry_at: Option<u64>,
+}
+
+/// Ask a usage API, as JSON.
+fn ask(provider: &str, url: &str, headers: &[(&str, &str)]) -> Result<serde_json::Value, Refused> {
+    let mut req = http().get(url).header("Accept", "application/json");
+    for (k, v) in headers {
+        req = req.header(*k, *v);
+    }
+    let mut r = req.call().map_err(|e| Refused { text: format!("Couldn't reach {provider}: {e}"), retry_at: None })?;
+    let status = r.status().as_u16();
+    if (200..300).contains(&status) {
+        let body = r.body_mut().read_to_string().unwrap_or_default();
+        return serde_json::from_str(&body).map_err(|_| Refused { text: format!("{provider} sent a usage reply Termium couldn't read."), retry_at: None });
+    }
+    let after = r.headers().get("retry-after").and_then(|v| v.to_str().ok()).and_then(|v| v.trim().parse::<u64>().ok());
+    Err(refusal(provider, status, after, now_ms()))
+}
+
+const MIN_BACKOFF_S: u64 = 120;
+const MAX_BACKOFF_S: u64 = 30 * 60;
+
+fn refusal(provider: &str, status: u16, retry_after_s: Option<u64>, now: u64) -> Refused {
+    let wait = |s: u64| Some(now + s.clamp(MIN_BACKOFF_S, MAX_BACKOFF_S) * 1000);
+    match status {
+        401 | 403 => Refused { text: format!("{provider} sign-in has expired. Run {provider} once to refresh it."), retry_at: None },
+        429 => Refused { text: format!("{provider} limits how often usage can be checked. Termium will ask again in a few minutes."), retry_at: wait(retry_after_s.unwrap_or(0)) },
+        n => Refused { text: format!("{provider} usage check failed (HTTP {n})."), retry_at: if n >= 500 { wait(0) } else { None } },
     }
 }
 
@@ -145,19 +174,25 @@ fn claude_plan_name(subscription: Option<&str>, tier: Option<&str>) -> Option<St
 }
 
 fn parse_claude(v: &serde_json::Value) -> (Vec<PlanWindow>, Option<Extra>) {
-    let windows = CLAUDE_WINDOWS
-        .iter()
-        .filter_map(|(key, label, minutes)| {
-            let w = &v[*key];
-            Some(PlanWindow {
-                key: (*key).into(),
-                label: (*label).into(),
-                used_percent: w["utilization"].as_f64()?.clamp(0.0, 100.0),
-                resets_at: time_ms(&w["resets_at"]),
-                window_minutes: Some(*minutes),
-            })
+    let window = |key: &str, label: String, minutes: u64| {
+        let w = &v[key];
+        Some(PlanWindow {
+            key: key.into(),
+            label,
+            used_percent: w["utilization"].as_f64()?.clamp(0.0, 100.0),
+            resets_at: time_ms(&w["resets_at"]),
+            window_minutes: Some(minutes),
         })
-        .collect();
+    };
+    let mut windows: Vec<PlanWindow> = CLAUDE_WINDOWS.iter().filter_map(|(key, label, minutes)| window(key, (*label).into(), *minutes)).collect();
+    // Weekly limits for models newer than this list: "seven_day_<model>". Apps connected to the
+    // account have one too, which Claude Code doesn't count against.
+    for key in v.as_object().into_iter().flat_map(|o| o.keys()) {
+        let known = CLAUDE_WINDOWS.iter().any(|(k, ..)| k == key) || key == "seven_day_oauth_apps";
+        if let (false, Some(name)) = (known, key.strip_prefix("seven_day_")) {
+            windows.extend(window(key, format!("Current week ({})", title(&name.replace('_', " "))), 10_080));
+        }
+    }
     let e = &v["extra_usage"];
     let extra = e.is_object().then(|| Extra {
         enabled: e["is_enabled"].as_bool().unwrap_or(false),
@@ -184,27 +219,15 @@ fn claude() -> PlanUsage {
         out.error = Some("Claude Code's sign-in has expired. Run Claude Code once to refresh it.".into());
         return out;
     }
-    let res = http()
-        .get("https://api.anthropic.com/api/oauth/usage")
-        .header("Authorization", format!("Bearer {token}"))
-        .header("anthropic-beta", "oauth-2025-04-20")
-        .header("Accept", "application/json")
-        .call();
-    match res {
-        Ok(mut r) => {
-            let body = r.body_mut().read_to_string().unwrap_or_default();
-            match serde_json::from_str::<serde_json::Value>(&body) {
-                Ok(v) => {
-                    (out.windows, out.extra) = parse_claude(&v);
-                    out.updated_at = now_ms();
-                    if out.windows.is_empty() {
-                        out.error = Some("Claude didn't report any plan limits.".into());
-                    }
-                }
-                Err(_) => out.error = Some("Claude sent a usage reply Termium couldn't read.".into()),
+    match ask("Claude", "https://api.anthropic.com/api/oauth/usage", &[("Authorization", &format!("Bearer {token}")), ("anthropic-beta", "oauth-2025-04-20")]) {
+        Ok(v) => {
+            (out.windows, out.extra) = parse_claude(&v);
+            out.updated_at = now_ms();
+            if out.windows.is_empty() {
+                out.error = Some("Claude didn't report any plan limits.".into());
             }
         }
-        Err(e) => out.error = Some(status_error("Claude", &e)),
+        Err(e) => (out.error, out.retry_at) = (Some(e.text), e.retry_at),
     }
     out
 }
@@ -294,16 +317,20 @@ fn codex_from_logs(home: &Path) -> Option<(Option<String>, Vec<PlanWindow>, u64)
 }
 
 /// Codex session logs: `rollout-*.jsonl`, or `rollout-*.jsonl.zst` in newer Codex versions.
-fn is_codex_log(f: &Path) -> bool {
+pub(crate) fn is_codex_log(f: &Path) -> bool {
     let name = f.file_name().and_then(|n| n.to_str()).unwrap_or_default();
     name.ends_with(".jsonl") || name.ends_with(".jsonl.zst")
 }
 
+pub(crate) fn is_zst(f: &Path) -> bool {
+    f.extension().is_some_and(|x| x == "zst")
+}
+
 /// The last megabyte or so of a session log, decompressed if it's zstd.
-fn codex_log_text(file: &Path) -> Option<String> {
+pub(crate) fn codex_log_text(file: &Path) -> Option<String> {
     const TAIL: u64 = 1024 * 1024;
     let mut f = fs::File::open(file).ok()?;
-    if file.extension().is_some_and(|x| x == "zst") {
+    if is_zst(file) {
         // A log is a run of zstd frames; the last may still be being written. Keep what decodes.
         let mut reader = std::io::BufReader::new(f);
         let mut out = Vec::new();
@@ -350,29 +377,24 @@ fn codex() -> PlanUsage {
     let mut live_error = None;
     if let Some(token) = token {
         out.signed_in = true;
-        let mut req = http()
-            .get("https://chatgpt.com/backend-api/wham/usage")
-            .header("Authorization", format!("Bearer {token}"))
-            .header("Accept", "application/json");
+        let bearer = format!("Bearer {token}");
+        let mut headers = vec![("Authorization", bearer.as_str())];
         if let Some(a) = account {
-            req = req.header("ChatGPT-Account-Id", a);
+            headers.push(("ChatGPT-Account-Id", a));
         }
-        match req.call() {
-            Ok(mut r) => {
-                let body = r.body_mut().read_to_string().unwrap_or_default();
-                if let Ok(v) = serde_json::from_str::<serde_json::Value>(&body) {
-                    let at = now_ms();
-                    let (plan, windows) = parse_codex_live(&v, at);
-                    if !windows.is_empty() {
-                        out.plan = plan;
-                        out.windows = windows;
-                        out.updated_at = at;
-                        return out;
-                    }
+        match ask("Codex", "https://chatgpt.com/backend-api/wham/usage", &headers) {
+            Ok(v) => {
+                let at = now_ms();
+                let (plan, windows) = parse_codex_live(&v, at);
+                if !windows.is_empty() {
+                    out.plan = plan;
+                    out.windows = windows;
+                    out.updated_at = at;
+                    return out;
                 }
                 live_error = Some("ChatGPT sent a usage reply Termium couldn't read.".to_string());
             }
-            Err(e) => live_error = Some(status_error("Codex", &e)),
+            Err(e) => (live_error, out.retry_at) = (Some(e.text), e.retry_at),
         }
     } else if auth.as_ref().is_some_and(|a| a["OPENAI_API_KEY"].as_str().is_some_and(|k| !k.is_empty())) {
         out.signed_in = true;
@@ -408,27 +430,65 @@ struct Cached {
 
 static CACHE: LazyLock<Mutex<HashMap<String, Cached>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
+/// The last real numbers, kept on disk (percentages and times only) so that starting Termium
+/// while the provider refuses to answer still shows them, with their age. `account` ties them to
+/// the sign-in they belong to.
+#[derive(Serialize, Deserialize)]
+struct Saved {
+    account: String,
+    usage: PlanUsage,
+}
+
+const SAVED_MAX_AGE_MS: u64 = 7 * 86_400_000;
+
+fn saved_path(provider: &str) -> PathBuf {
+    crate::system::config_dir().join(format!("plan-{provider}.json"))
+}
+
+fn load_saved(path: &Path, account: &str, now: u64) -> Option<PlanUsage> {
+    let s: Saved = serde_json::from_str(&fs::read_to_string(path).ok()?).ok()?;
+    (s.account == account && now.saturating_sub(s.usage.updated_at) < SAVED_MAX_AGE_MS).then_some(s.usage)
+}
+
 /// Drop what's known about a provider (its account was switched): the next ask goes to the API.
 pub fn forget(provider: &str) {
     CACHE.lock().remove(provider);
+    let _ = fs::remove_file(saved_path(provider));
 }
 
-/// The plan usage for "claude" or "codex". Asked at most every 45 s (10 s when `force`d,
-/// e.g. the menu was opened), so the providers' usage endpoints aren't hammered.
+/// The plan usage for "claude" or "codex". Asked at most every 45 s (15 s when `force`d,
+/// e.g. the menu was opened), and not at all while the provider said to wait, so the usage
+/// endpoints aren't hammered.
 pub fn plan_usage(provider: &str, force: bool) -> Option<PlanUsage> {
-    let min_age = if force { 10_000 } else { 45_000 };
-    if let Some(c) = CACHE.lock().get(provider) {
-        if now_ms().saturating_sub(c.at) < min_age {
-            return Some(c.usage.clone());
+    let min_age = if force { 15_000 } else { 45_000 };
+    let first = {
+        let cache = CACHE.lock();
+        if let Some(c) = cache.get(provider) {
+            let now = now_ms();
+            if now.saturating_sub(c.at) < min_age || c.usage.retry_at.is_some_and(|t| now < t) {
+                return Some(c.usage.clone());
+            }
         }
-    }
+        !cache.contains_key(provider)
+    };
     let mut fresh = match provider {
         "claude" => claude(),
         "codex" => codex(),
         _ => return None,
     };
+    // Only numbers from the provider itself are worth keeping: Codex's log is on disk already.
+    let real = !fresh.windows.is_empty() && fresh.source == "live";
+    let account = if real || (first && fresh.windows.is_empty()) { crate::accounts::fingerprint(provider) } else { None };
+    if let (true, Some(account)) = (real, &account) {
+        if let Ok(json) = serde_json::to_vec(&Saved { account: account.clone(), usage: fresh.clone() }) {
+            let _ = crate::accounts::write_atomic(&saved_path(provider), &json);
+        }
+    }
     let mut cache = CACHE.lock();
-    let prev_good = cache.get(provider).and_then(|c| c.good.clone());
+    let prev_good = match cache.get(provider) {
+        Some(c) => c.good.clone(),
+        None => account.and_then(|a| load_saved(&saved_path(provider), &a, now_ms())),
+    };
     let good = if fresh.windows.is_empty() { prev_good } else { Some(fresh.clone()) };
     // A failed check keeps showing the last real numbers, marked with their age and the error.
     if fresh.windows.is_empty() && fresh.signed_in {
@@ -478,6 +538,41 @@ mod tests {
         assert_eq!(extra, Some(Extra { enabled: false, used_percent: None }));
         assert_eq!(claude_plan_name(Some("max"), Some("default_claude_max_20x")).as_deref(), Some("Max 20x"));
         assert_eq!(claude_plan_name(Some("pro"), Some("default_claude_ai")).as_deref(), Some("Pro"));
+    }
+
+    #[test]
+    fn claude_reply_with_newer_models() {
+        let v: serde_json::Value = serde_json::from_str(r#"{
+            "five_hour": {"utilization": 1, "resets_at": null},
+            "seven_day_new_model": {"utilization": 55, "resets_at": "2026-12-25T09:00:00Z"},
+            "seven_day_oauth_apps": {"utilization": 90, "resets_at": null},
+            "something_else": {"utilization": 99}
+        }"#).unwrap();
+        let (w, _) = parse_claude(&v);
+        assert_eq!(w.iter().map(|w| w.label.as_str()).collect::<Vec<_>>(), ["Current session", "Current week (New model)"]);
+        assert_eq!(w[1].used_percent, 55.0);
+    }
+
+    #[test]
+    fn refusals_say_when_to_ask_again() {
+        let r = refusal("Claude", 429, Some(600), 1_000);
+        assert_eq!(r.retry_at, Some(601_000));
+        // No answer, or a silly one, still waits a sensible time.
+        assert_eq!(refusal("Claude", 429, None, 0).retry_at, Some(MIN_BACKOFF_S * 1000));
+        assert_eq!(refusal("Claude", 429, Some(9_999_999), 0).retry_at, Some(MAX_BACKOFF_S * 1000));
+        // An expired sign-in works again as soon as the agent has refreshed it.
+        assert_eq!(refusal("Claude", 401, None, 0).retry_at, None);
+    }
+
+    #[test]
+    fn saved_numbers_belong_to_one_account() {
+        let f = std::env::temp_dir().join(format!("termium-plan-saved-{}.json", std::process::id()));
+        let usage = PlanUsage { provider: "claude".into(), signed_in: true, updated_at: 1_000_000, windows: vec![PlanWindow { key: "five_hour".into(), label: "Current session".into(), used_percent: 32.0, resets_at: Some(5), window_minutes: Some(300) }], ..Default::default() };
+        fs::write(&f, serde_json::to_vec(&Saved { account: "a".into(), usage }).unwrap()).unwrap();
+        assert_eq!(load_saved(&f, "a", 2_000_000).unwrap().windows[0].used_percent, 32.0);
+        assert!(load_saved(&f, "b", 2_000_000).is_none(), "another account's numbers");
+        assert!(load_saved(&f, "a", 1_000_000 + SAVED_MAX_AGE_MS).is_none(), "too old");
+        let _ = fs::remove_file(&f);
     }
 
     #[test]

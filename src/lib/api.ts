@@ -1,6 +1,6 @@
 import { createWriteQueue } from "./writeQueue";
 import { Channel, invoke } from "@tauri-apps/api/core";
-import type { ChangedFile, Checkpoint, CompareResult, CustomAgent, PullRequest, SavedAccount, FoundSkill, GitInfo, InstalledSkill, KeyStatus, MenuStatus, OllamaStatus, OpenRequest, OrModel, PlanProvider, PlanUsage, Profiles, RemoteStatus, SkillPreview, Team, TeamLogChunk, Usage } from "@/types";
+import type { ChangedFile, Checkpoint, CompareResult, CustomAgent, PullRequest, SavedAccount, FoundSkill, GitInfo, InstalledSkill, KeyStatus, MenuStatus, OllamaStatus, OpenRequest, OrModel, PlanProvider, PlanUsage, Profiles, RemoteStatus, SkillPreview, SshConfigHost, SshTarget, Team, TeamLogChunk, Usage } from "@/types";
 
 export interface SpawnRequest {
   profileId: string;
@@ -13,6 +13,8 @@ export interface SpawnRequest {
   model?: string;
   /** Run Termium's installer for this agent instead of a shell. */
   install?: string;
+  /** Connect to this machine instead of starting a local shell. */
+  ssh?: SshTarget;
 }
 
 const { saveStore, finishWrites, protectStore } = createWriteQueue(
@@ -23,6 +25,10 @@ export { finishWrites, protectStore };
 
 export const api = {
   listProfiles: (customAgents: CustomAgent[]) => invoke<Profiles>("list_profiles", { customAgents }),
+  /** Host names in ~/.ssh/config. */
+  sshConfigHosts: () => invoke<SshConfigHost[]>("ssh_config_hosts"),
+  /** Rejects with what's wrong with a host's fields; doesn't connect. */
+  sshCheck: (host: SshTarget) => invoke<void>("ssh_check", { host }),
   spawn: (req: SpawnRequest, onData: Channel<ArrayBuffer>) => invoke<number>("pty_spawn", { req, onData }),
   write: (id: number, data: string) => invoke<void>("pty_write", { id, data }),
   writeBinary: (id: number, data: string) => invoke<void>("pty_write_binary", { id, data }),
@@ -44,6 +50,8 @@ export const api = {
     invoke<{ files: number; conflicts: string[]; checkpoint: string | null }>("compare_apply", { repo, dir, base, label }),
   compareRemove: (repo: string, dir: string, branch: string) => invoke<void>("compare_remove", { repo, dir, branch }),
   previewOpen: (url: string) => invoke<void>("preview_open", { url }),
+  /** Whether something is running at each address. */
+  previewProbe: (urls: string[]) => invoke<boolean[]>("preview_probe", { urls }),
   accountsList: (provider: PlanProvider) => invoke<SavedAccount[]>("accounts_list", { provider }),
   accountSave: (provider: PlanProvider, label: string) => invoke<SavedAccount>("account_save", { provider, label }),
   accountSwitch: (provider: PlanProvider, id: string) => invoke<void>("account_switch", { provider, id }),

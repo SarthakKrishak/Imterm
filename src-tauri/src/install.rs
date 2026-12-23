@@ -9,11 +9,11 @@ use base64::Engine;
 pub struct Recipe {
     pub name: &'static str,
     bin: &'static str,
-    /// "script" (the vendor's PowerShell installer), "npm" or "winget"
+    /// "script" (the vendor's PowerShell installer), "npm", "winget" or "uv" (Python tools)
     method: &'static str,
     /// What the user is told is being used.
     source: &'static str,
-    /// Script URL, npm package or winget id.
+    /// Script URL, npm package, winget id or uv tool.
     package: &'static str,
     node_min: u32,
     /// Where the vendor's installer puts the command, in case it doesn't add it to PATH.
@@ -116,6 +116,67 @@ pub fn recipe(agent: &str) -> Option<Recipe> {
             source: "winget (charmbracelet.crush), Charm's official package", package: "charmbracelet.crush",
             node_min: 0, dirs: &[], docs: "https://github.com/charmbracelet/crush#installation", note: "",
         },
+        "muse" => Recipe {
+            name: "Muse Code", bin: "muse", method: "script",
+            source: "Meta's official installer (dev.meta.ai/install.ps1)", package: "https://dev.meta.ai/install.ps1",
+            node_min: 0, dirs: &[r"%LOCALAPPDATA%\Programs\muse"], docs: "https://dev.meta.ai/docs/muse-code", note: "Muse Code asks you to sign in the first time.",
+        },
+        "grok" => Recipe {
+            name: "Grok", bin: "grok", method: "script",
+            source: "xAI's official installer (x.ai/cli/install.ps1)", package: "https://x.ai/cli/install.ps1",
+            node_min: 0, dirs: &[r"%USERPROFILE%\.grok\bin"], docs: "https://docs.x.ai/build/cli/reference", note: "Grok asks you to sign in the first time.",
+        },
+        "dsh" => Recipe {
+            name: "DeepSeek Harness", bin: "dsh", method: "npm",
+            source: "npm (@deepseek-ai/dsh), DeepSeek's official package", package: "@deepseek-ai/dsh",
+            node_min: 24, dirs: &[NPM_DIR], docs: "https://github.com/deepseek-ai/deepseek-harness",
+            note: "This is DeepSeek's developer preview. It runs in this terminal and opens its page in your browser.",
+        },
+        "deepcode" => Recipe {
+            name: "Deep Code", bin: "deepcode", method: "npm",
+            source: "npm (@vegamo/deepcode-cli), a community agent for DeepSeek models", package: "@vegamo/deepcode-cli",
+            node_min: 22, dirs: &[NPM_DIR], docs: "https://www.npmjs.com/package/@vegamo/deepcode-cli", note: "Deep Code needs a DeepSeek API key.",
+        },
+        "codewhale" => Recipe {
+            name: "CodeWhale", bin: "codewhale", method: "npm",
+            source: "npm (codewhale), a community agent that uses DeepSeek by default", package: "codewhale",
+            node_min: 22, dirs: &[NPM_DIR], docs: "https://www.npmjs.com/package/codewhale", note: "CodeWhale needs a DeepSeek API key, or a key for another model.",
+        },
+        "vibe" => Recipe {
+            name: "Mistral Vibe", bin: "vibe", method: "uv",
+            source: "uv (mistral-vibe), Mistral's official package", package: "mistral-vibe",
+            node_min: 0, dirs: &[r"%USERPROFILE%\.local\bin"], docs: "https://github.com/mistralai/mistral-vibe", note: "Mistral Vibe asks for your Mistral API key the first time.",
+        },
+        "goose" => Recipe {
+            name: "Goose", bin: "goose", method: "script",
+            source: "Goose's official installer (github.com/aaif-goose/goose)", package: "https://raw.githubusercontent.com/aaif-goose/goose/main/download_cli.ps1",
+            node_min: 0, dirs: &[r"%USERPROFILE%\.local\bin"], docs: "https://github.com/aaif-goose/goose", note: "Run \"goose configure\" once to choose a model.",
+        },
+        "hermes" => Recipe {
+            name: "Hermes Agent", bin: "hermes", method: "script",
+            source: "Nous Research's official installer (hermes-agent.nousresearch.com)", package: "https://hermes-agent.nousresearch.com/install.ps1",
+            node_min: 0, dirs: &[r"%LOCALAPPDATA%\hermes\bin"], docs: "https://github.com/NousResearch/hermes-agent", note: "",
+        },
+        "continue" => Recipe {
+            name: "Continue", bin: "cn", method: "npm",
+            source: "npm (@continuedev/cli), Continue's official package", package: "@continuedev/cli",
+            node_min: 20, dirs: &[NPM_DIR], docs: "https://docs.continue.dev/guides/cli", note: "",
+        },
+        "qoder" => Recipe {
+            name: "Qoder", bin: "qodercli", method: "npm",
+            source: "npm (@qoder-ai/qodercli), Qoder's official package", package: "@qoder-ai/qodercli",
+            node_min: 20, dirs: &[NPM_DIR], docs: "https://docs.qoder.com/cli/quick-start", note: "",
+        },
+        "codebuddy" => Recipe {
+            name: "CodeBuddy", bin: "codebuddy", method: "npm",
+            source: "npm (@tencent-ai/codebuddy-code), Tencent's official package", package: "@tencent-ai/codebuddy-code",
+            node_min: 20, dirs: &[NPM_DIR], docs: "https://www.codebuddy.ai/cli", note: "",
+        },
+        "freebuff" => Recipe {
+            name: "Freebuff", bin: "freebuff", method: "npm",
+            source: "npm (freebuff), Codebuff's official package", package: "freebuff",
+            node_min: 18, dirs: &[NPM_DIR], docs: "https://www.npmjs.com/package/freebuff", note: "Freebuff is free and shows ads.",
+        },
         "aider" => Recipe {
             name: "Aider", bin: "aider", method: "script",
             source: "Aider's official installer (aider.chat/install.ps1)", package: "https://aider.chat/install.ps1",
@@ -164,9 +225,9 @@ mod tests {
 
     #[test]
     fn every_known_agent_has_a_recipe_and_unknown_ones_dont() {
-        for id in ["claude", "codex", "gemini", "opencode", "qwen", "copilot", "cursor", "antigravity", "pi", "amp", "droid", "kimi", "kiro", "cline", "kilo", "auggie", "crush", "aider", "ollama"] {
+        for id in crate::profiles::tests::known_ids() {
             let r = recipe(id).unwrap_or_else(|| panic!("no recipe for {id}"));
-            assert!(["script", "npm", "winget"].contains(&r.method));
+            assert!(["script", "npm", "winget", "uv"].contains(&r.method));
             if r.method == "npm" { assert!(r.node_min >= 18); }
             if r.method == "script" { assert!(r.package.starts_with("https://")); }
         }
@@ -176,7 +237,7 @@ mod tests {
 
     #[test]
     fn command_line_fits_and_quotes_safely() {
-        for id in ["claude", "qwen", "copilot"] {
+        for id in crate::profiles::tests::known_ids() {
             let (prog, args) = launch(id).unwrap();
             assert!(prog.ends_with("powershell.exe"));
             // Windows command lines max out at 32,767 characters.
@@ -189,7 +250,7 @@ mod tests {
     /// installed but not yet on PATH were never found.
     #[test]
     fn install_folders_are_real_paths() {
-        for id in ["claude", "codex", "gemini", "opencode", "qwen", "copilot", "cursor", "antigravity", "pi", "amp", "droid", "kimi", "kiro", "cline", "kilo", "auggie", "crush", "aider", "ollama"] {
+        for id in crate::profiles::tests::known_ids() {
             for d in recipe(id).unwrap().dirs {
                 assert!(crate::profiles::well_formed_dir(d), "{id}: bad folder {d:?}");
             }

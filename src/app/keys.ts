@@ -124,9 +124,9 @@ export function handleKey(e: KeyboardEvent, paneId?: string): boolean {
     return true;
   }
 
-  // Shift+Enter → newline in agent prompts (Claude Code / Codex treat LF as a new line).
+  // Shift+Enter → a new line in an agent's prompt.
   if (pid && k === "Shift+Enter" && s.settings.shiftEnterNewline && s.panes[pid]?.agentId) {
-    reg.sendText(pid, "\n");
+    reg.newLine(pid);
     return true;
   }
 

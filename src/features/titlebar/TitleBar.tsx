@@ -154,6 +154,21 @@ export function TitleBar() {
   const sidebarWidth = useStore((s) => s.settings.sidebarWidth);
   const profile = useStore((s) => s.profile);
   const codeOpen = useStore((s) => s.ui.code);
+  const page = useStore((s) => s.ui.settings || s.ui.onboarding);
+
+  if (page) {
+    // Settings and first-run setup fill the window under the title bar: no tabs to switch there.
+    return (
+      <header className="titlebar" data-tauri-drag-region>
+        <div className="tb-brand" data-tauri-drag-region>
+          <span className="tb-logo" data-tauri-drag-region><Logo size={16} /></span>
+          <span className="tb-wordmark" data-tauri-drag-region>Termium</span>
+        </div>
+        <div className="tb-fill" data-tauri-drag-region />
+        <WindowControls />
+      </header>
+    );
+  }
 
   return (
     <header className="titlebar" data-tauri-drag-region>

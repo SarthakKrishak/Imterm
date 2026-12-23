@@ -35,7 +35,9 @@ export function parseDiff(diff: string): Row[] {
   let newNo = 0;
   let inHunk = false;
   for (const l of lines.slice(0, MAX_DIFF_LINES)) {
-    const cls = lineClass(l);
+    // Inside a hunk the first character decides: a removed "-- comment" line is "--- comment",
+    // not a file header.
+    const cls = inHunk && l[0] === "+" ? "dl-add" : inHunk && l[0] === "-" ? "dl-del" : lineClass(l);
     const h = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(l);
     if (h) {
       oldNo = +h[1];

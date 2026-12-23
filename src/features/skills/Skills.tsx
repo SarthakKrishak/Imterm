@@ -293,7 +293,7 @@ function InstalledList({ list, fresh, spaceName, onRemove, onReload, onDiscover 
               </div>
               {items.map((s) => (
                 <div key={s.path} className={`sk-row ${isNew.has(s.path) ? "new" : ""}`}>
-                  <div className="sk-row-main" data-tip={s.description ? `${s.name}|${s.description}` : undefined}>
+                  <div className="sk-row-main" data-tip={s.description?.replaceAll("|", "/") || undefined}>
                     <div className="sk-row-name">
                       {s.name}
                       {isNew.has(s.path) && <span className="sk-new">New</span>}

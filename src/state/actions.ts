@@ -11,17 +11,19 @@ import {
   activeSpace, activeTab, agentName, closeOverlays, DEFAULT_SETTINGS, get, patchPane, patchSpace, patchTab, set, setUi, spaceTabs, toast, useStore, flash,
 } from "@/state/store";
 import * as reg from "@/terminal/registry";
-import { evaluate, forgetPane, isPathLikeTitle, isWatched, looksLikeShellPrompt, markVisibleSeen, reportBell, reportExplicit, reportPrompt, shellPromptSince, sniffAgentFromTitle, startDetection, updateWindowTitle } from "@/terminal/detect";
+import { evaluate, forgetPane, isPathLikeTitle, isWatched, looksLikeShellPrompt, markVisibleSeen, reportExplicit, reportPrompt, shellPromptSince, sniffAgentFromTitle, startDetection, touch, updateWindowTitle } from "@/terminal/detect";
 import { handleKey } from "@/app/keys";
 import { flushClips, loadClips, recordTermiumCopy, startClipboardWatch } from "@/lib/clip";
+import { every } from "@/lib/heartbeat";
 import { flushSnippets, loadSnippets } from "@/lib/snippets";
-import type { CompareRun, LayoutNode, OpenRequest, PaneInfo, Provider, Settings, Space, SpaceGroup, Tab } from "@/types";
+import { isSshPane, isSshProfile, sshProfiles } from "@/lib/ssh";
+import type { CompareRun, LayoutNode, OpenRequest, PaneInfo, Provider, Settings, Space, SpaceGroup, SshConfigHost, Tab } from "@/types";
 
 // ── profiles ───────────────────────────────────────────────────────────────
 
 export function defaultProfileId(): string {
   const s = get();
-  const shells = s.profiles.shells;
+  const shells = s.profiles.shells.filter((x) => x.kind !== "ssh");
   if (s.settings.defaultProfile && shells.some((x) => x.id === s.settings.defaultProfile)) return s.settings.defaultProfile;
   return (shells.find((x) => x.kind === "pwsh") ?? shells.find((x) => x.kind === "powershell") ?? shells[0])?.id ?? "powershell";
 }
@@ -31,9 +33,20 @@ function agentHostProfileId(): string {
   return (shells.find((x) => x.kind === "pwsh") ?? shells.find((x) => x.kind === "powershell"))?.id ?? "powershell";
 }
 
+let sshConfig: SshConfigHost[] = [];
+
 export async function reloadProfiles() {
-  const profiles = await api.listProfiles(get().settings.customAgents);
-  set({ profiles });
+  const [profiles, config] = await Promise.all([
+    api.listProfiles(get().settings.customAgents),
+    api.sshConfigHosts().catch(() => [] as SshConfigHost[]),
+  ]);
+  sshConfig = config;
+  set({ profiles: { ...profiles, shells: [...profiles.shells, ...sshProfiles(get().settings.sshHosts, sshConfig)] } });
+}
+
+/** Saved SSH hosts changed: list them beside the shells again, without looking for anything new. */
+function syncSshProfiles() {
+  set((s) => ({ profiles: { ...s.profiles, shells: [...s.profiles.shells.filter((x) => x.kind !== "ssh"), ...sshProfiles(s.settings.sshHosts, sshConfig)] } }));
 }
 
 // ── spaces ─────────────────────────────────────────────────────────────────
@@ -401,7 +414,7 @@ export function openPane(o: OpenOpts = {}): string {
   const wslProfile = distro && !isAgent ? s.profiles.shells.find((x) => x.id.toLowerCase() === `wsl:${distro}`)?.id : undefined;
   const pane: PaneInfo = {
     id, tabId, spaceId: space.id,
-    profileId: isAgent ? agentHostProfileId() : wslProfile || o.profileId || defaultProfileId(),
+    profileId: isAgent ? agentHostProfileId() : o.profileId && isSshProfile(o.profileId) ? o.profileId : wslProfile || o.profileId || defaultProfileId(),
     agentId: o.agentId, launchedAgent: isAgent,
     cwd, title: "", titleSpinning: false, state: isAgent ? "idle" : "none", stateSince: now, createdAt: now, resume: o.resume,
     provider: isAgent && o.provider && o.provider !== "account" ? o.provider : undefined,
@@ -778,12 +791,15 @@ export function handleOpenRequest(req: OpenRequest) {
 
 // ── settings ───────────────────────────────────────────────────────────────
 
+/** Settings the terminals draw with. Others (a panel's width, a folded section) leave them alone. */
+const TERMINAL_SETTINGS = new Set<string>(["fontFamily", "fontSize", "lineHeight", "letterSpacing", "theme", "cursorStyle", "cursorBlink", "scrollback", "webgl"] satisfies (keyof Settings)[]);
 let settingsTimer: number | null = null;
 export function updateSettings(patch: Partial<Settings>) {
   set((s) => ({ settings: { ...s.settings, ...patch } }));
-  reg.applySettings();
+  if (Object.keys(patch).some((k) => TERMINAL_SETTINGS.has(k))) reg.applySettings();
   if (settingsTimer) clearTimeout(settingsTimer);
   settingsTimer = window.setTimeout(flushSettings, 300);
+  if (patch.sshHosts) syncSshProfiles();
   if (patch.customAgents) reloadProfiles().then(() => syncExplorerMenu(false));
   if (patch.clipboardHistory !== undefined) api.clipboardWatch(patch.clipboardHistory).catch(() => {});
   if (patch.explorerMenu !== undefined) syncExplorerMenu(true);
@@ -930,7 +946,11 @@ let gitPoll: Promise<void> | null = null;
 // every 5 s. Coming back to the window checks straight away, for edits made elsewhere.
 let gitPolls = 0;
 const gitSeen = new Map<string, { v: number; at: number }>(); // spaceId → activity at the last check
+const gitTook = new Map<string, number>(); // spaceId → how long its last check ran
 const GIT_IDLE_MAX_MS = 60_000;
+// In a huge repo one `git status` can run for seconds, on several cores. Checking it takes at
+// most a twentieth of the time: after a 1 s check the next is 20 s later, not 5.
+const GIT_REST = 20;
 
 function spaceActivity(spaceId: string) {
   let v = 0;
@@ -948,10 +968,11 @@ function pollGit(force = false) {
     const v = spaceActivity(sp.id);
     const seen = gitSeen.get(sp.id);
     if (!force && seen && seen.v === v && now - seen.at < GIT_IDLE_MAX_MS) return false;
+    if (!force && seen && now - seen.at < Math.min(GIT_IDLE_MAX_MS * 5, (gitTook.get(sp.id) ?? 0) * GIT_REST)) return false;
     gitSeen.set(sp.id, { v, at: now });
     return true;
   });
-  for (const id of gitSeen.keys()) if (!s.spaces.some((x) => x.id === id)) gitSeen.delete(id);
+  for (const id of gitSeen.keys()) if (!s.spaces.some((x) => x.id === id)) { gitSeen.delete(id); gitTook.delete(id); }
   if (!due.length) return;
   gitPoll = checkGit(due).finally(() => { gitPoll = null; });
 }
@@ -966,8 +987,10 @@ async function checkGit(list: Space[]) {
   await Promise.all(Array.from({ length: Math.min(list.length, 4) }, async () => {
     while (next < list.length) {
       const sp = list[next++];
+      const from = performance.now();
       try {
         const info = await api.gitInfo(sp.path);
+        gitTook.set(sp.id, performance.now() - from);
         const prev = get().git[sp.id];
         if (!prev || prev.root !== info.root || prev.branch !== info.branch || prev.changed !== info.changed || prev.isRepo !== info.isRepo) {
           set((st) => ({ git: { ...st.git, [sp.id]: info } }));
@@ -979,14 +1002,17 @@ async function checkGit(list: Space[]) {
 
 // ── boot ───────────────────────────────────────────────────────────────────
 
-export async function boot() {
-  // A fresh page owns no panes yet: end any left by a previous page before making new ones.
-  await api.resetPtys().catch(() => 0);
-  const [home, osBuild, savedSettings, session] = await Promise.all([
+/** Start Termium. `fonts` resolves once terminals can be measured; everything else loads meanwhile. */
+export async function boot(fonts: Promise<unknown>) {
+  const [home, osBuild, savedSettings, session, info, launchReq] = await Promise.all([
     api.homeDir(),
     api.osBuild().catch(() => 0),
     api.loadJson<Partial<Settings>>("settings").catch((e) => { protectStore("settings", e); return null; }),
     api.loadJson<SessionFile>("session").catch((e) => { protectStore("session", e); return null; }),
+    api.appInfo().catch(() => null),
+    api.takeLaunchRequest().catch(() => null),
+    // A fresh page owns no panes yet: end any left by a previous page before making new ones.
+    api.resetPtys().catch(() => 0),
   ]);
   if (osBuild && osBuild < 22000) document.documentElement.classList.add("no-mica");
   const supported = savedSettings == null || (
@@ -1006,16 +1032,14 @@ export async function boot() {
   if (savedSettings && (saved.settingsVersion ?? 1) < 4 && saved.theme === "termium-ink") delete saved.theme;
   const settings = { ...DEFAULT_SETTINGS, ...saved, remoteEnabled: false, settingsVersion: 4 } as Settings;
   if (savedSettings && (savedSettings as { settingsVersion?: number }).settingsVersion !== 4) api.saveJson("settings", settings).catch(() => {});
-  const info = await api.appInfo().catch(() => null);
   set({ home, osBuild, settings, profile: info?.profile ?? null });
   reg.applySettings();
-  await reloadProfiles().catch((e) => toast(`Couldn't detect shells — ${e}`, "error"));
+  await Promise.all([reloadProfiles().catch((e) => toast(`Couldn't detect shells — ${e}`, "error")), fonts]);
 
   reg.setKeyHandler(handleKey);
   reg.setFocusHandler(noteFocus);
   reg.setContextMenuHandler(paneContextMenu);
 
-  const launchReq = await api.takeLaunchRequest().catch(() => null);
   // A session file this build can't read (damaged, or from a different version) must not stop
   // Termium from starting: it would fail the same way on every launch. Start fresh instead.
   let restored = false;
@@ -1053,8 +1077,7 @@ export async function boot() {
   void import("@/lib/team").then((m) => m.startTeams());
   // A moment after start, so the first paint and the terminals come first.
   setTimeout(() => void import("@/lib/skills").then((m) => m.startSkills()), 2500);
-  setInterval(() => pollGit(), 5000);
-  setInterval(saveSessionNow, 15000);
+  every(5000, () => pollGit());
 }
 
 function paneContextMenu(ev: MouseEvent, paneId: string) {
@@ -1111,10 +1134,12 @@ function wireEvents() {
           .some((g) => cleaned.toLowerCase() === String(g).toLowerCase());
         sniffAgentFromTitle(get().panes[paneId], raw);
         patchPane(paneId, { title: generic || isPathLikeTitle(cleaned) ? "" : cleaned, titleSpinning: isSpinnerTitle(raw) });
+        touch(paneId);
         break;
       }
       case "cwd":
-        patchPane(paneId, { cwd: payload.value });
+        // Over SSH that's a folder on the other machine, which means nothing here.
+        if (!isSshPane(p)) patchPane(paneId, { cwd: payload.value });
         break;
       case "progress": {
         const st = parseInt(payload.value, 10) || 0;
@@ -1134,7 +1159,7 @@ function wireEvents() {
         if (p.agentId) evaluate(paneId);
         break;
       case "bell":
-        if (p.agentId) reportBell(paneId);
+        if (p.agentId) evaluate(paneId);
         break;
       case "prompt":
         reportPrompt(paneId, payload.value);
@@ -1142,6 +1167,7 @@ function wireEvents() {
     }
   });
 
+  listen<boolean>("window-covered", ({ payload }) => reg.setCovered(payload));
   listen<{ id: number; code: number | null }>("pane-exit", ({ payload }) => reg.onExit(payload.id, payload.code));
   // Register first and then drain any requests queued during boot.
   let draining = Promise.resolve();
@@ -1193,23 +1219,25 @@ function wireEvents() {
 
   getCurrentWebview().onDragDropEvent((ev) => {
     if (ev.payload.type !== "drop") return;
-    const id = get().focusedPaneId;
+    // The terminal it was dropped on, which isn't always the one with the keyboard.
+    const { x, y } = ev.payload.position;
+    const id = reg.paneAt(x / window.devicePixelRatio, y / window.devicePixelRatio) ?? get().focusedPaneId;
     if (!id || !ev.payload.paths.length) return;
+    if (id !== get().focusedPaneId) focusPane(id);
     reg.pasteText(id, ev.payload.paths.map((p) => reg.formatForPane(id, p)).join(" ") + " ");
   });
 
   // Autosave the layout when structure changes. Spaces, groups and tabs are replaced (never
   // mutated) on every change, so comparing references is enough for them. Panes change many
-  // times a second while agents work (state, activity, tokens), and only their id, folder and
-  // agent are saved, so only those are compared. (This used to serialize every tab's layout
-  // tree on each of those changes.)
+  // times a second while agents work (state, activity, tokens), so only what's saved about them
+  // is compared (see sessionSnapshot).
   let prev: { spaces?: unknown; groups?: unknown; compares?: unknown; tabs?: unknown; active?: string; panes?: unknown; paneSig?: string } = {};
   useStoreSubscribe(() => {
     const s = get();
     let changed = s.spaces !== prev.spaces || s.groups !== prev.groups || s.compares !== prev.compares || s.tabs !== prev.tabs || s.activeSpaceId !== prev.active;
     if (s.panes !== prev.panes) {
       let sig = "";
-      for (const id in s.panes) { const p = s.panes[id]; sig += `${id}\u0001${p.cwd}\u0001${p.agentId ?? ""}\u0002`; }
+      for (const id in s.panes) { const p = s.panes[id]; sig += [id, p.cwd, p.agentId, p.launchedAgent, p.profileId, p.provider, p.model, p.used].join("\u0001") + "\u0002"; }
       if (sig !== prev.paneSig) changed = true;
       prev.paneSig = sig;
     }

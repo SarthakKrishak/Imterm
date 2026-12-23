@@ -24,11 +24,29 @@ const AGENT_COLORS: Record<string, string> = {
   kilo: "#f8f675",
   auggie: "#3ecf8e",
   crush: "#ff6eb4",
+  muse: "#4c9bff",
+  grok: "#ececef",
+  dsh: "#6f8cff",
+  deepcode: "#6f8cff",
+  codewhale: "#5cc4e8",
+  vibe: "#ff8a3d",
+  goose: "#d9d9de",
+  hermes: "#e0b84c",
+  continue: "#c9c9d1",
+  qoder: "#4fd58a",
+  codebuddy: "#7f9bff",
+  freebuff: "#a5e05a",
   aider: "#4fd1c5",
   ollama: "#ededf0",
 };
 
 export const agentColor = (id?: string) => (id && AGENT_COLORS[id]) || "#a1a1aa";
+
+/** Two letters for agents whose logo Termium doesn't ship. */
+const AGENT_LETTERS: Record<string, string> = {
+  muse: "Mu", grok: "Gk", dsh: "Ds", deepcode: "Dc", codewhale: "Cw", vibe: "Vi",
+  goose: "Go", hermes: "He", continue: "Cn", qoder: "Qo", codebuddy: "Cb", freebuff: "Fb",
+};
 
 const BRANDS = import.meta.glob("../assets/brands/*.svg", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 const brand = (file: string) => BRANDS[`../assets/brands/${file}.svg`];
@@ -96,6 +114,14 @@ function DrawnAgentGlyph({ id, size = 16 }: { id?: string; size?: number }) {
         </svg>
       );
     default:
+      if (id && AGENT_LETTERS[id]) {
+        return (
+          <svg width={s} height={s} viewBox="0 0 16 16" aria-hidden>
+            <rect x="0.6" y="0.6" width="14.8" height="14.8" rx="4" fill={c} fillOpacity="0.16" stroke={c} strokeOpacity="0.45" strokeWidth="0.8" />
+            <text x="8" y="10.9" textAnchor="middle" fill={c} style={{ font: "650 8px var(--font)", letterSpacing: "-0.03em" }}>{AGENT_LETTERS[id]}</text>
+          </svg>
+        );
+      }
       return (
         <svg width={s} height={s} viewBox="0 0 16 16" aria-hidden>
           <circle cx="8" cy="8" r="5.6" fill="none" stroke={c} strokeWidth="1.4" />
@@ -115,6 +141,15 @@ export function ShellGlyph({ kind, name, size = 16 }: { kind?: string; name?: st
     const n = (name ?? "").toLowerCase().replace(/[^a-z]/g, "");
     const d = DISTROS.find((x) => n.startsWith(x.replace("linux", "")) || n.startsWith(x));
     return <BrandImg src={brand(`shell-${d ?? "linux"}`)} size={size} />;
+  }
+  if (kind === "ssh") {
+    return (
+      <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" aria-hidden>
+        <rect x="1.9" y="2.4" width="12.2" height="4.7" rx="1.5" />
+        <rect x="1.9" y="8.9" width="12.2" height="4.7" rx="1.5" />
+        <path d="M4.6 4.75h.01M4.6 11.25h.01M8.6 4.75h3M8.6 11.25h3" />
+      </svg>
+    );
   }
   if (kind === "cmd") {
     return (

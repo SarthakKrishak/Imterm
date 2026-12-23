@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { detectUrls, lastPreviewUrl, openPreview } from "@/lib/preview";
-import { CornerDownLeft, GitBranch, GitCompareArrows, Globe, Lightbulb, MessageSquare, RefreshCw, Search, SquareTerminal, Stethoscope, TextCursorInput } from "lucide-react";
+import { previewSpace } from "@/lib/preview";
+import { CornerDownLeft, Download, GitBranch, GitCompareArrows, Globe, Lightbulb, MessageSquare, RefreshCw, Search, Sparkles, SquareTerminal, Stethoscope, TextCursorInput } from "lucide-react";
 import { sendFeedback } from "@/lib/feedback";
-import { useStore, setUi, get, agentName, toast } from "@/state/store";
+import { useStore, setUi, get, agentName } from "@/state/store";
 import * as A from "@/state/actions";
 import { BINDINGS, keyFor } from "@/app/keys";
 import * as reg from "@/terminal/registry";
@@ -11,7 +11,7 @@ import { AgentGlyph, ShellGlyph, SpaceDot } from "@/ui/icons";
 import { Kbd, STATE_LABEL } from "@/ui/primitives";
 import { useProgressive } from "@/ui/useProgressive";
 
-interface Cmd { id: string; label: string; detail?: string; keys?: string; group: string; icon: ReactNode; run: () => void }
+interface Cmd { id: string; label: string; detail?: string; keys?: string; searchOnly?: boolean; group: string; icon: ReactNode; run: () => void }
 
 const GROUP_ORDER = ["Agents", "Start", "Spaces", "Commands"];
 
@@ -30,25 +30,21 @@ function buildCommands(): Cmd[] {
     const sp = s.spaces.find((x) => x.id === p.spaceId)?.name ?? "";
     list.push({ id: `go:${p.id}`, group: "Agents", label: cleanTitle(p.title) || name, detail: `${name} · ${sp} · ${STATE_LABEL[p.state] || "Idle"}`, icon: <AgentGlyph id={p.agentId} />, run: () => A.focusPane(p.id) });
   }
-  for (const a of s.profiles.agents) {
-    list.push({ id: `agent:${a.id}`, group: "Start", label: `New ${a.name} session`, detail: a.installed ? undefined : "Not installed", icon: <AgentGlyph id={a.id} />, run: () => A.launchAgent(a.id) });
+  for (const a of [...s.profiles.agents].sort((x, y) => Number(y.installed) - Number(x.installed))) {
+    list.push({ id: `agent:${a.id}`, group: "Start", searchOnly: !a.installed, label: a.installed ? `New ${a.name} session` : `Install ${a.name}`, icon: <AgentGlyph id={a.id} />, run: () => A.launchAgent(a.id) });
   }
   for (const a of s.profiles.agents.filter((x) => x.installed && A.OPENROUTER_AGENTS.includes(x.id))) {
     list.push({ id: `or:${a.id}`, group: "Start", label: `New ${a.name} on OpenRouter`, detail: s.settings.openrouterModel || "choose a model", icon: <AgentGlyph id={a.id} />, run: () => A.launchAgent(a.id, { provider: "openrouter" }) });
   }
   for (const sh of s.profiles.shells) {
-    list.push({ id: `shell:${sh.id}`, group: "Start", label: `New ${sh.name} tab`, icon: <ShellGlyph kind={sh.kind} name={sh.name} />, run: () => A.openPane({ profileId: sh.id, where: "tab" }) });
+    list.push({ id: `shell:${sh.id}`, group: "Start", label: sh.kind === "ssh" ? `Connect to ${sh.name}` : `New ${sh.name} tab`, detail: sh.kind === "ssh" ? `SSH, ${sh.program}` : undefined, icon: <ShellGlyph kind={sh.kind} name={sh.name} />, run: () => A.openPane({ profileId: sh.id, where: "tab" }) });
   }
   for (const a of s.profiles.agents.filter((x) => x.installed)) {
     list.push({ id: `wt:${a.id}`, group: "Start", label: `New ${a.name} in a git worktree…`, icon: <GitBranch size={16} />, run: () => A.newWorktreeAgent(a.id) });
   }
   list.push({
-    id: "preview", group: "Start", label: "Preview your app (pick elements for the agent)", icon: <Globe size={16} />,
-    run: () => {
-      const url = detectUrls(s.activeSpaceId)[0] ?? lastPreviewUrl();
-      if (url) void openPreview(url, s.activeSpaceId);
-      else toast("No address to preview yet — Start your dev server, or use Preview in the status bar to type one.", "info");
-    },
+    id: "preview", group: "Start", label: "Preview your app", detail: "Pick elements for the agent", icon: <Globe size={16} />,
+    run: () => void previewSpace(s.activeSpaceId),
   });
   if (s.git[s.activeSpaceId]?.isRepo) {
     list.push({ id: "compare", group: "Start", label: "Compare agents on one prompt…", detail: "Each in its own git worktree", icon: <GitCompareArrows size={16} />, run: () => setUi({ compareStart: s.activeSpaceId }) });
@@ -61,6 +57,9 @@ function buildCommands(): Cmd[] {
     list.push({ id: `cmd:${b.label}`, group: "Commands", label: b.label, keys: keyFor(b.label), icon: <SquareTerminal size={16} />, run: () => b.run(get().focusedPaneId ?? undefined) });
   }
   const extra: [string, ReactNode, () => void][] = [
+    ["Add an SSH host…", <ShellGlyph kind="ssh" />, () => setUi({ settings: true, settingsSection: "remote" })],
+    ["Install another agent…", <Download size={16} />, () => setUi({ settings: true, settingsSection: "agents" })],
+    ["What's new", <Sparkles size={16} />, () => setUi({ whatsNew: true })],
     ["Re-detect shells and agents", <RefreshCw size={16} />, () => A.reloadProfiles()],
     ["Run diagnostics", <Stethoscope size={16} />, () => setUi({ diagnostics: true, settings: false })],
     ["Send feedback (report a bug)", <MessageSquare size={16} />, () => void sendFeedback("bug")],
@@ -82,7 +81,8 @@ function PaletteInner() {
   const cmds = useMemo(buildCommands, []);
 
   const results = useMemo(() => {
-    if (!q) return [...cmds].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
+    // Agents you don't have come up when searched for; the plain list has "Install another agent…".
+    if (!q) return cmds.filter((c) => !c.searchOnly).sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
     return cmds
       .map((c) => ({ c, score: fuzzyScore(q, `${c.label} ${c.detail ?? ""}`) }))
       .filter((x) => x.score >= 0)

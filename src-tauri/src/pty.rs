@@ -3,6 +3,7 @@
 //! Hot path design (see PLAN.md §6.2):
 //!   reader thread ──bounded chan──▶ emitter thread ──raw Channel──▶ xterm.js
 //! * The emitter coalesces output for up to 4 ms / 1 MB → few IPC messages under load.
+//! * Output nobody just typed for goes out on a beat all panes share → few frames to draw.
 //! * Output is sent as raw bytes (ArrayBuffer in JS), with no JSON or base64 on the hot path.
 //! * Flow control: the UI acks bytes after xterm has parsed them. Above the high-water
 //!   mark the emitter stops pulling, the bounded channel fills, the reader blocks,
@@ -16,7 +17,7 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::io::Read;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
-use std::sync::{mpsc, Arc};
+use std::sync::{mpsc, Arc, LazyLock};
 use std::thread;
 use std::time::{Duration, Instant};
 use tauri::ipc::{Channel, InvokeResponseBody};
@@ -28,6 +29,63 @@ const LOW_WATER: usize = 1024 * 1024;
 // load fewer, bigger batches move more bytes per second. Small output never waits for this.
 const MAX_BATCH: usize = 1024 * 1024;
 const COALESCE: Duration = Duration::from_millis(4);
+/// A pane that draws steadily in many small writes sends at most one message per FRAME (half a
+/// screen frame) instead of one per write. Typing never gets near that rate, so it never waits.
+const FRAME: Duration = Duration::from_millis(8);
+/// The same while Termium is minimised. Output is still parsed, for agent detection, but nobody
+/// is watching it arrive.
+const FRAME_HIDDEN: Duration = Duration::from_millis(200);
+/// Messages that may go out back to back before pacing starts (one key's echo can be several).
+const BURST: f64 = 6.0;
+
+/// Output nobody just asked for (a working agent's spinner, text and timers) goes out on a beat
+/// all panes share, so four agents drawing cost the screen one frame, not four. The pane the user
+/// was last in gets every beat, the others every second one.
+const BEAT_MS: u64 = 33;
+/// For this long after input, a pane's output is never held for the beat: an echo, a menu moving
+/// under the arrow keys, a scroll.
+const TYPED_MS: u64 = 1000;
+/// The pane that last got input.
+static LAST_TYPED: AtomicU32 = AtomicU32::new(0);
+
+fn clock_ms() -> u64 {
+    static START: LazyLock<Instant> = LazyLock::new(Instant::now);
+    START.elapsed().as_millis() as u64
+}
+
+/// How long until the next beat. Every pane counts from the same clock.
+fn to_beat(now_ms: u64, every: u64) -> Duration {
+    Duration::from_millis(every - now_ms % every)
+}
+
+/// Paces a pane's messages: a small allowance that refills at one message per `gap`.
+struct Pace {
+    credit: f64,
+    at: Instant,
+}
+
+impl Pace {
+    fn new(now: Instant) -> Self {
+        Self { credit: BURST, at: now }
+    }
+
+    /// How long the next message should wait (nothing, unless the allowance is used up).
+    fn wait(&mut self, now: Instant, gap: Duration) -> Duration {
+        self.refill(now, gap);
+        if self.credit >= 1.0 { Duration::ZERO } else { gap.mul_f64(1.0 - self.credit.max(0.0)) }
+    }
+
+    fn sent(&mut self, now: Instant, gap: Duration) {
+        self.refill(now, gap);
+        self.credit = (self.credit - 1.0).max(0.0);
+    }
+
+    fn refill(&mut self, now: Instant, gap: Duration) {
+        let earned = now.saturating_duration_since(self.at).as_secs_f64() / gap.as_secs_f64();
+        self.credit = (self.credit + earned).min(BURST);
+        self.at = now;
+    }
+}
 /// A batch this big means output is streaming (a build log, `cat`): worth coalescing.
 const STREAMING: usize = 16 * 1024;
 const ACK_STALL_RESET: Duration = Duration::from_secs(5);
@@ -85,6 +143,8 @@ struct Pane {
     /// Bytes of output sent to the UI so far. The UI counts the same bytes as it parses them,
     /// so a phone joining mid-stream (remote.rs) gets the screen plus exactly what came after.
     seq: Arc<AtomicU64>,
+    /// When it last got input (`clock_ms`).
+    typed: Arc<AtomicU64>,
 }
 
 impl Pane {
@@ -138,7 +198,8 @@ pub struct SpawnArgs {
 /// MAX_METAS_PER_BATCH events.
 #[derive(Default)]
 struct MetaLimiter {
-    title: String,
+    /// The last title sent: whether it had a spinner, and the text after it.
+    title: Option<(bool, String)>,
     cwd: String,
     last_bell: Option<Instant>,
     last_notify: Option<Instant>,
@@ -160,10 +221,13 @@ impl MetaLimiter {
         for m in metas.drain(..) {
             match &m {
                 Meta::Title(t) => {
-                    if *t == self.title {
+                    // Agents animate a spinner in their title, up to ten frames a second. The UI
+                    // shows that a spinner is there, not its frames.
+                    let (spinning, text) = split_spinner(t);
+                    if self.title.as_ref().is_some_and(|(s, x)| *s == spinning && x == text) {
                         continue;
                     }
-                    self.title = t.clone();
+                    self.title = Some((spinning, text.to_string()));
                 }
                 Meta::Cwd(c) => {
                     if *c == self.cwd {
@@ -207,6 +271,16 @@ impl MetaLimiter {
         out.extend(progress);
         out
     }
+}
+
+/// A title's braille spinner frame (if it starts with one) and the rest. Matches the UI's own
+/// reading of titles (isSpinnerTitle and cleanTitle in src/lib/util.ts).
+fn split_spinner(t: &str) -> (bool, &str) {
+    let braille = |c: char| ('\u{2800}'..='\u{28ff}').contains(&c);
+    if !t.trim_start().starts_with(braille) {
+        return (false, t);
+    }
+    (true, t.trim_start_matches(|c: char| c.is_whitespace() || braille(c)))
 }
 
 fn meta_to_event(id: u32, m: Meta) -> MetaEvent {
@@ -268,6 +342,8 @@ impl PtyState {
         let killer = child.clone_killer();
         let flow = Arc::new(Flow::new());
         let seq = Arc::new(AtomicU64::new(0));
+        // Starting up counts as input: the first prompt is never held back.
+        let typed = Arc::new(AtomicU64::new(clock_ms()));
 
         // ── writer ── (ends when the pane is dropped and its Sender with it)
         let (input, input_rx) = mpsc::channel::<Vec<u8>>();
@@ -295,6 +371,7 @@ impl PtyState {
             pid,
             job,
             seq: seq.clone(),
+            typed: typed.clone(),
         });
         self.panes.lock().insert(id, pane.clone());
 
@@ -339,6 +416,7 @@ impl PtyState {
                     let mut scanner = OscScanner::default();
                     let mut metas = Vec::new();
                     let mut limit = MetaLimiter::default();
+                    let mut pace = Pace::new(Instant::now());
                     'outer: loop {
                         let mut batch = match rx.recv() {
                             Ok(b) => b,
@@ -357,13 +435,26 @@ impl PtyState {
                             }
                         }
                         // Small output (a keystroke's echo, a prompt) goes out at once: waiting
-                        // to batch it is pure typing latency. Only streaming output, which
-                        // arrives in big reads, waits up to COALESCE for more.
+                        // to batch it is pure typing latency. Only steady drawing is paced, and
+                        // big reads wait up to COALESCE for more.
+                        let now = Instant::now();
                         let streaming = batch.len() >= STREAMING;
-                        let deadline = Instant::now() + if streaming { COALESCE } else { Duration::ZERO };
+                        let hidden = crate::memory::hidden();
+                        let gap = if hidden { FRAME_HIDDEN } else { FRAME };
+                        let clock = clock_ms();
+                        let typed = clock.saturating_sub(typed.load(Ordering::Relaxed)) < TYPED_MS;
+                        let on_beat = !streaming && (hidden || !typed);
+                        let wait = if on_beat {
+                            let beats = if LAST_TYPED.load(Ordering::Relaxed) == id { 1 } else { 2 };
+                            to_beat(clock, if hidden { FRAME_HIDDEN.as_millis() as u64 } else { BEAT_MS * beats })
+                        } else {
+                            pace.wait(now, gap)
+                        };
+                        let deadline = now + if streaming { wait.max(COALESCE) } else { wait };
                         while batch.len() < MAX_BATCH && !disconnected {
                             let now = Instant::now();
-                            if now >= deadline {
+                            // A flood that starts while waiting for the beat doesn't wait for it.
+                            if now >= deadline || (on_beat && !hidden && batch.len() >= STREAMING) {
                                 break;
                             }
                             match rx.recv_timeout(deadline - now) {
@@ -388,6 +479,7 @@ impl PtyState {
 
                         flow.wait_room();
                         flow.add(batch.len());
+                        pace.sent(Instant::now(), gap);
                         if on_data.send(InvokeResponseBody::Raw(batch)).is_err() {
                             // The UI that owned this pane is gone (window reloaded or closed):
                             // don't leave the shell and its children running invisibly.
@@ -440,6 +532,8 @@ impl PtyState {
 
     pub fn write(&self, id: u32, data: &[u8]) -> Result<(), String> {
         let p = self.get(id)?;
+        p.typed.store(clock_ms(), Ordering::Relaxed);
+        LAST_TYPED.store(id, Ordering::Relaxed);
         p.input.send(data.to_vec()).map_err(|_| format!("pane {id} has closed"))
     }
 
@@ -527,5 +621,53 @@ mod tests {
         // Anything else is still capped per batch.
         let mut v: Vec<Meta> = (0..1000).map(|i| Meta::Title(format!("t{i}"))).collect();
         assert_eq!(l.filter(&mut v, t0).len(), MAX_METAS_PER_BATCH);
+    }
+
+    #[test]
+    fn spinner_frames_in_a_title_are_sent_once() {
+        let mut l = MetaLimiter::default();
+        let mut send = |t: &str| l.filter(&mut vec![Meta::Title(t.into())], Instant::now()).len();
+        assert_eq!(send("⠋ Fix login"), 1);
+        assert_eq!(send("⠙ Fix login"), 0, "the next frame of the same spinner");
+        assert_eq!(send("⠹ Fix signup"), 1, "a new task");
+        assert_eq!(send("✳ Fix signup"), 1, "the spinner stopped");
+        assert_eq!(send("✳ Fix signup"), 0);
+        assert_eq!(send("⠋ Fix signup"), 1, "and started again");
+    }
+
+    #[test]
+    fn panes_share_one_beat() {
+        // Four agents writing at their own moments all wait for the same one.
+        for t in [100, 101, 117, 131] {
+            assert_eq!(t + to_beat(t, 66).as_millis() as u64, 132);
+        }
+        // Every second beat is also a beat of the pane the user is in.
+        assert_eq!((132 + to_beat(132, 66).as_millis() as u64) % BEAT_MS, 0);
+        assert_eq!(to_beat(131, BEAT_MS), Duration::from_millis(1));
+    }
+
+    #[test]
+    fn typing_is_never_paced_and_steady_drawing_is() {
+        let t0 = Instant::now();
+        let mut p = Pace::new(t0);
+        // Fast typing: 15 keys a second, each echoed in 4 pieces a millisecond apart.
+        for key in 0..60u64 {
+            for piece in 0..4u64 {
+                let now = t0 + Duration::from_millis(key * 66 + piece);
+                assert_eq!(p.wait(now, FRAME), Duration::ZERO, "key {key} piece {piece} waited");
+                p.sent(now, FRAME);
+            }
+        }
+        // A program that writes 1,000 times a second for a second.
+        let mut now = t0 + Duration::from_secs(10);
+        let end = now + Duration::from_secs(1);
+        let mut messages = 0;
+        while now < end {
+            now += p.wait(now, FRAME);
+            p.sent(now, FRAME);
+            messages += 1;
+            now += Duration::from_millis(1);
+        }
+        assert!((100..=135).contains(&messages), "{messages} messages");
     }
 }

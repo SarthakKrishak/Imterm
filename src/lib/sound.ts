@@ -17,15 +17,18 @@ function audio(): AudioContext | null {
   }
 }
 
-/** Create the audio context on the first key or click, so later sounds can play while minimized. */
-export function primeAudio() {
-  const unlock = () => {
-    audio();
-    window.removeEventListener("pointerdown", unlock, true);
-    window.removeEventListener("keydown", unlock, true);
-  };
-  window.addEventListener("pointerdown", unlock, true);
-  window.addEventListener("keydown", unlock, true);
+// An open audio context keeps Windows rendering silence: a process of its own, steady CPU, and an
+// active audio stream for as long as it's open. So it exists only while a chime plays. (No
+// click is needed first: lib.rs starts the webview with autoplay allowed.)
+let closing: number | null = null;
+function closeAfter(ms: number) {
+  if (closing != null) clearTimeout(closing);
+  closing = window.setTimeout(() => {
+    closing = null;
+    const c = ctx;
+    ctx = null;
+    c?.close().catch(() => {});
+  }, ms);
 }
 
 function note(ac: AudioContext, out: AudioNode, freq: number, at: number, dur: number, gain: number) {
@@ -50,10 +53,11 @@ function note(ac: AudioContext, out: AudioNode, freq: number, at: number, dur: n
  */
 export function playChime(kind: Chime, volume = 0.7, force = false) {
   const now = performance.now();
-  if (!force && now - lastPlayed < 1200) return;
+  if (volume <= 0 || (!force && now - lastPlayed < 1200)) return;
   lastPlayed = now;
   const ac = audio();
-  if (!ac || volume <= 0) return;
+  if (!ac) return;
+  closeAfter(3000); // the longest chime is about 1.3 s
   const master = ac.createGain();
   master.gain.value = Math.min(1, volume) * 0.32;
   master.connect(ac.destination);

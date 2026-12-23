@@ -27,6 +27,7 @@ fn remote_cannot_start_in_this_release() {
 mod secrets;
 mod secretscan;
 mod skills;
+mod ssh;
 mod system;
 mod team;
 mod usage;
@@ -138,21 +139,20 @@ async fn diagnostics() -> Result<system::Diagnostics, String> {
     blocking(system::diagnostics).await
 }
 
+// Registry and files: off the UI thread, like every command that touches the disk.
 #[tauri::command]
-fn explorer_status() -> explorer::MenuStatus {
-    explorer::status()
+async fn explorer_status() -> Result<explorer::MenuStatus, String> {
+    blocking(explorer::status).await
 }
 
 #[tauri::command]
-fn explorer_install(agents: Vec<explorer::MenuAgent>) -> Result<explorer::MenuStatus, String> {
-    explorer::install(&agents)?;
-    Ok(explorer::status())
+async fn explorer_install(agents: Vec<explorer::MenuAgent>) -> Result<explorer::MenuStatus, String> {
+    blocking(move || explorer::install(&agents).map(|_| explorer::status())).await?
 }
 
 #[tauri::command]
-fn explorer_remove() -> Result<explorer::MenuStatus, String> {
-    explorer::remove()?;
-    Ok(explorer::status())
+async fn explorer_remove() -> Result<explorer::MenuStatus, String> {
+    blocking(|| explorer::remove().map(|_| explorer::status())).await?
 }
 use profiles::{AgentDef, CustomAgent, Profiles, ShellProfile};
 use serde::Deserialize;
@@ -203,6 +203,8 @@ struct SpawnRequest {
     model: Option<String>,
     /// Run the installer for this agent instead of a shell (see install.rs).
     install: Option<String>,
+    /// Connect to this machine instead of starting a local shell (see ssh.rs).
+    ssh: Option<ssh::Host>,
 }
 
 #[tauri::command]
@@ -215,6 +217,10 @@ async fn pty_spawn(
 ) -> Result<u32, String> {
     if let Some(agent) = req.install.as_deref() {
         let (program, args) = install::launch(agent)?;
+        return ptys.spawn(app, pty::SpawnArgs { program, args, env: vec![], cwd: None, cols: req.cols, rows: req.rows }, on_data);
+    }
+    if let Some(host) = req.ssh {
+        let (program, args) = blocking(move || ssh::launch(&host)).await??;
         return ptys.spawn(app, pty::SpawnArgs { program, args, env: vec![], cwd: None, cols: req.cols, rows: req.rows }, on_data);
     }
     if catalog.shells.lock().is_empty() {
@@ -254,6 +260,18 @@ async fn pty_spawn(
         pty::SpawnArgs { program: launch.program, args: launch.args, env: launch.env, cwd: launch.cwd, cols: req.cols, rows: req.rows },
         on_data,
     )
+}
+
+/// The hosts in your ~/.ssh/config, to list beside the ones saved in Settings.
+#[tauri::command]
+async fn ssh_config_hosts() -> Result<Vec<ssh::ConfigHost>, String> {
+    blocking(ssh::config_hosts).await
+}
+
+/// Check a host's fields the way connecting would, without connecting.
+#[tauri::command]
+async fn ssh_check(host: ssh::Host) -> Result<(), String> {
+    blocking(move || ssh::launch(&host).map(|_| ())).await?
 }
 
 #[tauri::command]
@@ -365,8 +383,17 @@ async fn account_rename(provider: String, id: String, label: String) -> Result<(
 /// synchronous command can deadlock on Windows.
 #[tauri::command]
 async fn preview_open(app: AppHandle, url: String) -> Result<(), String> {
-    preview::open(&app, &url)
+    let u = blocking(move || preview::check(&url)).await??;
+    preview::open(&app, u)
 }
+
+/// Which addresses have something running (the Preview list in the status bar).
+#[tauri::command]
+async fn preview_probe(urls: Vec<String>) -> Result<Vec<bool>, String> {
+    blocking(move || preview::probe(&urls)).await
+}
+
+
 /// GitHub through the GitHub CLI (github.rs): PR and checks for the branch, open a PR, feedback for agents.
 #[tauri::command]
 async fn gh_status(path: String) -> Result<github::GhStatus, String> {
@@ -474,8 +501,8 @@ async fn code_watch(app: AppHandle, root: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn code_unwatch() {
-    code::unwatch();
+async fn code_unwatch() -> Result<(), String> {
+    blocking(code::unwatch).await
 }
 
 // ── Local models (Ollama) ──
@@ -653,6 +680,10 @@ fn remote_resized(pty: u32, cols: u16, rows: u16) {
 pub fn run() {
     fatal::install_panic_hook();
     fatal::reset_if_asked();
+    // Windows hands "ignore Ctrl+C" down from parent to child. Started by a program that has it
+    // set (some launchers and agents do), Termium would pass it on to every shell, where Ctrl+C
+    // would then do nothing. SAFETY: a plain call that only clears this process's own flag.
+    unsafe { windows_sys::Win32::System::Console::SetConsoleCtrlHandler(None, 0) };
     if system::profile().is_none() {
         system::migrate_window_state();
     }
@@ -778,6 +809,8 @@ pub fn run() {
             skills_remove,
             skills_watch,
             pty_spawn,
+            ssh_config_hosts,
+            ssh_check,
             pty_write,
             pty_write_binary,
             pty_resize,
@@ -796,6 +829,7 @@ pub fn run() {
             compare_apply,
             compare_remove,
             preview_open,
+            preview_probe,
             accounts_list,
             account_save,
             account_switch,

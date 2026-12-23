@@ -5,6 +5,7 @@
 // (for example their own git worktrees) never collide.
 
 import { agentName, get, toast } from "@/state/store";
+import { isSshPane } from "@/lib/ssh";
 import { editedFiles } from "./editlines";
 
 const WINDOW_MS = 10 * 60_000; // edits this close together count as a collision
@@ -20,7 +21,7 @@ const folderOf = (cwd: string) => cwd.replace(/\\/g, "/").replace(/\/+$/, "").to
 export function noteEdits(paneId: string, lines: string[]) {
   const s = get();
   const pane = s.panes[paneId];
-  if (!pane?.agentId || !pane.cwd) return;
+  if (!pane?.agentId || !pane.cwd || isSshPane(pane)) return;
   const files = editedFiles(lines);
   if (!files.length) return;
   const now = Date.now();

@@ -7,6 +7,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { get, agentName, toast } from "@/state/store";
 import { api } from "@/lib/api";
 import { agentPaneIn } from "@/lib/review";
+import { isSshPane } from "@/lib/ssh";
 import * as reg from "@/terminal/registry";
 
 let previewSpaceId: string | null = null;
@@ -52,9 +53,21 @@ export async function openPreview(rawUrl: string, spaceId: string): Promise<bool
     try { localStorage.setItem(LAST_KEY, url); } catch { /* storage unavailable */ }
     return true;
   } catch (e) {
-    toast(`Couldn't open the preview — ${e}`, "error");
+    const overSsh = Object.values(get().panes).some((p) => p.spaceId === spaceId && isSshPane(p));
+    toast(`Couldn't open the preview — ${e}${overSsh && /^Nothing is running/.test(String(e)) ? " If it runs on an SSH host, forward its port in Settings, SSH and remote." : ""}`, "error");
     return false;
   }
+}
+
+/** The palette's one-step preview: the newest address in this space that something is running at. */
+export async function previewSpace(spaceId: string): Promise<boolean> {
+  const last = lastPreviewUrl();
+  const urls = [...new Set([...detectUrls(spaceId), ...(last ? [last] : [])])];
+  const up = urls.length ? await api.previewProbe(urls).catch(() => urls.map(() => true)) : [];
+  const url = urls.find((_, i) => up[i]);
+  if (url) return openPreview(url, spaceId);
+  toast(urls.length ? `Nothing is running at ${urls[0].replace(/^https?:\/\//, "")} — Start your dev server, then try again.` : "No address to preview yet — Start your dev server, or type an address under Preview in the status bar.", "info");
+  return false;
 }
 
 interface Pick {
@@ -68,7 +81,9 @@ interface Pick {
   html?: string;
 }
 
-const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+/** Text from the page, on one line. Control characters go: an escape code in it could end the paste early and type a command. */
+// eslint-disable-next-line no-control-regex
+const str = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\x00-\x1f\x7f-\x9f]+/g, " ").slice(0, max) : "");
 
 /** What the agent gets: enough to find the element in the code and see how it looks now. */
 export function formatPick(p: Pick): string {
@@ -78,7 +93,7 @@ export function formatPick(p: Pick): string {
   lines.push(`Selector: ${str(p.selector, 400)}`);
   if (p.size) lines.push(`Size: ${str(p.size, 20)}`);
   if (p.text) lines.push(`Text: "${str(p.text, 160)}"`);
-  if (p.html) lines.push(`HTML: ${str(p.html, 2000)}`);
+  if (p.html) lines.push(`HTML: ${str(p.html, 800)}`);
   if (p.styles) lines.push(`Computed styles: ${str(p.styles, 900)}`);
   lines.push("", "Change this element: ");
   return lines.join("\n");

@@ -1,11 +1,10 @@
-//! Clipboard history source: watches the Windows clipboard (cheap sequence-number poll,
-//! no hooks) and emits new text to the UI. Anything that looks like a secret is never
+//! Clipboard history source: Windows tells this module when the clipboard changes (a clipboard
+//! format listener: no polling, no hooks), and it emits new text to the UI. Anything that looks like a secret is never
 //! emitted, so it can't end up in the history file, and neither is anything the copying
 //! app marked as private (password managers do this).
 
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 use windows_sys::Win32::System::DataExchange::{
@@ -95,39 +94,63 @@ pub fn looks_sensitive(s: &str) -> bool {
     false
 }
 
+/// Copying in one app can change the clipboard several times in a row; read it once, after.
+const SETTLE: Duration = Duration::from_millis(120);
+
 pub fn start(app: AppHandle) {
-    let running = Arc::new(AtomicBool::new(true));
-    std::thread::Builder::new()
-        .name("clipboard-watch".into())
-        .spawn(move || {
-            // SAFETY: trivial Win32 call with no arguments.
-            let mut last = unsafe { GetClipboardSequenceNumber() };
-            let mut cb: Option<arboard::Clipboard> = None;
-            while running.load(Ordering::Relaxed) {
-                std::thread::sleep(Duration::from_millis(400));
-                let seq = unsafe { GetClipboardSequenceNumber() };
-                if seq == last {
-                    continue;
-                }
-                last = seq;
-                if !ENABLED.load(Ordering::Relaxed) || excluded_from_history() {
-                    continue;
-                }
-                if cb.is_none() {
-                    cb = arboard::Clipboard::new().ok();
-                }
-                let Some(c) = cb.as_mut() else { continue };
-                if let Ok(text) = c.get_text() {
-                    if unsafe { GetClipboardSequenceNumber() } != seq { continue; }
-                    if text.trim().is_empty() || text.len() > 200_000 {
-                        continue;
-                    }
-                    let sensitive = looks_sensitive(&text);
-                    let _ = app.emit("clipboard-changed", ClipEvent { text: if sensitive { String::new() } else { text }, sensitive });
-                }
-            }
-        })
-        .ok();
+    std::thread::Builder::new().name("clipboard-watch".into()).spawn(move || watch(&app)).ok();
+}
+
+/// Sleeps until Windows posts WM_CLIPBOARDUPDATE to a message-only window of ours.
+fn watch(app: &AppHandle) {
+    use windows_sys::Win32::System::DataExchange::AddClipboardFormatListener;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DispatchMessageW, GetMessageW, PeekMessageW, HWND_MESSAGE, MSG, PM_REMOVE, WM_CLIPBOARDUPDATE,
+    };
+    let class: Vec<u16> = "STATIC".encode_utf16().chain(std::iter::once(0)).collect();
+    // SAFETY: a message-only window of a system class, made and used on this thread only.
+    let hwnd = unsafe {
+        CreateWindowExW(0, class.as_ptr(), std::ptr::null(), 0, 0, 0, 0, 0, HWND_MESSAGE, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null())
+    };
+    // SAFETY: `hwnd` was just created on this thread.
+    if hwnd.is_null() || unsafe { AddClipboardFormatListener(hwnd) } == 0 {
+        return;
+    }
+    let mut cb: Option<arboard::Clipboard> = None;
+    // SAFETY: MSG is plain data that GetMessageW fills in.
+    let mut msg: MSG = unsafe { std::mem::zeroed() };
+    // SAFETY: a standard message loop for this thread's own window.
+    while unsafe { GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) } > 0 {
+        if msg.message != WM_CLIPBOARDUPDATE {
+            unsafe { DispatchMessageW(&msg) };
+            continue;
+        }
+        if !ENABLED.load(Ordering::Relaxed) {
+            continue;
+        }
+        std::thread::sleep(SETTLE);
+        // The updates this read covers.
+        while unsafe { PeekMessageW(&mut msg, hwnd, WM_CLIPBOARDUPDATE, WM_CLIPBOARDUPDATE, PM_REMOVE) } != 0 {}
+        read(app, &mut cb);
+    }
+}
+
+fn read(app: &AppHandle, cb: &mut Option<arboard::Clipboard>) {
+    // SAFETY: trivial Win32 call with no arguments.
+    let seq = unsafe { GetClipboardSequenceNumber() };
+    if excluded_from_history() {
+        return;
+    }
+    if cb.is_none() {
+        *cb = arboard::Clipboard::new().ok();
+    }
+    let Some(Ok(text)) = cb.as_mut().map(|c| c.get_text()) else { return };
+    // Changed since the check above: another update is on its way, and it may be private.
+    if unsafe { GetClipboardSequenceNumber() } != seq || text.trim().is_empty() || text.len() > 200_000 {
+        return;
+    }
+    let sensitive = looks_sensitive(&text);
+    let _ = app.emit("clipboard-changed", ClipEvent { text: if sensitive { String::new() } else { text }, sensitive });
 }
 
 #[cfg(test)]

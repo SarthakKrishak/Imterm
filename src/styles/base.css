@@ -35,8 +35,8 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .xterm-helper-textarea:focus-visible { outline: none; }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.08); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
-::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, 0.14); }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--fg) 13%, transparent); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--fg) 24%, transparent); }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
 ::selection { background: var(--accent-soft); }
 

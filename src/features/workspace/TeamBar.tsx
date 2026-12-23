@@ -21,7 +21,7 @@ export const TeamBar = memo(function TeamBar({ paneId, team }: { paneId: string;
       <button
         key={a.id}
         className={`team-tab ${viewing === a.id ? "on" : ""}`}
-        data-tip={`${a.description}|${a.kind} · ${STATE_TEXT[st]}`}
+        data-tip={`${a.description}\n${a.kind}, ${STATE_TEXT[st].toLowerCase()}`}
         onClick={() => viewAgent(paneId, viewing === a.id ? undefined : a.id)}
       >
         <Status state={st} size={6} />

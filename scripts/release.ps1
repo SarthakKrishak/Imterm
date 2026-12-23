@@ -113,10 +113,6 @@ $installerInfo = [ordered]@{ version = $version; file = $name; sha256 = $sha; si
 [IO.File]::WriteAllText((Join-Path $root 'website\src\installer.json'), $installerInfo + "`n", $utf8)
 # Generate WinGet files only from the release artifact.
 & (Join-Path $PSScriptRoot 'sync-winget.ps1') -SiteUrl $SiteUrl
-# The dev server links the installer file directly; keep that name current.
-$mainTs = Join-Path $root 'website\src\main.ts'
-$t = [regex]::Replace((Read-Text $mainTs), '(Termium|Imterm)_[0-9.]+_x64-setup\.exe', $name)
-[IO.File]::WriteAllText($mainTs, $t, $utf8)
 
 Write-Host ''
 Write-Host "Released $name ($size)" -ForegroundColor Green

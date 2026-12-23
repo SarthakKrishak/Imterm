@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Stethoscope, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Circle, Loader2, RefreshCw, X, XCircle } from "lucide-react";
 import { useStore, setUi, get } from "@/state/store";
 import { api } from "@/lib/api";
 import * as reg from "@/terminal/registry";
-import { IconButton } from "@/ui/primitives";
-import { GlyphCredit } from "@/ui/GlyphCredit";
-import type { DiagnosticCheck, DiagnosticsView } from "./view";
+import { Button, IconButton } from "@/ui/primitives";
 
-type Check = DiagnosticCheck;
+interface Check { id: string; label: string; status: "pending" | "running" | "pass" | "warn" | "fail"; detail?: string; fix?: string }
 const STEPS = ["shells", "agents", "git", "conpty", "webview", "config", "explorer", "openrouter"] as const;
 const LABELS: Record<(typeof STEPS)[number], string> = {
   shells: "Shells",
@@ -36,52 +34,44 @@ async function runChecks(report: (c: Check[]) => void) {
     api.explorerStatus().catch(() => null),
     api.openrouterStatus().catch(() => null),
   ]);
-  const step = () => new Promise((r) => setTimeout(r, 90)); // let each result land visibly
 
-  const shells = get().profiles.shells;
+  const shells = get().profiles.shells.filter((x) => x.kind !== "ssh");
   set("shells", shells.length
     ? { status: "pass", detail: shells.map((s) => s.name).join(", ") }
     : { status: "fail", detail: "none found", fix: "Install PowerShell 7 or Git for Windows, then run this again" });
-  await step();
 
   set("agents", { status: "running" });
   const agents = get().profiles.agents.filter((a) => a.installed);
   set("agents", agents.length
     ? { status: "pass", detail: agents.map((a) => a.name).join(", ") }
     : { status: "warn", detail: "none on PATH", fix: "Install one (New session shows how), then open a new tab" });
-  await step();
 
   set("git", { status: "running" });
   set("git", diag?.git
     ? { status: "pass", detail: diag.git }
     : { status: "warn", detail: "not found", fix: "Install Git for Windows: Changes and checkpoints need it" });
-  await step();
 
   set("conpty", { status: "running" });
   set("conpty", diag?.conptyBundled
     ? { status: "pass", detail: "bundled ConPTY (fast output)" }
     : { status: "warn", detail: "Windows' built-in ConPTY (slower output)", fix: "Reinstall Termium to restore conpty.dll and OpenConsole.exe" });
-  await step();
 
   set("webview", { status: "running" });
   set("webview", diag?.webview
     ? { status: "pass", detail: diag.webview }
     : { status: "fail", detail: "version unknown", fix: "Install or repair the Microsoft Edge WebView2 Runtime" });
-  await step();
 
   set("config", { status: "running" });
   set("config", diag?.configWritable
     ? { status: "pass", detail: diag.configDir }
     : { status: "fail", detail: diag ? `can't write to ${diag.configDir}` : "unknown", fix: "Check that the folder exists and isn't read-only" });
-  await step();
 
   set("explorer", { status: "running" });
   set("explorer", !explorer?.installed
     ? { status: "pass", detail: "off (optional)" }
     : explorer.exeMatches
       ? { status: "pass", detail: "on" }
-      : { status: "warn", detail: "points to another Termium build", fix: "Settings → Integrations: turn the menu off and on" });
-  await step();
+      : { status: "warn", detail: "points to another Termium build", fix: "In Settings, Windows, turn the menu off and on" });
 
   set("openrouter", { status: "running" });
   set("openrouter", !openrouter?.configured
@@ -98,57 +88,55 @@ export function DiagnosticsPopup() {
   return <DiagnosticsInner />;
 }
 
+const ICON = { pending: Circle, running: Loader2, pass: CheckCircle2, warn: AlertTriangle, fail: XCircle } as const;
+
 function DiagnosticsInner() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [checks, setChecks] = useState<Check[]>([]);
+  const [busy, setBusy] = useState(true);
+  const alive = useRef(true);
   const close = () => setUi({ diagnostics: false });
+  const run = async () => {
+    setBusy(true);
+    try { await runChecks((c) => { if (alive.current) setChecks(c); }); } finally { if (alive.current) setBusy(false); }
+  };
 
   useEffect(() => {
-    let alive = true;
-    let view: DiagnosticsView | null = null;
-    let ro: ResizeObserver | null = null;
-    let running = false;
-    const run = async () => {
-      if (running) return;
-      running = true;
-      try { await runChecks((c) => alive && view?.update(c)); } finally { running = false; }
-    };
-    import("./view")
-      .then(({ mountDiagnostics }) => {
-        if (!alive || !ref.current) return;
-        view = mountDiagnostics(ref.current, close, () => void run());
-        view.focus();
-        ro = new ResizeObserver(() => view?.fit());
-        ro.observe(ref.current);
-        void run();
-      })
-      .catch((e) => alive && setError(String(e)));
+    alive.current = true;
+    void run();
     return () => {
-      alive = false;
-      ro?.disconnect();
-      view?.dispose();
+      alive.current = false;
       const id = get().focusedPaneId;
       if (id) setTimeout(() => reg.focus(id), 0);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const off = checks.filter((c) => c.status === "warn" || c.status === "fail").length;
   return (
     <>
-      <div className="scrim" onMouseDown={close} />
+      <div className="scrim dim" onMouseDown={close} />
       <div className="usage-pop diag-pop anim-up" role="dialog" aria-label="Diagnostics">
         <div className="usage-head">
-          <Stethoscope size={16} />
           <div className="uh-titles">
             <div className="uh-title">Diagnostics</div>
-            <div className="uh-sub">Agents, shells, git and the Windows pieces Termium relies on</div>
+            <div className="uh-sub">{busy ? "Checking what Termium relies on" : off ? `${off} thing${off === 1 ? "" : "s"} to look at` : "Everything Termium relies on works"}</div>
           </div>
-          <GlyphCredit />
+          <Button size="sm" variant="ghost" icon={<RefreshCw size={13} />} disabled={busy} onClick={() => void run()}>Check again</Button>
           <IconButton size="sm" tip="Close|Esc" onClick={close}><X size={15} /></IconButton>
         </div>
         <div className="usage-body">
-          <div className="usage-term" ref={ref} />
-          {error && <div className="usage-note err">Couldn't run the checks: {error}</div>}
+          <div className="diag-list">
+            {checks.map((c) => {
+              const Icon = ICON[c.status];
+              return (
+                <div key={c.id} className={`diag-row diag-${c.status}`}>
+                  <Icon size={15} className={c.status === "running" ? "spin" : undefined} aria-label={c.status} />
+                  <span className="diag-name">{c.label}</span>
+                  <span className="diag-detail">{c.detail ?? "…"}</span>
+                  {c.fix && <span className="diag-fix">{c.fix}</span>}
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
     </>

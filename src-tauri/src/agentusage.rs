@@ -1,7 +1,7 @@
 //! Token counts for agent sessions, read from the logs the agents keep on disk:
 //!   Claude Code: ~/.claude/projects/<folder>/<session>.jsonl, a `message.usage` per reply.
-//!   Codex:       ~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl, `token_count` events (cumulative)
-//!                that also carry the plan's usage and reset time.
+//!   Codex:       ~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl (newer versions: .jsonl.zst),
+//!                `token_count` events (cumulative) that also carry the plan's usage and reset time.
 //! Logs grow to megabytes, so Claude logs are read incrementally (only bytes added since the
 //! last call) and Codex logs only from their tail.
 
@@ -131,18 +131,57 @@ pub fn claude(home: &Path, cwd: &str, since_ms: u64) -> Option<AgentUsage> {
 // ── Codex ───────────────────────────────────────────────────────────────────
 
 fn codex_cwd(file: &Path) -> Option<String> {
-    let mut first = String::new();
-    let mut f = fs::File::open(file).ok()?;
-    let mut buf = vec![0u8; 64 * 1024];
-    let n = f.read(&mut buf).ok()?;
-    first.push_str(&String::from_utf8_lossy(&buf[..n]));
+    let f = fs::File::open(file).ok()?;
+    let mut buf = Vec::new();
+    // Read or decompress just the start: the first line describes the session.
+    if crate::planusage::is_zst(file) {
+        let frame = ruzstd::decoding::StreamingDecoder::new(std::io::BufReader::new(f)).ok()?;
+        let _ = frame.take(64 * 1024).read_to_end(&mut buf);
+    } else {
+        f.take(64 * 1024).read_to_end(&mut buf).ok()?;
+    }
+    let first = String::from_utf8_lossy(&buf);
     let line = first.lines().next()?;
     let v: serde_json::Value = serde_json::from_str(line).ok()?;
     v["payload"]["cwd"].as_str().map(String::from)
 }
 
+/// The last `token_count` event in some lines of a rollout log.
+fn last_token_count(text: &str) -> Option<serde_json::Value> {
+    text.lines()
+        .rev()
+        .filter(|l| l.contains("\"token_count\""))
+        .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        .find(|v| v["payload"]["info"]["total_token_usage"].is_object())
+}
+
+/// The compressed log read last: its size and time then, and what it said. Compressed logs have no
+/// tail to read, only a whole to decompress, so an unchanged one isn't read again.
+type ZstRead = (PathBuf, u64, u64, Option<AgentUsage>);
+static ZST: Mutex<Vec<ZstRead>> = Mutex::new(Vec::new());
+
+fn codex_zst_usage(file: &Path) -> Option<AgentUsage> {
+    let (len, at) = (fs::metadata(file).ok()?.len(), modified_ms(file));
+    if let Some(hit) = ZST.lock().iter().find(|r| r.0 == file && r.1 == len && r.2 == at) {
+        return hit.3.clone();
+    }
+    let usage = crate::planusage::codex_log_text(file)
+        .and_then(|t| last_token_count(&t))
+        .and_then(|v| codex_event_usage(&v));
+    let mut seen = ZST.lock();
+    seen.retain(|r| r.0 != file);
+    if seen.len() >= 16 {
+        seen.remove(0);
+    }
+    seen.push((file.to_path_buf(), len, at, usage.clone()));
+    usage
+}
+
 /// The last `token_count` event in a rollout log (read from its tail).
 fn codex_tail_usage(file: &Path) -> Option<AgentUsage> {
+    if crate::planusage::is_zst(file) {
+        return codex_zst_usage(file);
+    }
     let mut f = fs::File::open(file).ok()?;
     let len = f.metadata().ok()?.len();
     let mut end = len;
@@ -155,15 +194,15 @@ fn codex_tail_usage(file: &Path) -> Option<AgentUsage> {
         f.read_exact(&mut buf).ok()?;
         buf.append(&mut carry);
         let split = if start == 0 { 0 } else { buf.iter().position(|b| *b == b'\n').unwrap_or(buf.len()) };
-        if let Some(event) = String::from_utf8_lossy(&buf[split..]).lines().rev()
-            .filter(|l| l.contains("\"token_count\""))
-            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
-            .find(|v| v["payload"]["info"]["total_token_usage"].is_object())
-        { break event; }
+        if let Some(event) = last_token_count(&String::from_utf8_lossy(&buf[split..])) { break event; }
         buf.truncate(split.min(512 * 1024));
         carry = buf;
         end = start;
     };
+    codex_event_usage(&v)
+}
+
+fn codex_event_usage(v: &serde_json::Value) -> Option<AgentUsage> {
     let p = &v["payload"];
     let total = &p["info"]["total_token_usage"];
     let primary = &p["rate_limits"]["primary"];
@@ -188,7 +227,7 @@ pub fn codex(home: &Path, cwd: &str, since_ms: u64) -> Option<AgentUsage> {
                 }
                 for f in fs::read_dir(&day).into_iter().flatten().flatten().map(|e| e.path()) {
                     let m = modified_ms(&f);
-                    if f.extension().is_some_and(|x| x == "jsonl") && m + SLACK_MS >= since_ms {
+                    if crate::planusage::is_codex_log(&f) && m + SLACK_MS >= since_ms {
                         candidates.push((m, f));
                     }
                 }
@@ -248,6 +287,19 @@ mod tests {
         let u = codex_tail_usage(&f).unwrap();
         assert_eq!((u.tokens, u.output, u.plan_percent, u.plan_resets_at), (250, 30, Some(14.0), Some(1_796_760_546_000)));
         assert!(same_folder(r"E:\code\app\", "e:/code/app"));
+
+        // Newer Codex versions compress the log, one zstd frame per flush.
+        let z = dir.join("rollout-test.jsonl.zst");
+        let frame = |s: &str| ruzstd::encoding::compress_to_vec(s.as_bytes(), ruzstd::encoding::CompressionLevel::Fastest);
+        let line = |total: u32| format!(r#"{{"type":"event_msg","payload":{{"type":"token_count","info":{{"total_token_usage":{{"total_tokens":{total},"output_tokens":7}}}}}}}}"#) + "\n";
+        let mut bytes = frame(concat!(r#"{"type":"session_meta","payload":{"cwd":"E:\\code\\app"}}"#, "\n"));
+        bytes.extend(frame(&line(40)));
+        fs::write(&z, &bytes).unwrap();
+        assert_eq!(codex_cwd(&z).as_deref(), Some(r"E:\code\app"));
+        assert_eq!(codex_tail_usage(&z).unwrap().tokens, 40);
+        bytes.extend(frame(&line(90)));
+        fs::write(&z, &bytes).unwrap();
+        assert_eq!(codex_tail_usage(&z).unwrap().tokens, 90, "a log that grew is read again");
         let _ = fs::remove_dir_all(&dir);
     }
 }

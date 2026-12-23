@@ -23,15 +23,6 @@
     "paths": {
       "@/*": [
         "./src/*"
-      ],
-      "@glyph/core": [
-        "./vendor/glyph/core/index.ts"
-      ],
-      "@glyph/ui": [
-        "./vendor/glyph/ui/index.ts"
-      ],
-      "@glyph/browser-runtime": [
-        "./vendor/glyph/browser-runtime/index.ts"
       ]
     }
   },

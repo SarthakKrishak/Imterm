@@ -1,7 +1,6 @@
 // Small, consistent UI primitives. Everything interactive goes through these so
 // spacing, focus rings, disabled states and tooltips behave the same everywhere.
 
-import { Ring } from "@/ui/sketch";
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import type { AgentState } from "@/types";
 
@@ -17,7 +16,7 @@ export const Button = forwardRef<HTMLButtonElement, BtnProps>(function Button(
   ref,
 ) {
   return (
-    <button ref={ref} data-tip={tip} className={`btn btn-${variant} btn-${size} ${className}`} {...rest}>
+    <button ref={ref} type="button" data-tip={tip} className={`btn btn-${variant} btn-${size} ${className}`} {...rest}>
       {icon}
       {children}
     </button>
@@ -30,7 +29,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconBtnProps>(function I
   ref,
 ) {
   return (
-    <button ref={ref} data-tip={tip} aria-label={tip?.split("|")[0]} className={`ibtn ibtn-${size} ${active ? "active" : ""} ${className}`} {...rest}>
+    <button ref={ref} type="button" data-tip={tip} aria-label={tip?.split("|")[0]} className={`ibtn ibtn-${size} ${active ? "active" : ""} ${className}`} {...rest}>
       {children}
     </button>
   );
@@ -88,12 +87,14 @@ export function Badge({ n, tone }: { n: number; tone?: "attention" }) {
   return <span className={`badge ${tone ?? ""}`}>{n > 99 ? "99+" : n}</span>;
 }
 
-export function EmptyState({ icon, title, children }: { icon?: ReactNode; title: string; children?: ReactNode }) {
+/** Nothing here yet: what will be, and (optionally) the button that starts it. `page` centres it on a full page. */
+export function EmptyState({ icon, title, children, actions, page }: { icon?: ReactNode; title: string; children?: ReactNode; actions?: ReactNode; page?: boolean }) {
   return (
-    <div className="empty-state">
-      {icon && <Ring size={38}>{icon}</Ring>}
+    <div className={`empty-state ${page ? "page" : ""}`}>
+      {icon && <span className="es-icon" aria-hidden="true">{icon}</span>}
       <div className="es-title">{title}</div>
       {children && <div className="es-desc">{children}</div>}
+      {actions && <div className="es-actions">{actions}</div>}
     </div>
   );
 }

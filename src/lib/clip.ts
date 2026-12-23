@@ -34,6 +34,9 @@ export async function loadClips() {
   if (items.length !== data.items.length) persist();
 }
 
+// The Windows watcher reports a copy made in Termium too, often before Termium records it itself.
+let fromWindows: { id: string; at: number } | null = null;
+
 export function addClip(text: string, source: ClipItem["source"]) {
   if (!get().settings.clipboardHistory) return;
   const t = text.replace(/\r\n/g, "\n");
@@ -41,9 +44,12 @@ export function addClip(text: string, source: ClipItem["source"]) {
   set((s) => {
     const existing = s.clips.find((c) => c.text === t);
     const rest = s.clips.filter((c) => c.text !== t);
+    const now = Date.now();
     const item: ClipItem = existing
-      ? { ...existing, at: Date.now() } // keep its original source and pin
-      : { id: uid(), text: t, at: Date.now(), source };
+      ? { ...existing, at: now } // keep its original source and pin
+      : { id: uid(), text: t, at: now, source };
+    if (!existing && source === "windows") fromWindows = { id: item.id, at: now };
+    else if (source === "termium" && fromWindows?.id === item.id && now - fromWindows.at < 3000) item.source = "termium";
     const max = s.settings.clipboardMax;
     const pinned = rest.filter((c) => c.pinned);
     const unpinned = rest.filter((c) => !c.pinned);

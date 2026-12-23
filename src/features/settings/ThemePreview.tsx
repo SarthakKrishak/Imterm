@@ -16,13 +16,12 @@ export function ThemePreview({ theme }: { theme: TermiumTheme }) {
   );
 }
 
-export function ThemeCard({ theme, active, onPick, showBy }: { theme: TermiumTheme; active: boolean; onPick: () => void; showBy?: boolean }) {
+export function ThemeCard({ theme, active, onPick }: { theme: TermiumTheme; active: boolean; onPick: () => void }) {
   return (
     <button className={`theme-card ${active ? "active" : ""}`} onClick={onPick} aria-pressed={active}>
       <ThemePreview theme={theme} />
       <span className="tc-name">
         <span className="truncate">{theme.name}</span>
-        {showBy && theme.by && <span className="tc-by">{theme.by}</span>}
         {active && <Check size={13} className="tc-check" />}
       </span>
     </button>

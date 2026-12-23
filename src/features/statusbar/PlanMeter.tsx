@@ -53,7 +53,7 @@ function WindowRow({ w, provider, now }: { w: PlanWindow; provider: PlanProvider
       <div className="plan-bar"><span style={{ width: `${Math.min(100, w.usedPercent)}%`, background: tone(left, provider) }} /></div>
       <div className="plan-win-sub num">
         {pct(left)}% left
-        {w.resetsAt != null && w.resetsAt > now && <> · resets in {untilText(w.resetsAt - now)} ({clockText(w.resetsAt)})</>}
+        {w.resetsAt != null && w.resetsAt > now && <>, resets in {untilText(w.resetsAt - now)} ({clockText(w.resetsAt)})</>}
       </div>
     </div>
   );
@@ -73,7 +73,7 @@ function Details({ provider, u, loading, now }: { provider: PlanProvider; u?: Pl
       {u.error && <div className={`plan-note ${u.windows.length ? "warn" : "err"}`}>{u.error}</div>}
       {u.updatedAt > 0 && (
         <div className="plan-foot">
-          Updated {agoText(now - u.updatedAt)} · {u.source === "live" ? `from ${NAME[provider]}'s usage API` : "from Codex's session log"}
+          Updated {agoText(now - u.updatedAt)}, {u.source === "live" ? `from ${NAME[provider]}'s usage API` : "from Codex's session log"}
         </div>
       )}
     </>
@@ -113,6 +113,8 @@ export function PlanMeter() {
   const tip = w
     ? `${NAME[provider]}${u.plan ? ` ${u.plan}` : ""}: ${pct(100 - w.usedPercent)}% left of ${w.label.toLowerCase()}`
       + (w.resetsAt && w.resetsAt > Date.now() ? `, resets in ${untilText(w.resetsAt - Date.now())}` : "")
+      // Numbers that couldn't be refreshed say how old they are.
+      + (u.error && u.updatedAt ? `\nFrom ${agoText(Date.now() - u.updatedAt)}` : "")
     : u.error ?? `${NAME[provider]} plan usage`;
 
   const toggle = () => {

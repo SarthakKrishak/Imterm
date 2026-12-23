@@ -105,8 +105,27 @@ switch ($Method) {
     winget install --id $Package --exact --source winget
     if ($LASTEXITCODE -ne 0 -and -not (Find-Bin)) { Fail "winget couldn't install $Package (exit code $LASTEXITCODE)." }
   }
+  'uv' {
+    Step '1. uv, which installs Python tools'
+    Refresh-Path
+    $uv = Get-Command uv -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    $uvExe = if ($uv) { $uv.Source } else { Join-Path $env:USERPROFILE '.local\bin\uv.exe' }
+    if (Test-Path -LiteralPath $uvExe) {
+      Say '   uv found.' 'Green'
+    } else {
+      Say "   uv isn't installed. Installing it with Astral's official installer (astral.sh/uv/install.ps1)."
+      $code = Run-Isolated "irm 'https://astral.sh/uv/install.ps1' | iex"
+      if (-not (Test-Path -LiteralPath $uvExe)) { Fail "uv couldn't be installed (exit code $code). The lines above say why." }
+    }
+    Step "2. $Name"
+    # Python comes from uv too, in its own folder: nothing on this PC has to be set up for it.
+    & $uvExe tool install --python 3.14 $Package
+    if ($LASTEXITCODE -ne 0) { Fail "uv couldn't install $Package (exit code $LASTEXITCODE). The lines above say why." }
+  }
   'script' {
     Step "1. $Name"
+    # Goose's installer would otherwise start its setup questions in here.
+    $env:CONFIGURE = 'false'
     $code = Run-Isolated "irm '$Package' | iex"
     if ($code -ne 0 -and -not (Find-Bin)) { Fail "The official installer stopped with exit code $code. The lines above say why." }
   }

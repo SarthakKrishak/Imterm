@@ -1,13 +1,17 @@
 // How much of the user's Claude or ChatGPT (Codex) plan is left, for the status bar meter.
 // The backend (src-tauri/src/planusage.rs) asks the providers' own usage APIs, so the numbers
 // match the agents' /usage screens. It is asked about the agent the user is using: the focused
-// pane's, else the agent that was active last. It's checked every minute while that agent is
-// working (that's when the numbers move), every 5 minutes otherwise, and only while visible.
+// pane's, else the agent that was active last. The providers limit how often they can be asked, and
+// the agents' own usage screens count against the same limit, so it's asked when the numbers have
+// moved: every 3 minutes while that agent works and once when it finishes, else every 15 minutes
+// (use on another device), and only while visible.
 
 import { create } from "zustand";
 import { get as getApp, useStore as useApp } from "@/state/store";
 import { api } from "@/lib/api";
-import type { PlanProvider, PlanUsage, PlanWindow } from "@/types";
+import { every } from "@/lib/heartbeat";
+import { isSshPane } from "@/lib/ssh";
+import type { PaneInfo, PlanProvider, PlanUsage, PlanWindow } from "@/types";
 
 export const PLAN_PROVIDERS: PlanProvider[] = ["claude", "codex"];
 const isProvider = (id?: string): id is PlanProvider => id === "claude" || id === "codex";
@@ -47,15 +51,17 @@ function lastUsed(): PlanProvider | undefined {
 
 /** The agent the user is using: the focused pane's, else the most recently active one, else the last one shown. */
 export function useCurrentProvider(): { provider: PlanProvider; fromPane: boolean } {
+  // An agent on OpenRouter, on a local model or on another machine doesn't use this PC's plan.
+  const planOf = (p?: PaneInfo) => (p && isProvider(p.agentId) && !p.provider && !isSshPane(p) ? p.agentId : undefined);
   const fromPanes = useApp((s) => {
     const f = s.focusedPaneId ? s.panes[s.focusedPaneId] : undefined;
-    if (f && isProvider(f.agentId)) return f.agentId;
+    if (planOf(f)) return planOf(f);
     let best: PlanProvider | undefined;
     let at = -1;
     for (const id in s.panes) {
       const p = s.panes[id];
-      if (isProvider(p.agentId) && p.ptyId != null && p.stateSince > at) {
-        best = p.agentId;
+      if (planOf(p) && p.ptyId != null && p.stateSince > at) {
+        best = planOf(p);
         at = p.stateSince;
       }
     }
@@ -82,24 +88,33 @@ export function bindingWindow(u?: PlanUsage): PlanWindow | undefined {
   return best;
 }
 
+const WORKING_MS = 180_000;
+const IDLE_MS = 900_000;
+/** An agent finished a turn: ask, unless the numbers are this fresh. */
+const FINISHED_MS = 45_000;
+
 let started = false;
 /** Keeps the current provider's numbers fresh. `provider` is read through the getter each tick. */
 export function startPlanUsage(current: () => PlanProvider) {
   if (started) return;
   started = true;
+  let wasWorking = false;
   const tick = () => {
     if (document.visibilityState !== "visible") return;
     const p = current();
     const working = Object.values(getApp().panes).some((x) => x.agentId === p && x.state === "working");
     const age = Date.now() - (usePlan.getState().asked[p] ?? 0);
-    if (age >= (working ? 60_000 : 300_000)) void refreshPlan(p);
+    const due = working ? WORKING_MS : wasWorking ? FINISHED_MS : IDLE_MS;
+    // Finished within the last moments of a fresh answer: stays due until it's asked.
+    if (age >= due) { wasWorking = working; void refreshPlan(p); }
+    else if (working) wasWorking = true;
   };
   setTimeout(tick, 2500);
-  setInterval(tick, 15_000);
+  every(15_000, tick);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") return;
     const p = current();
-    if (Date.now() - (usePlan.getState().asked[p] ?? 0) > 60_000) void refreshPlan(p);
+    if (Date.now() - (usePlan.getState().asked[p] ?? 0) > WORKING_MS) void refreshPlan(p);
   });
 }
 

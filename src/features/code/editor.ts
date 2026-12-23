@@ -234,12 +234,13 @@ export interface Editor {
 
 // A restored draft must save through the current view, even when its
 // CodeMirror state was constructed by a previous mount.
-type EditorCallbacks = { onSave: () => void; onChange: () => void };
+type EditorCallbacks = { onSave: () => void; onChange: () => void; onCursor: () => void };
 const callbacks = new WeakMap<EditorView, EditorCallbacks>();
 
 export function createEditor(parent: HTMLElement, opts: EditorCallbacks): Editor {
   const listener = EditorView.updateListener.of((u) => {
     if (u.docChanged && !u.transactions.some((tr) => tr.annotation(Transaction.remote))) callbacks.get(u.view)?.onChange();
+    if (u.selectionSet || u.docChanged) callbacks.get(u.view)?.onCursor();
   });
   const base = (lang: Extension): Extension[] => [
     lineNumbers(), changeGutter, foldGutter(), highlightActiveLineGutter(), history(), drawSelection(), indentOnInput(), bracketMatching(),

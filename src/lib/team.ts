@@ -7,6 +7,8 @@
 
 import { create } from "zustand";
 import { api } from "@/lib/api";
+import { every } from "@/lib/heartbeat";
+import { isSshPane } from "@/lib/ssh";
 import { get } from "@/state/store";
 import type { PaneInfo, Team } from "@/types";
 
@@ -19,7 +21,8 @@ interface TeamState {
 
 export const useTeams = create<TeamState>()(() => ({ teams: {}, viewing: {} }));
 
-const EVERY_MS = 2000;
+const EVERY_MS = 2000; // while a Claude session is busy
+let soon: number | null = null;
 const lastLook = new Map<string, number>(); // paneId → stateSince at the last look
 const signature = new Map<string, string>();
 
@@ -47,6 +50,7 @@ function setTeam(paneId: string, team: Team | null) {
 
 let busy = false;
 async function look() {
+  if (soon != null) { clearTimeout(soon); soon = null; }
   if (busy || document.visibilityState !== "visible") return;
   const panes = Object.values(get().panes);
   const known = useTeams.getState().teams;
@@ -55,19 +59,21 @@ async function look() {
     if (!p || p.ptyId == null || p.agentId !== "claude") setTeam(id, null); // closed, ended, or Claude quit
   }
   for (const id of lastLook.keys()) if (!get().panes[id]) lastLook.delete(id);
-  const claude = panes.filter((p) => p.agentId === "claude" && p.ptyId != null && p.cwd);
+  const claude = panes.filter((p) => p.agentId === "claude" && p.ptyId != null && p.cwd && !isSshPane(p));
   if (!claude.length) return;
   // Two Claude panes in one folder: their logs can't be told apart, so neither shows a team
   // rather than the wrong one.
   const count = new Map<string, number>();
   for (const p of claude) count.set(folder(p), (count.get(folder(p)) ?? 0) + 1);
   busy = true;
+  let hotNow = false;
   try {
     for (const p of claude) {
       if ((count.get(folder(p)) ?? 0) > 1) { lastLook.delete(p.id); setTeam(p.id, null); continue; }
       const team = useTeams.getState().teams[p.id];
       const changed = lastLook.get(p.id) !== p.stateSince;
       const hot = p.state === "working" || p.state === "needs_you" || !!team?.agents.some((a) => a.active);
+      if (hot) hotNow = true;
       if (!hot && !changed) continue;
       try {
         const t = await api.agentTeam(p.cwd, p.createdAt);
@@ -81,6 +87,7 @@ async function look() {
     }
   } finally {
     busy = false;
+    if (hotNow) soon = window.setTimeout(() => void look(), EVERY_MS);
   }
 }
 
@@ -88,5 +95,5 @@ let started = false;
 export function startTeams() {
   if (started) return;
   started = true;
-  setInterval(() => void look(), EVERY_MS);
+  every(5000, () => void look());
 }

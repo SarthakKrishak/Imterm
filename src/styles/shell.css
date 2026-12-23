@@ -62,7 +62,7 @@
 
 .caption { display: flex; height: 100%; margin-left: 6px; }
 .caption-btn { width: 46px; height: 100%; display: inline-flex; align-items: center; justify-content: center; color: var(--fg-2); transition: background-color var(--dur-fast); }
-.caption-btn:hover { background: rgba(255, 255, 255, 0.07); color: var(--fg); }
+.caption-btn:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
 .caption-btn.close:hover { background: #c42b1c; color: #fff; }
 
 /* ── Icon rail ──────────────────────────────────────────────────────────── */
@@ -132,10 +132,10 @@
 .nav-row.active > svg { color: var(--fg); }
 .nav-row .nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 
-.sb-scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 0 6px 8px; scrollbar-width: thin; }
+.sb-scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 0 6px 8px; }
 .sb-scroll::-webkit-scrollbar { width: 8px; }
 .sb-scroll::-webkit-scrollbar-thumb { background-color: transparent; }
-.sb-scroll:hover::-webkit-scrollbar-thumb { background-color: rgba(255, 255, 255, 0.08); }
+.sb-scroll:hover::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--fg) 13%, transparent); }
 
 /* Section headers: small, sentence case; actions on hover */
 .sb-section { margin-top: 14px; }

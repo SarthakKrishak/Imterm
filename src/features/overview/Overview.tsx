@@ -1,12 +1,12 @@
 import { memo, useEffect, useMemo, useState } from "react";
-import { X } from "lucide-react";
+import { LayoutGrid, Plus, X } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { useStore, setUi, agentName } from "@/state/store";
 import * as A from "@/state/actions";
 import * as reg from "@/terminal/registry";
 import { cleanTitle, elapsed } from "@/lib/util";
 import { AgentGlyph } from "@/ui/icons";
-import { IconButton, Kbd, Segmented, Status, STATE_LABEL } from "@/ui/primitives";
+import { Button, EmptyState, IconButton, Segmented, Status, STATE_LABEL } from "@/ui/primitives";
 
 /** Overview: every agent across every space as a live card. One glance, then jump. */
 export function Overview() {
@@ -25,7 +25,7 @@ function OverviewInner() {
   const [tick, setTick] = useState(0);
   const [sel, setSel] = useState(0);
   useEffect(() => {
-    const t = setInterval(() => setTick((x) => x + 1), 700);
+    const t = setInterval(() => { if (!document.hidden) setTick((x) => x + 1); }, 700);
     return () => clearInterval(t);
   }, []);
   const list = useMemo(
@@ -56,18 +56,21 @@ function OverviewInner() {
       <div className="ov-head">
         <div className="ov-title">Overview</div>
         <div className="ov-stats">
-          {agents.length} agent{agents.length === 1 ? "" : "s"}{counts.working ? ` · ${counts.working} working` : ""}{counts.needs ? ` · ${counts.needs} need input` : ""}
+          {agents.length > 0 && <>{agents.length} agent{agents.length === 1 ? "" : "s"}{counts.working ? `, ${counts.working} working` : ""}{counts.needs ? `, ${counts.needs} need${counts.needs === 1 ? "s" : ""} input` : ""}</>}
         </div>
         <span className="ov-fill" />
-        <Segmented<Filter> value={filter} onChange={setFilter} options={[{ value: "all", label: "All", count: agents.length }, { value: "attention", label: "Needs attention" }, { value: "working", label: "Working", count: counts.working }]} />
-        <span className="ov-hint"><Kbd keys="Enter" /> open</span>
+        {agents.length > 0 && <Segmented<Filter> value={filter} onChange={setFilter} options={[{ value: "all", label: "All", count: agents.length }, { value: "attention", label: "Needs attention" }, { value: "working", label: "Working", count: counts.working }]} />}
         <IconButton size="sm" tip="Close|Esc" onClick={() => setUi({ overview: false })}><X size={16} /></IconButton>
       </div>
       {list.length === 0 ? (
-        <div className="empty-state" style={{ padding: "40px 22px" }}>
-          <div className="es-title">{agents.length ? "Nothing matches this filter" : "No agents running"}</div>
-          <div className="es-desc">Every agent you start, in any space, shows up here with a live view of its screen.</div>
-        </div>
+        <EmptyState
+          page icon={<LayoutGrid size={18} />} title={agents.length ? "Nothing here right now" : "No agents running"}
+          actions={agents.length
+            ? <Button onClick={() => setFilter("all")}>Show all agents</Button>
+            : <Button icon={<Plus size={14} />} onClick={() => setUi({ overview: false, launcher: { x: 0, y: 0 } })}>Start an agent</Button>}
+        >
+          {agents.length ? "No agent matches this filter." : "Agents you start in any space appear here, each with a live view of its screen."}
+        </EmptyState>
       ) : (
         <div className="ov-grid">
           {list.map((p, i) => (

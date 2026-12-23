@@ -51,7 +51,7 @@ fn read_index() -> Vec<Account> {
     fs::read_to_string(index_path()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
 }
 
-fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     if let Some(p) = path.parent() {
         fs::create_dir_all(p).map_err(|e| e.to_string())?;
     }
@@ -124,28 +124,33 @@ struct Identity {
     plan: Option<String>,
 }
 
+/// `block` is the account block Claude Code keeps in ~/.claude.json. Not every version writes the
+/// account's id beside its tokens; the block has it too.
+fn claude_identity(o: &serde_json::Value, block: &serde_json::Value) -> Option<Identity> {
+    o["accessToken"].as_str().filter(|t| !t.is_empty())?;
+    let id = o["accountUuid"].as_str()
+        .or_else(|| o["organizationUuid"].as_str())
+        .or_else(|| block["accountUuid"].as_str())?;
+    let email = [&block["accountUuid"], &block["organizationUuid"]]
+        .iter()
+        .any(|v| v.as_str() == Some(id))
+        .then(|| block["emailAddress"].as_str().map(String::from))
+        .flatten();
+    let plan = o["subscriptionType"].as_str().map(|s| {
+        let tier = o["rateLimitTier"].as_str().unwrap_or_default();
+        match s {
+            "max" if tier.contains("20x") => "Max 20x".to_string(),
+            "max" if tier.contains("5x") => "Max 5x".to_string(),
+            _ => cap(s),
+        }
+    });
+    Some(Identity { id: safe_id(id), email, plan })
+}
+
 /// Who a credential file belongs to. The id is stable across token refreshes.
 fn identity(provider: &str, creds: &serde_json::Value) -> Option<Identity> {
     match provider {
-        "claude" => {
-            let o = &creds["claudeAiOauth"];
-            o["accessToken"].as_str().filter(|t| !t.is_empty())?;
-            let id = o["accountUuid"].as_str().or_else(|| o["organizationUuid"].as_str())?.to_string();
-            let email = claude_state_path()
-                .and_then(|p| fs::read_to_string(p).ok())
-                .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
-                .filter(|st| st["oauthAccount"]["accountUuid"].as_str() == Some(id.as_str()))
-                .and_then(|st| st["oauthAccount"]["emailAddress"].as_str().map(String::from));
-            let plan = o["subscriptionType"].as_str().map(|s| {
-                let tier = o["rateLimitTier"].as_str().unwrap_or_default();
-                match s {
-                    "max" if tier.contains("20x") => "Max 20x".to_string(),
-                    "max" if tier.contains("5x") => "Max 5x".to_string(),
-                    _ => cap(s),
-                }
-            });
-            Some(Identity { id: safe_id(&id), email, plan })
-        }
+        "claude" => claude_identity(&creds["claudeAiOauth"], &claude_account_block().unwrap_or_default()),
         "codex" => {
             let t = &creds["tokens"];
             t["access_token"].as_str().filter(|x| !x.is_empty())?;
@@ -160,6 +165,15 @@ fn identity(provider: &str, creds: &serde_json::Value) -> Option<Identity> {
         }
         _ => None,
     }
+}
+
+/// Which account an agent is signed in to, as a one-way hash: enough to tell two accounts apart.
+pub fn fingerprint(provider: &str) -> Option<String> {
+    use std::hash::{Hash, Hasher};
+    let (creds, _) = read_creds(provider)?;
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    identity(provider, &creds)?.id.hash(&mut h);
+    Some(format!("{:016x}", h.finish()))
 }
 
 fn cap(s: &str) -> String {
@@ -368,6 +382,16 @@ mod tests {
         let c2: serde_json::Value = serde_json::from_str(r#"{"claudeAiOauth":{"accessToken":"b","refreshToken":"s","accountUuid":"u-1","subscriptionType":"max"}}"#).unwrap();
         assert_eq!(identity("claude", &c2).unwrap().id, i.id);
         assert!(identity("claude", &serde_json::json!({})).is_none());
+
+        // Tokens without an account id: the block in ~/.claude.json says whose they are.
+        let tokens = serde_json::json!({"accessToken": "a", "subscriptionType": "pro"});
+        let block = serde_json::json!({"accountUuid": "u-1", "organizationUuid": "o-1", "emailAddress": "me@x.y"});
+        let i3 = claude_identity(&tokens, &block).unwrap();
+        assert_eq!((i3.id.as_str(), i3.email.as_deref(), i3.plan.as_deref()), (i.id.as_str(), Some("me@x.y"), Some("Pro")));
+        assert!(claude_identity(&tokens, &serde_json::Value::Null).is_none());
+        // Someone else's block never names this account.
+        let other = serde_json::json!({"accessToken": "a", "accountUuid": "u-2"});
+        assert_eq!(claude_identity(&other, &block).unwrap().email, None);
 
         use base64::Engine;
         let claims = serde_json::json!({"sub": "user-9", "email": "a@b.c", "https://api.openai.com/auth": {"chatgpt_plan_type": "plus"}});

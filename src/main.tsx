@@ -8,19 +8,21 @@ import { focus as focusPane } from "@/terminal/registry";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "@/styles/index.css";
-import { primeAudio } from "@/lib/sound";
 
 createRoot(document.getElementById("root")!).render(<App />);
 // Tell the startup watchdog (lib.rs) the page is alive.
 invoke("page_ready").catch(() => {});
 
 // Agents are watched while Termium is minimized: keep the page from being frozen
-// (a held Web Lock opts out of Chromium freezing) and have the chime ready to play.
+// (a held Web Lock opts out of Chromium freezing).
 navigator.locks?.request("termium-keepalive", () => new Promise<never>(() => {})).catch(() => {});
-primeAudio();
 
 // Show the window only after the first paint → no white flash on startup.
-const show = () =>
+// Once: a second call would pull the window, and the keyboard, back from wherever you went.
+let shown = false;
+const show = () => {
+  if (shown) return;
+  shown = true;
   getCurrentWindow()
     .show()
     .then(() => getCurrentWindow().setFocus())
@@ -29,6 +31,7 @@ const show = () =>
       const id = useStore.getState().focusedPaneId;
       if (id) setTimeout(() => focusPane(id), 50);
     });
+};
 // Terminal cell metrics are measured when xterm opens, so the bundled fonts must be
 // ready first (otherwise the grid is sized for a fallback font).
 const fontsReady = Promise.race([
@@ -40,8 +43,7 @@ const fontsReady = Promise.race([
   new Promise((r) => setTimeout(r, 1500)),
 ]).catch(() => {});
 
-fontsReady
-  .then(() => boot())
+boot(fontsReady)
   .catch((e) => console.error("boot failed", e))
   .finally(() => requestAnimationFrame(() => requestAnimationFrame(show)));
 // Safety net: never leave the window hidden.

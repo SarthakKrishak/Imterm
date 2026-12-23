@@ -30,8 +30,63 @@ fn new_key() -> Result<String, String> {
     Ok(format!("termium-pick:{}:", k.iter().map(|b| format!("{b:02x}")).collect::<String>()))
 }
 
-pub fn open(app: &AppHandle, url: &str) -> Result<(), String> {
+/// Something accepts connections at this address. Only asked about this PC (where a dev server
+/// runs); other addresses count as up, and the page itself says if they aren't.
+fn is_up(u: &tauri::Url) -> bool {
+    use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
+    let host = u.host_str().unwrap_or_default().trim_matches(['[', ']']);
+    let local = host == "localhost" || host.ends_with(".localhost") || host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback());
+    if !local {
+        return true;
+    }
+    let port = u.port_or_known_default().unwrap_or(80);
+    // Dev servers listen on 127.0.0.1, on ::1 or on both.
+    let name = if host.ends_with(".localhost") { "localhost" } else { host };
+    let mut addrs: Vec<SocketAddr> = (name, port).to_socket_addrs().map(|a| a.collect()).unwrap_or_default();
+    if name == "localhost" {
+        for a in [SocketAddr::from(([127, 0, 0, 1], port)), SocketAddr::from(([0u16, 0, 0, 0, 0, 0, 0, 1], port))] {
+            if !addrs.contains(&a) {
+                addrs.push(a);
+            }
+        }
+    }
+    // At the same time: a closed port on Windows takes about two seconds to say so.
+    let (tx, rx) = std::sync::mpsc::channel();
+    let n = addrs.len();
+    for a in addrs {
+        let tx = tx.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(TcpStream::connect_timeout(&a, std::time::Duration::from_millis(1200)).is_ok());
+        });
+    }
+    drop(tx);
+    rx.into_iter().take(n).any(|ok| ok)
+}
+
+/// Which of these addresses have something running, for the list of addresses to pick from.
+pub fn probe(urls: &[String]) -> Vec<bool> {
+    let checks: Vec<_> = urls
+        .iter()
+        .take(12)
+        .map(|u| {
+            let u = checked_url(u);
+            std::thread::spawn(move || u.is_ok_and(|u| is_up(&u)))
+        })
+        .collect();
+    checks.into_iter().map(|t| t.join().unwrap_or(false)).collect()
+}
+
+/// The address as it's opened, or why it can't be.
+pub fn check(url: &str) -> Result<tauri::Url, String> {
     let u = checked_url(url)?;
+    if !is_up(&u) {
+        let port = u.port_or_known_default().unwrap_or(80);
+        return Err(format!("Nothing is running at {}:{port}. Start your dev server, then try again.", u.host_str().unwrap_or_default()));
+    }
+    Ok(u)
+}
+
+pub fn open(app: &AppHandle, u: tauri::Url) -> Result<(), String> {
     if let Some(w) = app.get_webview_window(LABEL) {
         w.navigate(u).map_err(|e| e.to_string())?;
         let _ = w.unminimize();
@@ -79,6 +134,19 @@ mod tests {
         assert!(checked_url("javascript:alert(1)").is_err());
         assert!(checked_url("tauri://localhost").is_err());
         assert!(checked_url("localhost:3000").is_err());
+    }
+
+    #[test]
+    fn says_when_nothing_is_running() {
+        let l = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = l.local_addr().unwrap().port();
+        let up = format!("http://localhost:{port}/x");
+        assert!(check(&up).is_ok());
+        assert!(check(&format!("http://app.localhost:{port}")).is_ok());
+        assert_eq!(probe(&[up.clone(), "nope".into(), "https://example.com".into()]), [true, false, true]);
+        drop(l);
+        let e = check(&up).unwrap_err();
+        assert!(e.contains(&format!("localhost:{port}")), "{e}");
     }
 
     #[test]

@@ -44,7 +44,8 @@ async function test() {
   const root = createRoot(document.querySelector("#root"));
   root.render(<RemoteSettings />);
   await sleep(100);
-  check(document.body.innerText.includes("Dropping soon") && document.body.innerText.includes("Working on it"), "Remote status");
+  check(document.body.innerText.includes("Control Termium from your phone") && document.body.innerText.includes("Coming soon"), "Remote status");
+  check(document.body.innerText.includes("SSH hosts") && document.body.innerText.includes("Add host"), "SSH hosts");
   check(!calls.some((name) => name.startsWith("remote_")), "Unexpected remote call");
   set({ activeSpaceId: "a", spaces: ["a", "b"].map((id) => ({ id, path: id, name: id, color: 0 })) });
   root.render(<CodeView />);

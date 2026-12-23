@@ -1,33 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import {
-  Bot, Code2, Cpu, ExternalLink, Gauge, LayoutPanelLeft, Palette, Pin, ShieldCheck, Sparkles, Tag, Wrench, X, type LucideIcon,
-} from "lucide-react";
+import { ExternalLink, X } from "lucide-react";
 import { useStore, setUi } from "@/state/store";
 import * as A from "@/state/actions";
 import { api } from "@/lib/api";
 import { unseenReleases } from "@/lib/updates";
-import type { Release } from "@/lib/releases";
+import { RELEASES, type Release, type ReleaseItem } from "@/lib/releases";
 import { Button, IconButton } from "@/ui/primitives";
 
 const RELEASE_NOTES_URL = "https://termium.imaginum.in/releases/";
 
-/** An icon for a release item, picked from words in its title. */
-const ICONS: [RegExp, LucideIcon][] = [
-  [/\bfix/i, Wrench],
-  [/\b(faster|lighter|memory|cpu|speed|perf)/i, Gauge],
-  [/\b(look|design|theme|colou?r)/i, Palette],
-  [/\bmodels?\b/i, Cpu],
-  [/\b(code|editor|diff)\b/i, Code2],
-  [/\bagents?\b/i, Bot],
-  [/\bpin/i, Pin],
-  [/\b(fold|sidebar|panel)/i, LayoutPanelLeft],
-  [/\b(secret|checkpoint|safe|secur)/i, ShieldCheck],
-  [/\b(name|renamed|now)\b/i, Tag],
-];
-const iconFor = (title: string) => ICONS.find(([re]) => re.test(title))?.[1] ?? Sparkles;
+/** Fixes are written as "Fix: …" in releases.ts; they get their own list, under what's new. */
+const isFix = (i: ReleaseItem) => /^fix:\s*/i.test(i.title);
+const fixTitle = (t: string) => { const s = t.replace(/^fix:\s*/i, ""); return s.charAt(0).toUpperCase() + s.slice(1); };
 
-/** What's new: once, on the first launch after an update. */
+/** What's new: once, on the first launch after an update, and any time from Settings. */
 export function WhatsNew() {
   const open = useStore((s) => s.ui.whatsNew);
   if (!open) return null;
@@ -36,66 +23,61 @@ export function WhatsNew() {
 
 function WhatsNewInner() {
   const [version, setVersion] = useState<string | null>(null);
-  const [releases, setReleases] = useState<Release[]>([]);
+  const [unseen, setUnseen] = useState<Release[]>([]);
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    api.appInfo().then((i) => { setVersion(i.version); setReleases(unseenReleases(i.version)); }).catch(() => {});
+    api.appInfo().then((i) => { setVersion(i.version); setUnseen(unseenReleases(i.version)); }).catch(() => {});
   }, []);
+  useEffect(() => { if (version) ref.current?.focus(); }, [version]);
+  // Opened from Settings with nothing unread: every version, newest first.
+  const releases = useMemo(() => (unseen.length ? unseen : RELEASES), [unseen]);
   const close = () => {
     if (version) A.updateSettings({ lastSeenVersion: version });
     setUi({ whatsNew: false });
   };
   if (!version) return null;
-  const many = releases.length > 1;
-  const sub = many
-    ? `${releases.length} updates since you last opened Termium.`
-    : releases[0]
-      ? `Released ${releases[0].date}. Here's what changed.`
-      : "Bug fixes and improvements.";
   return (
     <>
-      <div className="scrim dim" onMouseDown={close} />
-      <div className="dialog whatsnew anim-pop" role="dialog" aria-modal aria-labelledby="wn-title" onKeyDown={(e) => e.key === "Escape" && close()}>
-        <header className="wn-hero">
-          <div className="wn-hero-art" aria-hidden="true" />
-          <IconButton size="sm" tip="Close" className="wn-close" onClick={close}><X size={15} /></IconButton>
-          <span className="wn-badge"><Sparkles size={12} /> Updated to v{version}</span>
-          <h2 id="wn-title" className="wn-title">What's new in Termium</h2>
-          <p className="wn-sub">{sub}</p>
-        </header>
-        {releases.length > 0 && (
-          <div className="wn-list">
-            {releases.map((r) => (
-              <section key={r.version} className="wn-release">
-                {many && (
-                  <div className="wn-ver">
-                    <span className="wn-ver-tag">v{r.version}</span>
-                    <span className="wn-ver-date">{r.date}</span>
-                    <span className="wn-ver-rule" />
-                  </div>
-                )}
-                <ul>
-                  {r.items.map((it) => {
-                    const Icon = iconFor(it.title);
-                    return (
-                      <li key={it.title} className="wn-item">
-                        <span className="wn-item-icon" aria-hidden="true"><Icon size={15} /></span>
-                        <div className="wn-item-body">
-                          <div className="wn-item-title">{it.title}</div>
-                          <p className="wn-item-text">{it.text}</p>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            ))}
+      <div className="scrim dim stacked" onMouseDown={close} />
+      <div ref={ref} tabIndex={-1} className="dialog whatsnew anim-fade" role="dialog" aria-modal aria-labelledby="wn-title" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}>
+        <header className="wn-head">
+          <div>
+            <h2 id="wn-title">What's new</h2>
+            <p>{unseen.length ? `Termium is now version ${version}.` : `You're on version ${version}, the latest one listed here.`}</p>
           </div>
-        )}
+          <IconButton size="sm" tip="Close|Esc" onClick={close}><X size={16} /></IconButton>
+        </header>
+        <div className="wn-list">
+          {releases.map((r) => {
+            const news = r.items.filter((i) => !isFix(i));
+            const fixes = r.items.filter(isFix);
+            return (
+              <section key={r.version} className="wn-release">
+                <div className="wn-when">
+                  <span className="wn-ver">{r.version}</span>
+                  <span className="wn-date">{r.date}</span>
+                </div>
+                <div className="wn-items">
+                  {news.map((it) => (
+                    <article key={it.title} className="wn-item">
+                      <h3>{it.title}</h3>
+                      <p>{it.text}</p>
+                    </article>
+                  ))}
+                  {fixes.length > 0 && (
+                    <div className="wn-fixes">
+                      <h4>Fixed</h4>
+                      <ul>{fixes.map((it) => <li key={it.title}><b>{fixTitle(it.title)}.</b> {it.text}</li>)}</ul>
+                    </div>
+                  )}
+                </div>
+              </section>
+            );
+          })}
+        </div>
         <footer className="wn-foot">
-          <button className="wn-notes" onClick={() => void openUrl(RELEASE_NOTES_URL)}>
-            All release notes <ExternalLink size={12} />
-          </button>
-          <Button variant="primary" autoFocus onClick={close}>Got it</Button>
+          <Button variant="ghost" onClick={() => void openUrl(RELEASE_NOTES_URL)}>All release notes <ExternalLink size={13} /></Button>
+          <Button variant="primary" onClick={close}>Continue</Button>
         </footer>
       </div>
     </>

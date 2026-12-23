@@ -110,7 +110,9 @@ export function applyChrome(theme: TermiumTheme) {
   const root = document.documentElement.style;
   const bg = theme.light ? "#0e1014" : (theme.term.background as string);
   const set = (k: string, v: string) => root.setProperty(k, v);
+  document.documentElement.dataset.term = theme.light ? "light" : "dark"; // primitives.css: dark text on a light terminal
   set("--term-bg", theme.term.background as string);
+  set("--page", bg);
   // Window chrome (title bar, rail, sidebar) sits darker than the terminal; cards and menus a
   // touch lighter.
   set("--bg-chrome", mix(bg, "#000000", 0.4));

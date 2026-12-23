@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, FolderPlus, GitBranch, GitCompareArrows } from "lucide-react";
+import { ChevronDown, Download, FolderPlus, GitBranch, GitCompareArrows, Plus } from "lucide-react";
 import { useStore, setUi, activeSpace } from "@/state/store";
 import * as A from "@/state/actions";
 import { api } from "@/lib/api";
+import { agentInfo, POPULAR_AGENTS } from "@/lib/agents";
 import { LocalModelChip } from "@/features/models/LocalModels";
 import type { Provider } from "@/types";
 import { AgentGlyph, ShellGlyph } from "@/ui/icons";
@@ -27,7 +28,6 @@ function LauncherInner({ x, y }: { x: number; y: number }) {
   const localModel = useStore((s) => s.settings.ollamaModel);
   const [worktree, setWorktree] = useState(false);
   const [sel, setSel] = useState(0);
-  const [showMore, setShowMore] = useState(false);
   const [provider, setProvider] = useState<Provider>(defaultProvider);
   const [orReady, setOrReady] = useState<boolean | null>(null);
   useEffect(() => { api.openrouterStatus().then((st) => setOrReady(st.configured)).catch(() => setOrReady(false)); }, []);
@@ -39,7 +39,8 @@ function LauncherInner({ x, y }: { x: number; y: number }) {
   const items = useMemo<Item[]>(() => {
     const installed = agents.filter((a) => a.installed);
     const missing = agents.filter((a) => !a.installed);
-    const shown = showMore || !installed.length ? [...installed, ...missing] : installed;
+    // Nothing installed yet: the best known ones, ready to install. The rest are in Settings.
+    const shown = installed.length ? installed : missing.filter((a) => POPULAR_AGENTS.includes(a.id));
     const list: Item[] = shown.map((a) => ({
       key: `a:${a.id}`,
       section: "Agents",
@@ -54,21 +55,30 @@ function LauncherInner({ x, y }: { x: number; y: number }) {
           <AgentGlyph id={a.id} size={18} />
           <span className="mi-main">
             <span className="mi-title">{a.name}</span>
-            <span className="mi-sub">{!a.installed ? "Not installed · click to install" : blocked(a.id) ? (onLocal ? "Can't run on local models" : "Not available on OpenRouter") : provider !== "account" ? `on ${model || (onLocal ? "a local model" : "OpenRouter")}` : a.command}</span>
+            <span className="mi-sub">{!a.installed ? "Click to install" : blocked(a.id) ? (onLocal ? "Can't run on local models" : "Not available on OpenRouter") : provider !== "account" ? `on ${model || (onLocal ? "a local model" : "OpenRouter")}` : agentInfo(a.id)?.by ?? a.command}</span>
           </span>
         </>
       ),
     }));
-    if (missing.length && !showMore && installed.length) {
+    if (missing.length > shown.filter((a) => !a.installed).length) {
       list.push({
-        key: "more", section: "Agents", run: () => setShowMore(true),
-        render: () => (<><ChevronDown size={16} /><span className="mi-main"><span className="mi-title muted">{missing.length} more you can install</span></span></>),
+        key: "more", section: "Agents", run: () => setUi({ launcher: null, settings: true, settingsSection: "agents" }),
+        render: () => (<><Download size={16} /><span className="mi-main"><span className="mi-title muted">Install another agent…</span></span></>),
       });
     }
-    shells.forEach((sh, i) => list.push({
+    shells.filter((sh) => sh.kind !== "ssh").forEach((sh, i) => list.push({
       key: `s:${sh.id}`, section: "Shells", run: () => A.openPane({ profileId: sh.id, where: "tab" }),
       render: () => (<><ShellGlyph kind={sh.kind} name={sh.name} size={18} /><span className="mi-main"><span className="mi-title">{sh.name}</span></span>{i === 0 && <span className="mi-trail"><Kbd keys="Ctrl+Shift+T" /></span>}</>),
     }));
+    const hosts = shells.filter((sh) => sh.kind === "ssh");
+    hosts.forEach((h) => list.push({
+      key: `s:${h.id}`, section: "SSH", run: () => A.openPane({ profileId: h.id, where: "tab" }),
+      render: () => (<><ShellGlyph kind="ssh" size={18} /><span className="mi-main"><span className="mi-title">{h.name}</span>{h.program !== h.name && <span className="mi-sub">{h.program}</span>}</span></>),
+    }));
+    list.push({
+      key: "ssh-add", section: "SSH", run: () => setUi({ launcher: null, settings: true, settingsSection: "remote" }),
+      render: () => (<><Plus size={17} /><span className="mi-main"><span className="mi-title muted">Add an SSH host…</span></span></>),
+    });
     if (isRepo && installed.length >= 2) {
       list.push({
         key: "compare", section: "", run: () => setUi({ launcher: null, compareStart: useStore.getState().activeSpaceId }),
@@ -81,7 +91,7 @@ function LauncherInner({ x, y }: { x: number; y: number }) {
     });
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agents, shells, showMore, worktree, isRepo, provider, model]);
+  }, [agents, shells, worktree, isRepo, provider, model]);
 
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => ref.current?.focus(), []);

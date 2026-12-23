@@ -31,6 +31,7 @@ function ChangesInner() {
   // Secret guard: rescanned only when the set of changes moves, not on every poll.
   const [secrets, setSecrets] = useState<{ file: string; line: number; preview: string }[]>([]);
   const [diff, setDiff] = useState("");
+  const shown = useRef<string | null>(null);
   const [spinning, setSpinning] = useState(false);
   const tab = useStore((s) => s.ui.changesTab);
   const setTab = (changesTab: typeof tab) => setUi({ changesTab });
@@ -38,12 +39,14 @@ function ChangesInner() {
   const agentPanes = useStore(useShallow((s) => Object.values(s.panes).filter((p) => p.agentId && p.spaceId === s.activeSpaceId)));
 
   const last = useRef("");
-  const inFlight = useRef(false);
+  const inFlight = useRef<string | null>(null); // the folder being read
   const load = useCallback(async () => {
-    if (!space || inFlight.current) return;
-    inFlight.current = true;
+    if (!space || inFlight.current === space.path) return;
+    const path = inFlight.current = space.path;
+    const stale = () => inFlight.current !== path; // another space was opened meanwhile
     try {
-      const f = await api.gitChanges(space.path);
+      const f = await api.gitChanges(path);
+      if (stale()) return;
       // Only a real change re-renders the list (and re-runs the open diff).
       const sig = JSON.stringify(f);
       if (sig !== last.current) {
@@ -52,16 +55,18 @@ function ChangesInner() {
       }
       setError(null);
     } catch (e) {
+      if (stale()) return;
       last.current = "";
       setError(String(e));
       setFiles([]);
     } finally {
-      inFlight.current = false;
+      if (!stale()) inFlight.current = null;
     }
   }, [space?.path]);
 
   useEffect(() => {
     setSel(null);
+    setFiles(null);
     last.current = "";
     load();
     // Polls only while Termium is in front; coming back refreshes on the next tick.
@@ -80,7 +85,11 @@ function ChangesInner() {
     if (!sel || !space) return setDiff("");
     const f = files?.find((x) => x.path === sel);
     if (!f) return;
-    api.gitDiff(space.path, sel, f.status === "??").then(setDiff).catch((e) => setDiff(String(e)));
+    let alive = true;
+    // Not the previous file's diff under this file's name while this one is read.
+    if (shown.current !== sel) { shown.current = sel; setDiff(""); }
+    api.gitDiff(space.path, sel, f.status === "??").then((d) => alive && setDiff(d)).catch((e) => alive && setDiff(String(e)));
+    return () => { alive = false; };
   }, [sel, files, space?.path]);
 
   const refresh = async () => {

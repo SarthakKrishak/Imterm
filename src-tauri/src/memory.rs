@@ -9,12 +9,16 @@
 //!   (`MemoryUsageTargetLevel = Low`), which trims caches and working sets. Coming back to the
 //!   window sets it to normal again at once.
 //!
+//! - **Covered:** completely behind other windows (a full-screen browser, say), the page stops
+//!   drawing terminals (`setCovered` in registry.ts) and output arrives in fewer, larger pieces.
+//!   The webview itself stays visible, holding its last frame, so coming back never flashes.
+//!
 //! Timers keep running (background throttling is off, see lib.rs), so agent detection, the
 //! attention chime and notifications work as before.
 
-use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::time::Duration;
-use tauri::{WebviewWindow, WindowEvent};
+use tauri::{Emitter, WebviewWindow, WindowEvent};
 use webview2_com::Microsoft::Web::WebView2::Win32::{
     ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
 };
@@ -34,6 +38,51 @@ const TRIM_AFTER: Duration = Duration::from_secs(60);
 static MODE: AtomicU8 = AtomicU8::new(NORMAL);
 /// Bumped on every focus change, so a pending trim knows it's stale.
 static FOCUS_GEN: AtomicU64 = AtomicU64::new(0);
+
+static COVERED: AtomicBool = AtomicBool::new(false);
+
+/// How often to look while Termium is behind another app: rarely to notice that it's covered,
+/// often to notice that it no longer is (the screen catches up within this).
+const LOOK_VISIBLE: Duration = Duration::from_millis(1000);
+const LOOK_COVERED: Duration = Duration::from_millis(250);
+/// Looks in a row that must find it covered, so switching windows quickly changes nothing.
+const COVERED_AFTER: u32 = 3;
+
+/// Minimised or covered: nothing Termium draws can be seen.
+pub fn hidden() -> bool {
+    MODE.load(Ordering::Relaxed) == HIDDEN || COVERED.load(Ordering::Relaxed)
+}
+
+fn set_covered(window: &WebviewWindow, on: bool) {
+    if COVERED.swap(on, Ordering::Relaxed) != on {
+        let _ = window.emit("window-covered", on);
+    }
+}
+
+/// While another app is in front (until the focus changes, or Termium is minimised), follow
+/// whether any of Termium can be seen.
+fn watch_cover(window: &WebviewWindow, hwnd: isize) {
+    let w = window.clone();
+    let gen = FOCUS_GEN.load(Ordering::Relaxed);
+    tauri::async_runtime::spawn(async move {
+        let mut looks = 0;
+        loop {
+            tokio::time::sleep(if looks >= COVERED_AFTER { LOOK_COVERED } else { LOOK_VISIBLE }).await;
+            if FOCUS_GEN.load(Ordering::Relaxed) != gen {
+                return;
+            }
+            if minimised(hwnd) {
+                return set_covered(&w, false);
+            }
+            looks = if cover::covered(hwnd) { looks + 1 } else { 0 };
+            set_covered(&w, looks >= COVERED_AFTER);
+            // Focused while this was looking: what it found is out of date.
+            if FOCUS_GEN.load(Ordering::Relaxed) != gen {
+                return set_covered(&w, false);
+            }
+        }
+    });
+}
 
 fn apply(window: &WebviewWindow, hwnd: isize, mode: u8) {
     let prev = MODE.swap(mode, Ordering::Relaxed);
@@ -92,19 +141,22 @@ pub fn watch(window: &WebviewWindow) {
                 apply(&w, hwnd, HIDDEN);
             } else if MODE.load(Ordering::Relaxed) == HIDDEN {
                 apply(&w, hwnd, NORMAL);
+                watch_cover(&w, hwnd); // it can come back behind other windows
             }
         }
         WindowEvent::Focused(true) => {
             FOCUS_GEN.fetch_add(1, Ordering::Relaxed);
+            set_covered(&w, false);
             if !minimised(hwnd) {
                 apply(&w, hwnd, NORMAL);
             }
         }
         WindowEvent::Focused(false) => {
             let gen = FOCUS_GEN.fetch_add(1, Ordering::Relaxed) + 1;
+            watch_cover(&w, hwnd);
             let w = w.clone();
-            std::thread::spawn(move || {
-                std::thread::sleep(TRIM_AFTER);
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(TRIM_AFTER).await;
                 if FOCUS_GEN.load(Ordering::Relaxed) == gen && MODE.load(Ordering::Relaxed) == NORMAL && !minimised(hwnd) {
                     apply(&w, hwnd, TRIMMED);
                 }
@@ -123,5 +175,127 @@ pub fn dark_border(window: &WebviewWindow) {
     // SAFETY: a 4-byte attribute on our own window; older Windows ignores the call.
     unsafe {
         DwmSetWindowAttribute(hwnd.0 as _, DWMWA_BORDER_COLOR as u32, &colour as *const u32 as _, 4);
+    }
+}
+
+/// Is a window completely behind others? The way Chromium decides it for its own windows: take
+/// away from its rectangle every opaque window above it, and see whether anything is left. A
+/// window that might be see-through never counts as covering.
+mod cover {
+    use windows_sys::Win32::Foundation::{HWND, RECT};
+    use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowRect, IsIconic, IsWindowVisible, GWL_EXSTYLE, GWL_STYLE,
+        GW_HWNDPREV, WS_CAPTION, WS_EX_LAYERED, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TRANSPARENT,
+    };
+
+    /// Left, top, right, bottom.
+    pub(super) type Rect = [i32; 4];
+
+    /// What's left of `parts` outside `cut`.
+    pub(super) fn subtract(parts: &[Rect], cut: Rect) -> Vec<Rect> {
+        let mut out = Vec::with_capacity(parts.len() + 4);
+        for &[l, t, r, b] in parts {
+            let (cl, ct, cr, cb) = (cut[0].max(l), cut[1].max(t), cut[2].min(r), cut[3].min(b));
+            if cl >= cr || ct >= cb {
+                out.push([l, t, r, b]);
+                continue;
+            }
+            for p in [[l, t, r, ct], [l, cb, r, b], [l, ct, cl, cb], [cr, ct, r, cb]] {
+                if p[0] < p[2] && p[1] < p[3] {
+                    out.push(p);
+                }
+            }
+        }
+        out
+    }
+
+    fn cloaked(h: HWND) -> bool {
+        let mut v = 0u32;
+        // SAFETY: a 4-byte attribute read into a u32.
+        unsafe { DwmGetWindowAttribute(h, DWMWA_CLOAKED as u32, &mut v as *mut u32 as _, 4) == 0 && v != 0 }
+    }
+
+    /// The window as drawn, without Windows' invisible resize borders.
+    fn bounds(h: HWND) -> Option<Rect> {
+        let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+        // SAFETY: both calls fill the RECT they are given.
+        let ok = unsafe {
+            DwmGetWindowAttribute(h, DWMWA_EXTENDED_FRAME_BOUNDS as u32, &mut r as *mut RECT as _, std::mem::size_of::<RECT>() as u32) == 0
+                || GetWindowRect(h, &mut r) != 0
+        };
+        (ok && r.left < r.right && r.top < r.bottom).then_some([r.left, r.top, r.right, r.bottom])
+    }
+
+    fn opaque(h: HWND) -> bool {
+        // SAFETY: plain queries.
+        unsafe {
+            if IsWindowVisible(h) == 0 || IsIconic(h) != 0 {
+                return false;
+            }
+            let (ex, style) = (GetWindowLongW(h, GWL_EXSTYLE) as u32, GetWindowLongW(h, GWL_STYLE) as u32);
+            // Overlays (screen recorders, game bars) are layered, click-through, or drawn straight
+            // by the compositor without a title bar.
+            ex & (WS_EX_LAYERED | WS_EX_TRANSPARENT) == 0
+                && (ex & WS_EX_NOREDIRECTIONBITMAP == 0 || style & WS_CAPTION == WS_CAPTION)
+        }
+    }
+
+    pub fn covered(hwnd: isize) -> bool {
+        let own = hwnd as HWND;
+        // SAFETY: a plain query.
+        if unsafe { GetForegroundWindow() } == own {
+            return false;
+        }
+        if cloaked(own) {
+            return true; // on another virtual desktop
+        }
+        let Some(me) = bounds(own) else { return false };
+        let mut left = vec![me];
+        let mut h = own;
+        // Bounded: the order can change while it's being walked.
+        for _ in 0..2000 {
+            // SAFETY: a window closed meanwhile ends the walk (null), found not covered.
+            h = unsafe { GetWindow(h, GW_HWNDPREV) };
+            if h.is_null() {
+                return false;
+            }
+            if !opaque(h) || cloaked(h) {
+                continue;
+            }
+            if let Some(b) = bounds(h) {
+                left = subtract(&left, b);
+                if left.is_empty() {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cover::{subtract, Rect};
+
+    fn area(p: &[Rect]) -> i64 {
+        p.iter().map(|r| i64::from(r[2] - r[0]) * i64::from(r[3] - r[1])).sum()
+    }
+
+    #[test]
+    fn what_other_windows_leave_visible() {
+        let me: Rect = [100, 100, 900, 700];
+        assert!(subtract(&[me], [0, 0, 1920, 1080]).is_empty(), "a full-screen window covers it");
+        assert!(subtract(&[me], me).is_empty(), "so does one exactly over it");
+        assert_eq!(subtract(&[me], [900, 100, 1500, 700]), vec![me], "one beside it doesn't");
+        // Two halves, neither enough alone.
+        let left = subtract(&[me], [0, 0, 500, 1080]);
+        assert_eq!(area(&left), 400 * 600);
+        assert!(subtract(&left, [500, 0, 1920, 1080]).is_empty());
+        // A window over the middle leaves a frame around it.
+        let frame = subtract(&[me], [200, 200, 800, 600]);
+        assert_eq!(area(&frame), 800 * 600 - 600 * 400);
+        // One uncovered pixel column is still visible.
+        assert_eq!(area(&subtract(&[me], [101, 0, 1920, 1080])), 600);
     }
 }

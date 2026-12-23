@@ -5,7 +5,7 @@
 // the view stops the watcher. Files an agent changes reload in place with the changed lines
 // highlighted; with Follow on, the view opens each file as it's edited.
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { ChevronRight, CircleDot, FileCode2, FilePlus2, Folder, FolderOpen, Maximize2, Minimize2, Search, X, Radio } from "lucide-react";
 import { useStore, setUi, get, toast, activeSpace } from "@/state/store";
@@ -78,8 +78,8 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
   openRef.current = open;
   const [git, setGit] = useState<Record<string, string>>({});
   const [quick, setQuick] = useState(false);
-  const [now, setNow] = useState(Date.now());
-  const [cursor, setCursor] = useState("");
+  // Written straight to the page: a render per keystroke would redo the whole view.
+  const cursorRef = useRef<HTMLSpanElement>(null);
   // "Your edits are undone": shown for a moment when a file goes back to what's on disk.
   const [reverted, setReverted] = useState<string | null>(null);
   const revertTimer = useRef(0);
@@ -103,16 +103,36 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
     api.codeListDir(root, rel).then((list) => setTree((t) => ({ ...t, [rel]: list }))).catch(() => {});
   }, [root]);
   useEffect(() => { loadDir(""); }, [loadDir]);
+  // git names files from the repo's root, the tree from the space's folder, which can be below it.
+  const repoRoot = useStore((s) => s.git[s.activeSpaceId]?.root ?? null);
+  const inSpace = useCallback((path: string) => {
+    const p = path.replace(/\\/g, "/");
+    const norm = (x: string) => x.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+    const from = repoRoot ? norm(repoRoot) + "/" : "";
+    const below = norm(root) + "/";
+    if (!from || below === from || !below.startsWith(from)) return p;
+    const prefix = below.slice(from.length);
+    return p.toLowerCase().startsWith(prefix) ? p.slice(prefix.length) : null;
+  }, [root, repoRoot]);
   const refreshGit = useCallback(() => {
-    api.gitChanges(root).then((c) => { setGitOk(true); setGit(Object.fromEntries(c.map((f) => [f.path.replace(/\\/g, "/"), f.status.trim()[0] ?? "M"]))); })
-      .catch(() => { setGitOk(false); setGit({}); });
-    // Commits move the baseline: read each open file's last-commit version again.
-    for (const t of tabsRef.current) if (!t.note) void loadHead(t.path);
-  }, [root]);
+    api.gitChanges(root).then((c) => {
+      const next: Record<string, string> = {};
+      for (const f of c) { const p = inSpace(f.path); if (p) next[p] = f.status.trim()[0] ?? "M"; }
+      setGitOk(true);
+      setGit((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    }).catch(() => { setGitOk(false); setGit({}); });
+  }, [root, inSpace]);
+  const refreshGitRef = useRef(refreshGit);
+  refreshGitRef.current = refreshGit;
   // Again whenever the space's git status moves (a commit, a checkout, a stash), so the marks
   // follow the new last commit. Termium already polls that status; this adds no polling.
   const gitSig = useStore((s) => { const g = s.git[s.activeSpaceId]; return g ? `${g.branch}|${g.changed}` : ""; });
-  useEffect(() => { refreshGit(); }, [refreshGit, gitSig]);
+  useEffect(() => {
+    refreshGit();
+    // Commits move the baseline: read each open file's last-commit version again. (An agent
+    // writing files doesn't, so that alone never re-reads them.)
+    for (const t of tabsRef.current) if (!t.note) void loadHead(t.path);
+  }, [refreshGit, gitSig]);
 
   // ── Editor ──
   useLayoutEffect(() => {
@@ -120,18 +140,12 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
     const ed = createEditor(hostRef.current, {
       onSave: () => void save(),
       onChange: () => onEdit(),
+      onCursor: () => showCursor(),
     });
     edRef.current = ed;
     const restored = tabsRef.current.find((t) => t.path === activeRef.current);
     if (restored?.state) ed.view.setState(restored.state);
     drafts.delete(root);
-    const pos = () => {
-      const st = ed.view.state;
-      const line = st.doc.lineAt(st.selection.main.head);
-      setCursor(`Ln ${line.number}, Col ${st.selection.main.head - line.from + 1}`);
-    };
-    ed.view.dom.addEventListener("keyup", pos);
-    ed.view.dom.addEventListener("mouseup", pos);
     return () => {
       const dirty = tabsRef.current.filter((t) => t.dirty).map((t) =>
         t.path === activeRef.current ? { ...t, state: ed.view.state } : t);
@@ -141,6 +155,15 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const showCursor = () => {
+    const st = edRef.current?.view.state;
+    if (!st || !cursorRef.current) return;
+    const line = st.doc.lineAt(st.selection.main.head);
+    cursorRef.current.textContent = `Ln ${line.number}, Col ${st.selection.main.head - line.from + 1}`;
+  };
+  // Another tab, or the first one: its cursor is somewhere else.
+  useEffect(showCursor, [active]);
 
   /** After a keystroke: unsaved only while the text differs from the file on disk. */
   const onEdit = () => {
@@ -300,7 +323,7 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
       const dirs = new Set(changes.filter((c) => c.kind !== "write").map((c) => dirOf(c.path)));
       for (const d of dirs) if (openRef.current.has(d)) loadDir(d);
       clearTimeout(gitTimer);
-      gitTimer = window.setTimeout(refreshGit, 800);
+      gitTimer = window.setTimeout(() => refreshGitRef.current(), 800);
 
       const ed = edRef.current;
       for (const c of changes) {
@@ -335,10 +358,8 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
         }
       }
     });
-    const tick = window.setInterval(() => setNow(Date.now()), 5000);
     return () => {
       un.then((f) => f());
-      clearInterval(tick);
       clearTimeout(gitTimer);
       watchQueue = watchQueue.then(() => api.codeUnwatch()).catch(() => {});
     };
@@ -371,14 +392,24 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
   };
 
   const tab = tabs.find((t) => t.path === active);
-  const toggleDir = (p: string) => {
+  // Stable, so the tree and the edited list re-render only when what they show changes.
+  const openRow = useRef(openFile);
+  openRow.current = openFile;
+  const onOpen = useCallback((p: string) => void openRow.current(p), []);
+  const toggleDir = useCallback((p: string) => {
+    if (!openRef.current.has(p)) loadDir(p);
     setOpen((s) => {
       const n = new Set(s);
-      if (n.has(p)) n.delete(p);
-      else { n.add(p); if (!tree[p]) loadDir(p); }
+      if (!n.delete(p)) n.add(p);
       return n;
     });
-  };
+  }, [loadDir]);
+  /** Every folder with a changed file somewhere below it. */
+  const changedDirs = useMemo(() => {
+    const dirs = new Set<string>();
+    for (const p in git) for (let d = dirOf(p); d && !dirs.has(d); d = dirOf(d)) dirs.add(d);
+    return dirs;
+  }, [git]);
 
   return (
     <aside className={`code-view anim-panel ${max ? "max" : ""}`} style={max ? undefined : { width }} onKeyDown={onKey} aria-label="Code">
@@ -398,28 +429,16 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
       </header>
       <div className="cv-body">
         <nav className="cv-side">
-          <div className="cv-section">
-            <div className="cv-section-head">Edited <span className="count">{edits.length || ""}</span></div>
-            {!edits.length && <div className="cv-empty">Files agents change show up here as they're written.</div>}
-            {edits.slice(0, 12).map((e) => (
-              <button key={e.path} className={`cv-edit ${e.path === active ? "active" : ""}`} onClick={() => void openFile(e.path)}>
-                {e.kind === "create" ? <FilePlus2 size={13} className="k-a" /> : e.kind === "remove" ? <X size={13} className="k-d" /> : <CircleDot size={13} className="k-m" />}
-                <span className="cv-edit-name truncate">{base(e.path)}</span>
-                <span className="cv-edit-dir truncate">{dirOf(e.path)}</span>
-                {gitOk && e.kind !== "remove" && !git[e.path] ? <span className="cv-edit-same" data-tip="Same as the last commit">no changes</span> : null}
-                <span className="cv-edit-time">{ago(e.at, now)}</span>
-              </button>
-            ))}
-          </div>
+          <EditedList edits={edits} active={active} git={gitOk ? git : null} onOpen={onOpen} />
           <div className="cv-section grow-section">
             <div className="cv-section-head">Files</div>
             <div className="cv-tree">
-              <TreeLevel rel="" depth={0} tree={tree} open={open} git={git} active={active} onToggle={toggleDir} onOpen={(p) => void openFile(p)} />
+              <TreeLevel rel="" depth={0} tree={tree} open={open} git={git} changedDirs={changedDirs} active={active} onToggle={toggleDir} onOpen={onOpen} />
             </div>
           </div>
         </nav>
         <main className="cv-main">
-          <div className="cv-tabs" role="tablist">
+          {tabs.length > 0 && <div className="cv-tabs" role="tablist">
             {tabs.map((t) => (
               <div key={t.path} role="tab" aria-selected={t.path === active} className={`cv-tab ${t.path === active ? "active" : ""} ${t.conflict ? "conflict" : ""}`}
                 onMouseDown={(e) => { if (e.button === 1) { e.preventDefault(); closeTab(t.path); } else if (e.button === 0) show(t.path); }}>
@@ -429,7 +448,7 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
                 <button className="cv-tab-x" aria-label="Close" onMouseDown={(e) => e.stopPropagation()} onClick={() => closeTab(t.path)}><X size={11} /></button>
               </div>
             ))}
-          </div>
+          </div>}
           <div className="cv-editor-wrap">
             <div className="cv-editor" ref={hostRef} style={{ visibility: tab && !tab.note ? "visible" : "hidden" }} />
             {!tab && (
@@ -447,11 +466,11 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
                 <span className="truncate mono">{tab.path}</span>
                 {tab.conflict && <span className="cv-warn">Changed on disk</span>}
                 <span className="grow" />
-                <span>{cursor}</span>
+                <span ref={cursorRef} />
                 <span>{languageLabel(base(tab.path))}</span>
                 {reverted === tab.path && !tab.dirty
-                  ? <span className="cv-reverted">Edits undone · no changes to save</span>
-                  : <span>{tab.dirty ? "Unsaved · Ctrl+S" : "Saved"}</span>}
+                  ? <span className="cv-reverted">Edits undone, nothing to save</span>
+                  : <span>{tab.dirty ? "Unsaved, Ctrl+S saves" : "Saved"}</span>}
               </>
             ) : <span className="muted">{root}</span>}
           </footer>
@@ -462,13 +481,39 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
   );
 }
 
-function TreeLevel({ rel, depth, tree, open, git, active, onToggle, onOpen }: {
-  rel: string; depth: number; tree: Record<string, Entry[]>; open: Set<string>; git: Record<string, string>; active: string | null;
+const EditedList = memo(function EditedList({ edits, active, git, onOpen }: { edits: Edit[]; active: string | null; git: Record<string, string> | null; onOpen: (p: string) => void }) {
+  // Only this list shows how long ago, and only while it has something in it.
+  const [now, setNow] = useState(Date.now());
+  const any = edits.length > 0;
+  useEffect(() => {
+    setNow(Date.now());
+    if (!any) return;
+    const t = setInterval(() => { if (!document.hidden) setNow(Date.now()); }, 5000);
+    return () => clearInterval(t);
+  }, [any, edits]);
+  return (
+    <div className="cv-section">
+      <div className="cv-section-head">Edited <span className="count">{edits.length || ""}</span></div>
+      {!any && <div className="cv-empty">Files agents change show up here as they're written.</div>}
+      {edits.slice(0, 12).map((e) => (
+        <button key={e.path} className={`cv-edit ${e.path === active ? "active" : ""}`} onClick={() => onOpen(e.path)}>
+          {e.kind === "create" ? <FilePlus2 size={13} className="k-a" /> : e.kind === "remove" ? <X size={13} className="k-d" /> : <CircleDot size={13} className="k-m" />}
+          <span className="cv-edit-name truncate">{base(e.path)}</span>
+          <span className="cv-edit-dir truncate">{dirOf(e.path)}</span>
+          {git && e.kind !== "remove" && !git[e.path] ? <span className="cv-edit-same" data-tip="Same as the last commit">no changes</span> : null}
+          <span className="cv-edit-time">{ago(e.at, now)}</span>
+        </button>
+      ))}
+    </div>
+  );
+});
+
+const TreeLevel = memo(function TreeLevel({ rel, depth, tree, open, git, changedDirs, active, onToggle, onOpen }: {
+  rel: string; depth: number; tree: Record<string, Entry[]>; open: Set<string>; git: Record<string, string>; changedDirs: Set<string>; active: string | null;
   onToggle: (p: string) => void; onOpen: (p: string) => void;
 }) {
   const list = tree[rel];
   if (!list) return <div className="cv-row muted" style={{ paddingLeft: 10 + depth * 12 }}>Loading…</div>;
-  const changedUnder = (p: string) => Object.keys(git).some((g) => g.startsWith(p + "/"));
   return (
     <>
       {list.map((e) => {
@@ -478,16 +523,16 @@ function TreeLevel({ rel, depth, tree, open, git, active, onToggle, onOpen }: {
             <button className={`cv-row ${e.path === active ? "active" : ""}`} style={{ paddingLeft: 8 + depth * 12 }} onClick={() => (e.dir ? onToggle(e.path) : onOpen(e.path))}>
               {e.dir ? <ChevronRight size={12} className={`cv-chev ${open.has(e.path) ? "open" : ""}`} /> : <span className="cv-chev-pad" />}
               {e.dir ? (open.has(e.path) ? <FolderOpen size={14} className="cv-folder" /> : <Folder size={14} className="cv-folder" />) : <FileIcon name={e.name} />}
-              <span className={`truncate ${st ? `g-${STATUS_CLASS[st] ?? "m"}` : e.dir && changedUnder(e.path) ? "g-m" : ""}`}>{e.name}</span>
+              <span className={`truncate ${st ? `g-${STATUS_CLASS[st] ?? "m"}` : e.dir && changedDirs.has(e.path) ? "g-m" : ""}`}>{e.name}</span>
               {st && <span className={`cv-git g-${STATUS_CLASS[st] ?? "m"}`}>{st === "?" ? "U" : st}</span>}
             </button>
-            {e.dir && open.has(e.path) && <TreeLevel rel={e.path} depth={depth + 1} tree={tree} open={open} git={git} active={active} onToggle={onToggle} onOpen={onOpen} />}
+            {e.dir && open.has(e.path) && <TreeLevel rel={e.path} depth={depth + 1} tree={tree} open={open} git={git} changedDirs={changedDirs} active={active} onToggle={onToggle} onOpen={onOpen} />}
           </div>
         );
       })}
     </>
   );
-}
+});
 
 function QuickOpen({ root, onClose, onPick }: { root: string; onClose: () => void; onPick: (p: string) => void }) {
   const [files, setFiles] = useState<string[] | null>(null);

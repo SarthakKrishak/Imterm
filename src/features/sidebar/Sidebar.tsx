@@ -1,11 +1,11 @@
 import { shortCount } from "@/lib/agentusage";
-import { memo, useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Folder, FolderGit2, FolderPlus, Pin, Plus, Search, SquarePen, X } from "lucide-react";
 import { useStore, setUi, get, agentName } from "@/state/store";
 import * as A from "@/state/actions";
 import { api } from "@/lib/api";
-import { cleanTitle, colorOf, elapsed } from "@/lib/util";
+import { cleanTitle, colorOf } from "@/lib/util";
 import type { PaneInfo, Space, SpaceGroup } from "@/types";
 import { AgentGlyph } from "@/ui/icons";
 import { Badge, IconButton, Kbd, Status, STATE_LABEL } from "@/ui/primitives";
@@ -14,15 +14,6 @@ import { Badge, IconButton, Kbd, Status, STATE_LABEL } from "@/ui/primitives";
 // space is a row with its agents listed under it, one line each, with a dot when one needs you.
 // Spaces are dragged to reorder, and dragged into Pinned to pin them. The tools live on the icon
 // rail beside it (features/rail).
-
-function useNow(ms = 15_000) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), ms);
-    return () => clearInterval(t);
-  }, [ms]);
-  return now;
-}
 
 function openLauncher(e: MouseEvent, spaceId?: string) {
   if (spaceId) A.selectSpace(spaceId);
@@ -163,7 +154,8 @@ const consumedByDrag = () => suppressClick;
 
 function useSpaceDrag() {
   const [drag, setDrag] = useState<DragState | null>(null);
-  const start = (e: ReactPointerEvent, id: string, kind: DragKind = "space") => {
+  // Stable, so a row re-renders only when something it shows changes.
+  const start = useCallback((e: ReactPointerEvent, id: string, kind: DragKind = "space") => {
     if (e.button !== 0 || (e.target as HTMLElement).closest(".ibtn, .sp-chev")) return;
     const sx = e.clientX, sy = e.clientY;
     let started = false;
@@ -222,7 +214,7 @@ function useSpaceDrag() {
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
-  };
+  }, []);
   return { drag, start };
 }
 
@@ -251,7 +243,7 @@ function AgentMark({ state }: { state: PaneInfo["state"] }) {
   return null;
 }
 
-const AgentRow = memo(function AgentRow({ id, now }: { id: string; now: number }) {
+const AgentRow = memo(function AgentRow({ id }: { id: string }) {
   const p = useStore((s) => s.panes[id]);
   const name = useStore((s) => (p ? agentName(s, p) : undefined));
   const focused = useStore((s) => s.focusedPaneId === id);
@@ -261,7 +253,7 @@ const AgentRow = memo(function AgentRow({ id, now }: { id: string; now: number }
   const task = cleanTitle(p.title);
   const title = task && task !== name ? task : name;
   const status = p.state === "needs_you" ? "Waiting for your input" : p.activity || (p.ptyId == null ? "Not started · click to resume" : STATE_LABEL[p.state] || "Idle");
-  const detail = [name !== title ? name : "", status, elapsed(p.stateSince, now), p.usage ? usageText(p.usage) : ""].filter(Boolean).join(" · ");
+  const detail = [name !== title ? name : "", status, p.usage ? usageText(p.usage) : ""].filter(Boolean).join(" · ");
   // One line normally; a second line only when there's something to act on: it wants you, or it
   // hit its usage limit (with the time it resets).
   const sub = p.state === "needs_you" ? status : p.activity?.startsWith("Usage limit") ? p.activity : "";
@@ -298,18 +290,18 @@ const AgentRow = memo(function AgentRow({ id, now }: { id: string; now: number }
   );
 });
 
-function AgentLane({ space, now }: { space: Space; now: number }) {
+function AgentLane({ space }: { space: Space }) {
   const ids = useSpaceAgents(space.id);
   if (!ids.length) return null;
-  return <div className="sp-lane">{ids.map((id) => <AgentRow key={id} id={id} now={now} />)}</div>;
+  return <div className="sp-lane">{ids.map((id) => <AgentRow key={id} id={id} />)}</div>;
 }
 
 // ── Space rows ─────────────────────────────────────────────────────────────
 
 type DragStart = (e: ReactPointerEvent, id: string, kind?: DragKind) => void;
 
-const SpaceRow = memo(function SpaceRow({ space, zone, active, now, dropCls, onDragStart }: {
-  space: Space; zone: Zone; active: boolean; now: number; dropCls: string; onDragStart: DragStart;
+const SpaceRow = memo(function SpaceRow({ space, zone, active, dropCls, onDragStart }: {
+  space: Space; zone: Zone; active: boolean; dropCls: string; onDragStart: DragStart;
 }) {
   const git = useStore((s) => s.git[space.id]);
   const sum = useSpaceSummary(space.id);
@@ -356,7 +348,7 @@ const SpaceRow = memo(function SpaceRow({ space, zone, active, now, dropCls, onD
           <IconButton size="xs" tip="New session here" onClick={(e) => { e.stopPropagation(); openLauncher(e, space.id); }}><Plus size={13} /></IconButton>
         </span>
       </div>
-      {open && <AgentLane space={space} now={now} />}
+      {open && <AgentLane space={space} />}
     </div>
   );
 });
@@ -377,8 +369,8 @@ function useGroupSummary(groupId: string) {
   }));
 }
 
-const GroupBlock = memo(function GroupBlock({ group, spaces, activeSpaceId, now, drag, onDragStart }: {
-  group: SpaceGroup; spaces: Space[]; activeSpaceId: string; now: number; drag: DragState | null; onDragStart: DragStart;
+const GroupBlock = memo(function GroupBlock({ group, spaces, activeSpaceId, drag, onDragStart }: {
+  group: SpaceGroup; spaces: Space[]; activeSpaceId: string; drag: DragState | null; onDragStart: DragStart;
 }) {
   const open = !group.collapsed;
   const sum = useGroupSummary(group.id);
@@ -412,7 +404,7 @@ const GroupBlock = memo(function GroupBlock({ group, spaces, activeSpaceId, now,
       {open && (
         <div className="grp-body">
           {spaces.map((sp) => (
-            <SpaceRow key={sp.id} space={sp} zone="list" active={sp.id === activeSpaceId} now={now} dropCls={dropClass(drag, sp.id)} onDragStart={onDragStart} />
+            <SpaceRow key={sp.id} space={sp} zone="list" active={sp.id === activeSpaceId} dropCls={dropClass(drag, sp.id)} onDragStart={onDragStart} />
           ))}
         </div>
       )}
@@ -443,7 +435,6 @@ export function Sidebar() {
   const activeSpaceId = useStore((s) => s.activeSpaceId);
   const width = useStore((s) => s.settings.sidebarWidth);
   const listFolded = useStore((s) => (s.settings.sidebarCollapsed ?? []).includes("spaces"));
-  const now = useNow();
   const { drag, start } = useSpaceDrag();
 
   const pinned = spaces.filter((x) => x.pinned);
@@ -489,7 +480,7 @@ export function Sidebar() {
             </div>
             <div className={`space-list ${pinTarget ? "drop-active" : ""} ${pinned.length ? "" : "empty"}`} data-drop-zone="pinned">
               {pinned.map((sp) => (
-                <SpaceRow key={sp.id} space={sp} zone="pinned" active={sp.id === activeSpaceId} now={now} dropCls={dropClass(drag, sp.id)} onDragStart={start} />
+                <SpaceRow key={sp.id} space={sp} zone="pinned" active={sp.id === activeSpaceId} dropCls={dropClass(drag, sp.id)} onDragStart={start} />
               ))}
               {!pinned.length && <span className="pin-hint"><Pin size={12} /> {drag ? "Drop here to pin" : "Drag a space here to pin it"}</span>}
             </div>
@@ -517,9 +508,9 @@ export function Sidebar() {
             <div className={`space-list ${drag?.target?.zone === "list" && !drag.target.id && !drag.target.into ? "drop-end" : ""}`} data-drop-zone="list">
               {listItems(others, groups).map((it) =>
                 "group" in it ? (
-                  <GroupBlock key={`g:${it.group.id}`} group={it.group} spaces={it.spaces} activeSpaceId={activeSpaceId} now={now} drag={drag} onDragStart={start} />
+                  <GroupBlock key={`g:${it.group.id}`} group={it.group} spaces={it.spaces} activeSpaceId={activeSpaceId} drag={drag} onDragStart={start} />
                 ) : (
-                  <SpaceRow key={it.space.id} space={it.space} zone="list" active={it.space.id === activeSpaceId} now={now} dropCls={dropClass(drag, it.space.id)} onDragStart={start} />
+                  <SpaceRow key={it.space.id} space={it.space} zone="list" active={it.space.id === activeSpaceId} dropCls={dropClass(drag, it.space.id)} onDragStart={start} />
                 ),
               )}
               {!others.length && (

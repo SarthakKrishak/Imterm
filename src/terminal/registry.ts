@@ -15,6 +15,8 @@ import "@xterm/xterm/css/xterm.css";
 import { api } from "@/lib/api";
 import { applyChrome, themeById } from "@/lib/themes";
 import { formatPathForShell } from "@/lib/util";
+import { isSshPane, sshTarget } from "@/lib/ssh";
+import { turnSpinners } from "@/lib/spinner";
 import { get, patchPane, profileOf, toast } from "@/state/store";
 import type { Settings } from "@/types";
 
@@ -30,7 +32,6 @@ interface Entry {
   generation: number;
   spawning: boolean;
   pendingAck: number;
-  ackTimer: number | null;
   cols: number;
   rows: number;
   resizeTimer: number | null;
@@ -51,6 +52,8 @@ interface Entry {
   parsed: number;
   /** Set while a phone has this terminal sized to itself (lib/remote.ts): fitting is paused. */
   remoteSize: { cols: number; rows: number } | null;
+  /** ConPTY said it takes whole key events (win32-input-mode), not only characters. */
+  keyEvents: boolean;
 }
 
 const entries = new Map<string, Entry>();
@@ -61,12 +64,30 @@ let keyHandler: KeyHandler = () => false;
 export const setKeyHandler = (h: KeyHandler) => { keyHandler = h; };
 
 export const paneForPty = (ptyId: number) => ptyToPane.get(ptyId);
+/** The pane whose terminal is under a point in the window (CSS pixels), if any. */
+export function paneAt(x: number, y: number): string | null {
+  const host = document.elementFromPoint(x, y)?.closest(".term-host");
+  if (host) for (const e of entries.values()) if (e.host === host) return e.paneId;
+  return null;
+}
+
 export const getEntry = (paneId: string) => entries.get(paneId);
 export const lastOutputAt = (paneId: string) => entries.get(paneId)?.lastOutputAt ?? 0;
 export const lastInputAt = (paneId: string) => entries.get(paneId)?.lastInputAt ?? 0;
 /** Lets screen readers (agent detection) skip work when nothing on screen changed. */
 export const screenVersion = (paneId: string) => entries.get(paneId)?.screenVersion ?? -1;
 
+let screenHook: (paneId: string) => void = () => {};
+/** Told each time a pane's screen may have changed (agent detection; see detect.ts). */
+export const setScreenHook = (f: (paneId: string) => void) => { screenHook = f; };
+function screenChanged(e: Entry) {
+  e.screenVersion++;
+  screenHook(e.paneId);
+}
+
+// The backend stops sending when 4 MB is unread, and starts again below 1 MB (pty.rs), so what's
+// left unacknowledged under this batch never holds anything up. Acknowledging every small write
+// on a timer, as before, cost a request per keystroke's echo and per spinner frame.
 const ACK_BATCH = 128 * 1024;
 
 function termOptions(s: Settings): ITerminalOptions {
@@ -128,18 +149,28 @@ function ensure(paneId: string): Entry {
   host.className = "term-host";
   e = {
     paneId, term, fit, search, webgl: null, host, container: null, ptyId: null, generation: 0, spawning: false,
-    pendingAck: 0, ackTimer: null, cols: 0, rows: 0, resizeTimer: null, ro: null, lastOutputAt: 0, lastInputAt: 0, screenVersion: 0, exited: false, early: [],
-    parsed: 0, remoteSize: null,
+    pendingAck: 0, cols: 0, rows: 0, resizeTimer: null, ro: null, lastOutputAt: 0, lastInputAt: 0, screenVersion: 0, exited: false, early: [],
+    parsed: 0, remoteSize: null, keyEvents: false,
   };
   entries.set(paneId, e);
   const entry = e;
 
   term.open(host);
   registerFileLinks(entry);
+  term.parser.registerCsiHandler({ prefix: "?", final: "h" }, (p) => {
+    if (p.includes(9001)) entry.keyEvents = true;
+    return false;
+  });
 
   const markInput = () => { entry.lastInputAt = performance.now(); };
   term.onKey(markInput);
-  host.addEventListener("paste", markInput, true);
+  host.addEventListener("paste", (ev) => {
+    const text = ev.clipboardData?.getData("text/plain");
+    if (!text) return;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    pasteText(paneId, text);
+  }, true);
   host.addEventListener("compositionend", markInput, true);
   term.onData((d) => {
     if (entry.exited) {
@@ -212,7 +243,8 @@ function touchGl(e: Entry) {
 }
 
 function enableWebgl(e: Entry) {
-  if (!get().settings.webgl) return;
+  // Minimised, nothing is drawn: the visibility listener below brings contexts back.
+  if (!get().settings.webgl || document.hidden) return;
   if (e.webgl) return touchGl(e);
   try {
     const gl = new WebglAddon();
@@ -247,6 +279,22 @@ document.addEventListener("visibilitychange", () => {
     for (const e of entries.values()) if (e.container) enableWebgl(e);
   }
 });
+
+/**
+ * Termium is completely behind other windows, or no longer (memory.rs). Output is still read, so
+ * agents are still watched, but nothing is drawn: the last frame stays up, and the first one after
+ * coming back has everything that arrived meanwhile.
+ */
+export function setCovered(on: boolean) {
+  document.documentElement.classList.toggle("covered", on);
+  for (const e of entries.values()) {
+    if (!e.container) continue;
+    // xterm's own pause for terminals scrolled out of view. It isn't public: should a later
+    // version rename it, terminals just keep drawing.
+    const core = (e.term as unknown as { _core?: { _renderService?: { _handleIntersectionChange?: (x: { isIntersecting: boolean }) => void } } })._core;
+    core?._renderService?._handleIntersectionChange?.({ isIntersecting: !on });
+  }
+}
 
 /** Mount a pane's terminal into a container element (called by TerminalView). */
 export function attach(paneId: string, container: HTMLElement) {
@@ -289,7 +337,7 @@ function doFit(e: Entry) {
   const rows = Math.max(2, dims.rows);
   if (cols === e.term.cols && rows === e.term.rows && cols === e.cols && rows === e.rows) return;
   e.term.resize(cols, rows);
-  e.screenVersion++;
+  screenChanged(e);
   e.cols = cols;
   e.rows = rows;
   // Debounce the PTY resize: ConPTY reflow is expensive while dragging a splitter.
@@ -321,7 +369,7 @@ export function setRemoteSize(paneId: string, size: { cols: number; rows: number
     if (e.resizeTimer) { clearTimeout(e.resizeTimer); e.resizeTimer = null; }
     if (e.term.cols !== size.cols || e.term.rows !== size.rows) {
       e.term.resize(size.cols, size.rows);
-      e.screenVersion++;
+      screenChanged(e);
     }
     e.cols = size.cols;
     e.rows = size.rows;
@@ -389,7 +437,6 @@ export async function snapshotAfter(paneId: string, seq: number, timeoutMs = 150
 }
 
 function flushAck(e: Entry) {
-  if (e.ackTimer) { clearTimeout(e.ackTimer); e.ackTimer = null; }
   if (e.pendingAck > 0 && e.ptyId != null) {
     const n = e.pendingAck;
     e.pendingAck = 0;
@@ -402,8 +449,6 @@ async function spawn(e: Entry) {
   if (!pane) return;
   const generation = ++e.generation;
   const current = () => entries.get(e.paneId) === e && e.generation === generation;
-  if (e.ackTimer) clearTimeout(e.ackTimer);
-  e.ackTimer = null;
   e.pendingAck = 0;
   e.spawning = true;
   e.exited = false;
@@ -417,11 +462,11 @@ async function spawn(e: Entry) {
     e.lastOutputAt = performance.now();
     e.term.write(data, () => {
       if (!current()) return;
+      turnSpinners(); // now, so it lands in the frame xterm has just asked for
       e.parsed += n;
-      e.screenVersion++;
+      screenChanged(e);
       e.pendingAck += n;
       if (e.pendingAck >= ACK_BATCH) flushAck(e);
-      else if (!e.ackTimer) e.ackTimer = window.setTimeout(() => flushAck(e), 16);
     });
   };
   try {
@@ -435,8 +480,15 @@ async function spawn(e: Entry) {
         if (saved) toast("Checkpoint saved. Restore it from Changes → Checkpoints.", "success");
       }
     }
+    const ssh = isSshPane(pane) ? sshTarget(pane.profileId, get().settings.sshHosts) : undefined;
+    if (ssh === null) throw new Error("this SSH host was removed. Add it again in Settings, SSH and remote.");
+    if (ssh) {
+      const h = profileOf(get(), pane);
+      e.term.write(`\x1b[2mConnecting to ${h?.program || h?.name || "the host"}\x1b[0m\r\n`);
+    }
     const id = await api.spawn(
       {
+        ssh,
         profileId: pane.profileId,
         agentId: pane.launchedAgent ? pane.agentId : undefined,
         cwd: pane.cwd,
@@ -485,7 +537,9 @@ export function onExit(ptyId: number, code: number | null) {
     installFinished(paneId, pane.installAgent, code === 0);
     return;
   }
-  e.term.write(`\r\n\x1b[2m[process exited${code != null ? ` with code ${code}` : ""}. Press Enter to restart.]\x1b[0m\r\n`);
+  // ssh ends with 255 when it couldn't connect or lost the connection (its own message is above).
+  if (pane && isSshPane(pane)) e.term.write(`\r\n\x1b[2m[Disconnected. Press Enter to connect again.]\x1b[0m\r\n`);
+  else e.term.write(`\r\n\x1b[2m[process exited${code != null ? ` with code ${code}` : ""}. Press Enter to restart.]\x1b[0m\r\n`);
   patchPane(paneId, { ptyId: undefined, exited: code ?? 0, state: "idle" });
 }
 
@@ -520,7 +574,7 @@ export function restart(paneId: string) {
   e.term.write("", () => {
     if (entries.get(paneId) !== e || e.generation !== restartId) return;
     e.term.reset();
-    e.screenVersion++;
+    screenChanged(e);
     void spawn(e);
   });
 }
@@ -534,7 +588,7 @@ export function dispose(paneId: string) {
   }
   detach(paneId);
   disableWebgl(e);
-  if (e.ackTimer) clearTimeout(e.ackTimer);
+  if (e.resizeTimer) clearTimeout(e.resizeTimer);
   e.term.dispose();
   entries.delete(paneId);
 }
@@ -551,19 +605,75 @@ export function sendText(paneId: string, text: string) {
 /**
  * Paste a prompt into an agent and press Enter. Enter waits half a second: Codex treats an
  * Enter that arrives right after a paste as part of the paste (a new line), not as "send".
+ * Codex can also take seconds to read the text, so there the wait starts once its prompt shows
+ * the end of it.
  */
 export function submit(paneId: string, text: string, onSent?: () => void) {
-  pasteText(paneId, text);
-  setTimeout(() => {
+  const e = entries.get(paneId);
+  const send = () => setTimeout(() => {
     sendText(paneId, "\r");
     onSent?.();
   }, 500);
+  const slow = !!e && newLineKey(e) !== null;
+  pasteText(paneId, text);
+  if (!e || !slow) return void send();
+  const end = text.replace(/\s+/g, "").slice(-24);
+  const pty = e.ptyId;
+  const started = performance.now();
+  const look = () => {
+    // Codex has quit: Enter would run its text in the shell left behind.
+    if (entries.get(paneId) !== e || e.ptyId !== pty || e.exited || !newLineKey(e)) return;
+    const typed = beforeCursor(e);
+    if (typed.endsWith(end) || /\[PastedContent\d+chars\](#\d+)?$/.test(typed)) send();
+    else if (performance.now() - started < 30_000) setTimeout(look, 100);
+    else toast("Your message is in Codex's prompt — Press Enter there to send it.", "info");
+  };
+  look();
 }
 
-/** Paste with bracketed-paste semantics (xterm handles it). */
+/** The last few lines up to the cursor, without spaces (a prompt wraps and indents them). */
+function beforeCursor(e: Entry): string {
+  const buf = e.term.buffer.active;
+  const y = buf.baseY + buf.cursorY;
+  let s = "";
+  for (let i = Math.max(0, y - 3); i <= y; i++) s += buf.getLine(i)?.translateToString(true, 0, i === y ? buf.cursorX : undefined) ?? "";
+  return s.replace(/\s+/g, "");
+}
+
+/** Shift+Enter pressed and released, as key events. */
+const SHIFT_ENTER = "\x1b[13;28;13;1;16;1_\x1b[13;28;13;0;16;1_";
+
+/**
+ * Codex on Windows reads keys, not pastes, and tells the two apart by how fast they come. On a
+ * busy PC a pasted line break counts as Enter and sends half a message, and a bare LF is ignored.
+ * Shift+Enter is its key for a new line, whatever the speed. Null: this pane takes pastes as they are.
+ */
+function newLineKey(e: Entry): string | null {
+  const p = get().panes[e.paneId];
+  if (!e.keyEvents || p?.agentId !== "codex" || isSshPane(p)) return null;
+  return get().profiles.shells.find((s) => s.id === p.profileId)?.kind === "wsl" ? null : SHIFT_ENTER;
+}
+
+/** A new line in an agent's prompt, without sending it. */
+export function newLine(paneId: string) {
+  const e = entries.get(paneId);
+  if (e) sendText(paneId, newLineKey(e) ?? "\n");
+}
+
+/**
+ * Paste with bracketed-paste semantics (xterm adds the brackets). Control characters other than
+ * tabs and line breaks go first: copied from a web page, a hidden "end of paste" code would let
+ * the rest of the text run as if it had been typed.
+ */
 export function pasteText(paneId: string, text: string) {
   const e = entries.get(paneId);
-  if (e) { e.lastInputAt = performance.now(); e.term.paste(text); }
+  if (!e) return;
+  e.lastInputAt = performance.now();
+  // eslint-disable-next-line no-control-regex
+  const clean = text.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, "");
+  const key = /[\r\n]/.test(clean) ? newLineKey(e) : null;
+  if (key) sendText(paneId, clean.replace(/\r\n|\r|\n/g, key));
+  else e.term.paste(clean);
 }
 
 export async function pasteFromClipboard(paneId: string) {
@@ -572,9 +682,13 @@ export async function pasteFromClipboard(paneId: string) {
   try {
     const c = await api.clipboardRead();
     if (c.text) {
-      e.lastInputAt = performance.now();
-      e.term.paste(c.text);
+      pasteText(paneId, c.text);
     } else if (c.imagePath) {
+      const p = get().panes[paneId];
+      if (p && isSshPane(p)) {
+        toast("Can't paste a picture over SSH — The other machine can't open a file on this PC.", "error");
+        return;
+      }
       // Screenshot on the clipboard → save as PNG and paste its path (agents attach it).
       e.term.paste(formatForPane(paneId, c.imagePath) + " ");
       toast("Screenshot pasted — Saved as a PNG and inserted as a file path.", "success");
@@ -622,7 +736,7 @@ export function clear(paneId: string) {
   const e = entries.get(paneId);
   if (!e) return;
   e.term.clear();
-  e.screenVersion++;
+  screenChanged(e);
 }
 
 export function findNext(paneId: string, q: string, prev = false) {
@@ -702,6 +816,8 @@ const PATH_RE =
 function registerFileLinks(e: Entry) {
   e.term.registerLinkProvider({
     provideLinks(y, cb) {
+      const pane = get().panes[e.paneId];
+      if (pane && isSshPane(pane)) return cb(undefined); // those files are on the other machine
       const line = e.term.buffer.active.getLine(y - 1);
       if (!line) return cb(undefined);
       const text = line.translateToString(true);

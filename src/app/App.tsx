@@ -1,39 +1,47 @@
-import { lazy, Suspense, useEffect } from "react";
-import { useStore } from "@/state/store";
+import { lazy, Suspense, useEffect, type ComponentType } from "react";
+import { useStore, type UiState } from "@/state/store";
 import { handleKey } from "@/app/keys";
 import { TitleBar } from "@/features/titlebar/TitleBar";
 import { Sidebar } from "@/features/sidebar/Sidebar";
 import { Rail } from "@/features/rail/Rail";
 import { Workspace } from "@/features/workspace/Workspace";
-import { ChangesPanel } from "@/features/changes/ChangesPanel";
 import { InboxPanel } from "@/features/inbox/InboxPanel";
 import { ClipboardPanel, ClipPicker } from "@/features/clipboard/ClipboardPanel";
 import { Composer } from "@/features/composer/Composer";
 import { Overview, PeekCard } from "@/features/overview/Overview";
-import { ModelPicker } from "@/features/models/ModelPicker";
-import { Onboarding } from "@/features/onboarding/Onboarding";
-import { SettingsModal } from "@/features/settings/SettingsModal";
 import { Launcher } from "@/features/launcher/Launcher";
-import { CompareStart } from "@/features/compare/CompareStart";
 import { startPreviewListener } from "@/lib/preview";
 import { Palette } from "@/features/palette/Palette";
 import { ContextMenu, PromptDialog, Toasts } from "@/features/feedback/Feedback";
 import { StatusBar } from "@/features/statusbar/StatusBar";
 import { TooltipLayer } from "@/ui/Tooltip";
-import { UsagePopup } from "@/features/usage/UsagePopup";
-import { DiagnosticsPopup } from "@/features/diagnostics/DiagnosticsPopup";
-import { WhatsNew } from "@/features/updates/WhatsNew";
 
-// Loaded the first time it's opened: CodeMirror never costs anything before that.
-const CodeView = lazy(() => import("@/features/code/CodeView"));
-const Skills = lazy(() => import("@/features/skills/Skills"));
+/**
+ * A screen loaded the first time it's opened: until then its code isn't read, compiled or kept in
+ * memory (for the Code view that includes CodeMirror). Nothing here is on screen at start.
+ */
+function onDemand(open: (ui: UiState) => boolean, load: () => Promise<{ default: ComponentType }>) {
+  const Screen = lazy(load);
+  return function OnDemand() {
+    const show = useStore((s) => open(s.ui));
+    return show ? <Suspense fallback={null}><Screen /></Suspense> : null;
+  };
+}
+const CodeView = onDemand((ui) => ui.code, () => import("@/features/code/CodeView"));
+const Skills = onDemand((ui) => ui.skills, () => import("@/features/skills/Skills"));
+const ChangesPanel = onDemand((ui) => ui.changes, () => import("@/features/changes/ChangesPanel").then((m) => ({ default: m.ChangesPanel })));
+const SettingsModal = onDemand((ui) => ui.settings, () => import("@/features/settings/SettingsModal").then((m) => ({ default: m.SettingsModal })));
+const ModelPicker = onDemand((ui) => ui.modelPicker, () => import("@/features/models/ModelPicker").then((m) => ({ default: m.ModelPicker })));
+const Onboarding = onDemand((ui) => ui.onboarding, () => import("@/features/onboarding/Onboarding").then((m) => ({ default: m.Onboarding })));
+const CompareStart = onDemand((ui) => ui.compareStart != null, () => import("@/features/compare/CompareStart").then((m) => ({ default: m.CompareStart })));
+const UsagePopup = onDemand((ui) => ui.usage, () => import("@/features/usage/UsagePopup").then((m) => ({ default: m.UsagePopup })));
+const DiagnosticsPopup = onDemand((ui) => ui.diagnostics, () => import("@/features/diagnostics/DiagnosticsPopup").then((m) => ({ default: m.DiagnosticsPopup })));
+const WhatsNew = onDemand((ui) => ui.whatsNew, () => import("@/features/updates/WhatsNew").then((m) => ({ default: m.WhatsNew })));
 
 export function App() {
   const ready = useStore((s) => s.ready);
   const sidebar = useStore((s) => s.ui.sidebar);
   const focused = useStore((s) => s.windowFocused);
-  const code = useStore((s) => s.ui.code);
-  const skills = useStore((s) => s.ui.skills);
 
   // Picks from the preview window arrive as events, whether or not the status bar is shown.
   useEffect(() => startPreviewListener(), []);
@@ -73,9 +81,9 @@ export function App() {
             {ready ? <Workspace /> : <div className="boot" />}
             <Composer />
             <Overview />
-            {skills && <Suspense fallback={null}><Skills /></Suspense>}
+            <Skills />
           </div>
-          {code && <Suspense fallback={null}><CodeView /></Suspense>}
+          <CodeView />
           <ChangesPanel />
           <InboxPanel />
           <ClipboardPanel />

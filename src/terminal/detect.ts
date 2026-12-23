@@ -11,7 +11,7 @@ import { isPermissionGranted, requestPermission, sendNotification } from "@tauri
 import { activeTab, agentName, get, patchPane, set } from "@/state/store";
 import type { AgentState, PaneInfo } from "@/types";
 import { cleanTitle } from "@/lib/util";
-import { lastOutputAt, screenTail, screenVersion } from "./registry";
+import { lastOutputAt, screenTail, screenVersion, setScreenHook } from "./registry";
 import { playChime } from "@/lib/sound";
 import { forgetEdits, noteEdits } from "./collisions";
 import { parseLimit } from "./limits";
@@ -62,24 +62,26 @@ export const isPathLikeTitle = (t: string) =>
 
 interface Track {
   explicit?: { state: AgentState; at: number };
+  /** The screen or title said "working" at the last look, and when it last did. */
+  working?: boolean;
   lastWorkingAt: number;
-  bellAt: number;
 }
 const tracks = new Map<string, Track>();
 
-// Reading the screen and running the rules adds up with many panes, and most polls happen
-// while nothing was drawn. Each result is kept until the pane's screen changes.
+// Reading the screen and running the rules adds up with many panes, so each result is kept until
+// the pane's screen changes.
 const screenCache = new Map<string, { v: number; text: string; needs?: boolean; working?: boolean }>();
-const activityCache = new Map<string, number>();
-const sniffCache = new Map<string, number>();
 
 function screen(paneId: string) {
   const v = screenVersion(paneId);
   const c = screenCache.get(paneId);
   if (c && c.v === v) return c;
   // Ignore blank lines; prompts live near the bottom
-  const text = screenTail(paneId, 28).filter((l) => l.trim().length > 0).slice(-18).join("\n");
-  const fresh: { v: number; text: string; needs?: boolean; working?: boolean } = { v, text };
+  const lines = screenTail(paneId, 28).filter((l) => l.trim().length > 0).slice(-18);
+  const fresh: { v: number; text: string; needs?: boolean; working?: boolean } = { v, text: lines.join("\n") };
+  // The agent has ended and left its last screen above the shell's prompt: "esc to interrupt"
+  // there says nothing about now.
+  if (promptAt.has(paneId) && looksLikeShellPrompt(lines)) fresh.needs = fresh.working = false;
   screenCache.set(paneId, fresh);
   return fresh;
 }
@@ -94,7 +96,7 @@ function screenWorking(paneId: string) {
 }
 const track = (id: string) => {
   let t = tracks.get(id);
-  if (!t) { t = { lastWorkingAt: 0, bellAt: 0 }; tracks.set(id, t); }
+  if (!t) { t = { lastWorkingAt: 0 }; tracks.set(id, t); }
   return t;
 };
 
@@ -107,11 +109,6 @@ export function reportExplicit(paneId: string, raw: string) {
   const st = map[raw.toLowerCase()];
   if (!st) return;
   track(paneId).explicit = st === "none" ? undefined : { state: st, at: Date.now() };
-  evaluate(paneId);
-}
-
-export function reportBell(paneId: string) {
-  track(paneId).bellAt = Date.now();
   evaluate(paneId);
 }
 
@@ -134,7 +131,6 @@ function sniffAgentFromScreen(p: PaneInfo) {
   }
 }
 
-/** The shell drew its prompt again: an agent started by hand in this pane has exited. */
 // When each pane's shell last drew its prompt (OSC 133;A). In a pane started as an agent, the
 // shell only gets to its prompt once the agent has exited.
 const promptAt = new Map<string, number>();
@@ -153,14 +149,16 @@ export function looksLikeShellPrompt(tail: string[]): boolean {
   return /^PS [^>]*>$/.test(line) || /^[A-Z]:\\[^>]*>$/.test(line) || /^[\w.-]+@[\w.-]+[^$#%]*[$#%]$/.test(line) || /^[~/][^$#%]*[$#%]$/.test(line);
 }
 
+/** The shell drew its prompt again: an agent started by hand in this pane has exited. */
 export function reportPrompt(paneId: string, mark: string) {
   if (mark !== "A") return;
   promptAt.set(paneId, Date.now());
-  if (promptAt.size > 500) promptAt.clear();
   const p = get().panes[paneId];
   if (!p || !p.agentId) return;
   if (p.launchedAgent) {
-    if (p.state !== "idle") patchPane(paneId, { state: "idle", stateSince: Date.now() });
+    const t = tracks.get(paneId);
+    if (t) { t.working = false; t.lastWorkingAt = 0; }
+    patchPane(paneId, p.state !== "idle" ? { state: "idle", stateSince: Date.now(), titleSpinning: false } : { titleSpinning: false });
     return;
   }
   tracks.delete(paneId);
@@ -178,24 +176,32 @@ export function isWatched(paneId: string) {
   return true;
 }
 
+const EXPLICIT_MS = 10 * 60_000;
+const DONE_FLASH_MS = 1200;
+const GRACE_MS = 1500;
+
 function classify(p: PaneInfo, t: Track, now: number): AgentState {
   if (p.ptyId == null) return p.exited != null ? "idle" : p.state;
 
   // explicit reports win while they're fresh (agents re-report on change)
-  if (t.explicit && now - t.explicit.at < 10 * 60_000) {
+  if (t.explicit && now - t.explicit.at >= EXPLICIT_MS) t.explicit = undefined;
+  if (t.explicit) {
     const st = t.explicit.state;
     if (st === "done" || st === "idle") return p.state === "working" || p.state === "needs_you" ? "done" : p.state === "done" ? "done" : "idle";
     return st;
   }
 
-  if (screenNeedsYou(p.id)) return "needs_you";
-  const working = p.titleSpinning || screenWorking(p.id);
-  if (working) {
-    t.lastWorkingAt = now;
-    return "working";
-  }
+  const needs = screenNeedsYou(p.id);
+  const working = !needs && (p.titleSpinning || screenWorking(p.id));
+  // Nothing changed since the last look, or it would have been looked at: an agent that was
+  // working then was working until now.
+  if (working || t.working) t.lastWorkingAt = now;
+  t.working = working;
+  if (needs) return "needs_you";
+  if (working) return "working";
   // Grace period: spinners blink, so don't flap to done instantly.
-  if ((p.state === "working" || p.state === "needs_you") && now - t.lastWorkingAt < 1500 && now - lastOutputAt(p.id) < 3000) {
+  // (lastOutputAt is on the performance.now() clock.)
+  if ((p.state === "working" || p.state === "needs_you") && now - t.lastWorkingAt < GRACE_MS && performance.now() - lastOutputAt(p.id) < 3000) {
     return p.state;
   }
   if (p.state === "working" || p.state === "needs_you") return "done";
@@ -204,6 +210,22 @@ function classify(p: PaneInfo, t: Track, now: number): AgentState {
 }
 
 export function evaluate(paneId: string) {
+  update(paneId);
+  // States that change with time alone, and not only when the agent draws something.
+  const p = get().panes[paneId];
+  const t = tracks.get(paneId);
+  if (!p || !p.agentId || !t || p.ptyId == null) return void recheck.delete(paneId);
+  let ms = Infinity;
+  if (t.explicit) ms = Math.max(LOOK_MS, t.explicit.at + EXPLICIT_MS - Date.now());
+  // The grace period after a spinner stops, and the "done" flash of an agent you're watching.
+  if ((p.state === "working" || p.state === "needs_you") && !t.explicit && !t.working && !screenNeedsYou(paneId)) ms = LOOK_MS;
+  if (p.state === "done" && isWatched(paneId)) ms = LOOK_MS;
+  if (ms === Infinity) return void recheck.delete(paneId);
+  recheck.add(paneId);
+  wake(ms);
+}
+
+function update(paneId: string) {
   const s = get();
   const p = s.panes[paneId];
   if (!p || !p.agentId) return;
@@ -214,7 +236,7 @@ export function evaluate(paneId: string) {
   if (next === "done" && watched) {
     // Finished while you were looking: a brief "done" flash, then idle.
     if (p.state === "done") {
-      if (now - p.stateSince > 1200) next = "idle";
+      if (now - p.stateSince > DONE_FLASH_MS) next = "idle";
     } else if (p.state !== "working" && p.state !== "needs_you") {
       next = "idle";
     }
@@ -287,32 +309,80 @@ function updateTaskbar() {
   getCurrentWindow().setProgressBar(bar).catch(() => {});
 }
 
+// ── When to look ──────────────────────────────────────────────────────────
+// A pane is looked at a moment after it draws something or its title changes, and again while a
+// state is due to change with time alone (see evaluate). Terminals that are quiet cost nothing:
+// there is no polling, so an idle Termium runs no detection at all.
+
+const LOOK_MS = 400; // at most this often while a pane is drawing
+const ACTIVITY_MS = 1200; // reading the activity line
+const SNIFF_MS = 2000; // looking for an agent started by hand in a shell
+
+const changed = new Set<string>(); // panes that drew something since the last look
+const recheck = new Set<string>(); // panes whose state is due to change by itself
+const unread = new Set<string>(); // panes whose text hasn't been read since they last drew
+const readAt = new Map<string, number>(); // when that text was last read
+
+let started = false;
 let timer: number | null = null;
+let wakeAt = Infinity;
+function wake(inMs: number) {
+  if (!started) return;
+  const at = performance.now() + inMs;
+  if (timer != null) {
+    if (at >= wakeAt) return;
+    clearTimeout(timer);
+  }
+  wakeAt = at;
+  timer = window.setTimeout(look, inMs);
+}
+
+/** A pane drew something, or its title changed. */
+export function touch(paneId: string) {
+  changed.add(paneId);
+  // Shells are only read for an agent started by hand, so they can wait longer.
+  wake(get().panes[paneId]?.agentId ? LOOK_MS : SNIFF_MS);
+}
+
+function look() {
+  timer = null;
+  wakeAt = Infinity;
+  for (const id of changed) unread.add(id);
+  const due = new Set([...changed, ...recheck]);
+  changed.clear();
+  for (const id of due) evaluate(id);
+
+  const now = performance.now();
+  let next = Infinity;
+  for (const id of unread) {
+    const p = get().panes[id];
+    if (!p || p.ptyId == null) { unread.delete(id); continue; }
+    const wait = (readAt.get(id) ?? -Infinity) + (p.agentId ? ACTIVITY_MS : SNIFF_MS) - now;
+    if (wait > 0) { next = Math.min(next, wait); continue; }
+    unread.delete(id);
+    readAt.set(id, now);
+    if (p.agentId) readActivity(p);
+    else sniffAgentFromScreen(p);
+  }
+  if (next < Infinity) wake(next);
+}
+
+function readActivity(p: PaneInfo) {
+  const tail = screenTail(p.id, 30);
+  noteEdits(p.id, tail);
+  const lim = parseLimit(tail);
+  if (lim) onLimit(p.id, lim);
+  const a = lim ? `Usage limit${lim.label ? ` · resets ${lim.label}` : ""}` : activityFrom(tail);
+  if (a !== (p.activity ?? "")) patchPane(p.id, { activity: a });
+}
+
 export function startDetection() {
-  if (timer) return;
-  let tick = 0;
-  timer = window.setInterval(() => {
-    const s = get();
-    tick++;
-    for (const p of Object.values(s.panes)) {
-      if (p.agentId) {
-        evaluate(p.id);
-        if (tick % 3 === 0 && p.ptyId != null && activityCache.get(p.id) !== screenVersion(p.id)) {
-          activityCache.set(p.id, screenVersion(p.id));
-          const tail = screenTail(p.id, 30);
-          noteEdits(p.id, tail);
-          const lim = parseLimit(tail);
-          if (lim) onLimit(p.id, lim);
-          const a = lim ? `Usage limit${lim.label ? ` · resets ${lim.label}` : ""}` : activityFrom(tail);
-          if (a !== (p.activity ?? "")) patchPane(p.id, { activity: a });
-        }
-      } else if (tick % 5 === 0 && p.ptyId != null && sniffCache.get(p.id) !== screenVersion(p.id)) {
-        sniffCache.set(p.id, screenVersion(p.id)); // ~every 2 s, and only after new output
-        sniffAgentFromScreen(p);
-      }
-    }
-    updateTaskbar(); // also catches agents whose pane was closed
-  }, 400);
+  if (started) return;
+  started = true;
+  setScreenHook(touch);
+  // Terminals that drew before this point.
+  for (const id in get().panes) touch(id);
+  updateTaskbar();
 }
 
 // ── Live activity line ─────────────────────────────────────────────────────
@@ -360,8 +430,9 @@ export function forgetPane(paneId: string) {
   forgetResume(paneId);
   tracks.delete(paneId);
   screenCache.delete(paneId);
-  activityCache.delete(paneId);
-  sniffCache.delete(paneId);
+  promptAt.delete(paneId);
+  readAt.delete(paneId);
+  for (const set of [changed, recheck, unread]) set.delete(paneId);
 }
 
 /** Mark "done" agents in the visible tab as seen. */

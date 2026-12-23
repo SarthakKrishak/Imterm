@@ -1,15 +1,24 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Kbd } from "./primitives";
 
 // One global listener: any element with data-tip="Label|Ctrl+K" gets a tooltip. The first
 // one waits a moment; once a tooltip has been shown, moving to the next control shows its
 // tooltip at once (like macOS), until the pointer rests on nothing for a while.
 
-const FIRST_DELAY = 700;
+const FIRST_DELAY = 500;
 const WARM_FOR = 700;
+/** Space kept between a tooltip and the window's edges, and between it and its control. */
+const EDGE = 8;
+const GAP = 7;
+/** Up to this many characters a tooltip is always one line; longer ones are sentences and wrap. */
+const ONE_LINE = 56;
+
+interface Tip { text: string; anchor: DOMRect }
 
 export function TooltipLayer() {
-  const [tip, setTip] = useState<{ text: string; x: number; y: number; below: boolean } | null>(null);
+  const [tip, setTip] = useState<Tip | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     let timer: number | null = null;
     let current: HTMLElement | null = null;
@@ -26,10 +35,8 @@ export function TooltipLayer() {
       setTip(null);
     };
     const show = () => {
-      if (!current || !current.isConnected) return;
-      const r = current.getBoundingClientRect();
-      const below = r.top < 64;
-      setTip({ text: current.dataset.tip!, x: r.left + r.width / 2, y: below ? r.bottom + 8 : r.top - 8, below });
+      if (!current || !current.isConnected || !current.dataset.tip) return;
+      setTip({ text: current.dataset.tip, anchor: current.getBoundingClientRect() });
     };
     const over = (e: MouseEvent) => {
       const el = (e.target as HTMLElement | null)?.closest?.("[data-tip]") as HTMLElement | null;
@@ -46,21 +53,41 @@ export function TooltipLayer() {
     window.addEventListener("mouseover", over, { passive: true });
     window.addEventListener("mousedown", down, true);
     window.addEventListener("keydown", down, true);
+    window.addEventListener("wheel", down, { capture: true, passive: true });
     window.addEventListener("blur", blur);
     return () => {
       clear();
       window.removeEventListener("mouseover", over);
       window.removeEventListener("mousedown", down, true);
       window.removeEventListener("keydown", down, true);
+      window.removeEventListener("wheel", down, true);
       window.removeEventListener("blur", blur);
     };
   }, []);
+
+  // Placed from its measured size, before it's painted. (Centring it with a transform instead
+  // let the browser size the box to the room right of its left edge, so a tip near the window's
+  // right side was squeezed onto several lines.)
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !tip) return;
+    const { offsetWidth: w, offsetHeight: h } = el;
+    const a = tip.anchor;
+    const left = Math.max(EDGE, Math.min(a.left + a.width / 2 - w / 2, window.innerWidth - w - EDGE));
+    const above = a.top - GAP - h;
+    const below = a.bottom + GAP;
+    // Above its control, unless there's no room there (the title bar) and there is below.
+    const top = above >= EDGE || below + h > window.innerHeight - EDGE ? Math.max(EDGE, above) : below;
+    el.style.left = `${Math.round(left)}px`;
+    el.style.top = `${Math.round(top)}px`;
+  }, [tip]);
+
   if (!tip) return null;
   const [label, keys] = tip.text.split("|");
-  const left = Math.max(80, Math.min(tip.x, window.innerWidth - 80));
+  const long = label.length > ONE_LINE || label.includes("\n");
   return (
-    <div className={`tooltip ${tip.below ? "below" : ""}`} style={{ left, top: tip.y }} role="tooltip">
-      <span>{label}</span>
+    <div ref={ref} className={`tooltip ${long ? "long" : ""}`} role="tooltip">
+      <span className="tt-label">{label}</span>
       {keys && <Kbd keys={keys} />}
     </div>
   );

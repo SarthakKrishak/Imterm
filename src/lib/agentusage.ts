@@ -6,6 +6,8 @@
 
 import { get, patchPane } from "@/state/store";
 import { api } from "@/lib/api";
+import { every } from "@/lib/heartbeat";
+import { isSshPane } from "@/lib/ssh";
 import type { PaneInfo } from "@/types";
 
 const SUPPORTED = new Set(["claude", "codex"]);
@@ -16,7 +18,7 @@ const key = (p: PaneInfo) => `${p.agentId}|${p.cwd.replace(/[\\/]+$/, "").toLowe
 
 async function look() {
   if (document.visibilityState !== "visible") return;
-  const panes = Object.values(get().panes).filter((p) => p.agentId && SUPPORTED.has(p.agentId) && p.ptyId != null && p.cwd);
+  const panes = Object.values(get().panes).filter((p) => p.agentId && SUPPORTED.has(p.agentId) && p.ptyId != null && p.cwd && !isSshPane(p));
   const counts = new Map<string, number>();
   for (const p of panes) counts.set(key(p), (counts.get(key(p)) ?? 0) + 1);
   for (const p of panes) {
@@ -41,7 +43,7 @@ export function startAgentUsage() {
   if (started) return;
   started = true;
   setTimeout(() => void look(), 4000);
-  setInterval(() => void look(), EVERY_MS);
+  every(EVERY_MS, () => void look());
 }
 
 /** 1234 → "1.2k", 205377657 → "205M". */

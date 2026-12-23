@@ -44,7 +44,7 @@ const PaneHeader = memo(function PaneHeader({ paneId, multi, zoomed }: { paneId:
       )}
       {install && <span className={`ph-state st-text-${install.st}`}><Status state={install.st} size={6} />{install.text}</span>}
       {p.exited != null && !p.agentId && !install && <span className="ph-state st-text-idle">Exited</span>}
-      <span className="ph-cwd">{shortPath(p.cwd, home)}</span>
+      <span className="ph-cwd">{shell?.kind === "ssh" ? shell.program : shortPath(p.cwd, home)}</span>
       <span className="ph-actions">
         <IconButton size="xs" tip="Split right|Ctrl+Shift+D" onClick={() => { A.focusPane(paneId); A.splitFocused("right"); }}><Columns2 size={14} /></IconButton>
         <IconButton size="xs" tip="Split down|Ctrl+Shift+E" onClick={() => { A.focusPane(paneId); A.splitFocused("down"); }}><Rows2 size={14} /></IconButton>

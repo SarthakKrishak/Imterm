@@ -15,7 +15,7 @@ pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 pub struct ShellProfile {
     pub id: String,
     pub name: String,
-    /// pwsh | powershell | cmd | gitbash | wsl
+    /// pwsh | powershell | cmd | gitbash | wsl (the UI adds its SSH hosts as "ssh")
     pub kind: String,
     pub program: String,
     pub args: Vec<String>,
@@ -194,7 +194,8 @@ struct KnownAgent {
     id: &'static str,
     name: &'static str,
     bins: &'static [&'static str],
-    /// Arguments every launch adds (Ollama opens its own launcher: pick a coding tool and a model).
+    /// Arguments every launch adds (Ollama opens its own launcher: pick a coding tool and a model;
+    /// Goose and DeepSeek's harness need to be told what to start).
     args: &'static str,
     install: &'static str,
     resume: Option<&'static str>,
@@ -212,6 +213,8 @@ const KNOWN_AGENTS: &[KnownAgent] = &[
     KnownAgent { id: "opencode", name: "OpenCode", bins: &["opencode"], args: "", install: "npm install -g opencode-ai", resume: Some("--continue"), dirs: &[] },
     KnownAgent { id: "copilot", name: "Copilot CLI", bins: &["copilot"], args: "", install: "winget install --id GitHub.Copilot --exact", resume: None, dirs: &[] },
     KnownAgent { id: "cursor", name: "Cursor Agent", bins: &["cursor-agent"], args: "", install: "irm 'https://cursor.com/install?win32=true' | iex", resume: None, dirs: &[r"%LOCALAPPDATA%\cursor-agent"] },
+    KnownAgent { id: "muse", name: "Muse Code", bins: &["muse"], args: "", install: "irm https://dev.meta.ai/install.ps1 | iex", resume: None, dirs: &[r"%LOCALAPPDATA%\Programs\muse"] },
+    KnownAgent { id: "grok", name: "Grok", bins: &["grok"], args: "", install: "irm https://x.ai/cli/install.ps1 | iex", resume: Some("--continue"), dirs: &[r"%USERPROFILE%\.grok\bin"] },
     KnownAgent { id: "qwen", name: "Qwen Code", bins: &["qwen"], args: "", install: "npm install -g @qwen-code/qwen-code@latest", resume: None, dirs: &[] },
     KnownAgent { id: "pi", name: "Pi", bins: &["pi"], args: "", install: "powershell -c \"irm https://pi.dev/install.ps1 | iex\"", resume: Some("--continue"), dirs: &[r"%APPDATA%\npm"] },
     KnownAgent { id: "amp", name: "Amp", bins: &["amp"], args: "", install: "npm install -g @sourcegraph/amp", resume: None, dirs: &[] },
@@ -222,6 +225,16 @@ const KNOWN_AGENTS: &[KnownAgent] = &[
     KnownAgent { id: "kilo", name: "Kilo Code", bins: &["kilo"], args: "", install: "npm install -g @kilocode/cli", resume: None, dirs: &[] },
     KnownAgent { id: "auggie", name: "Auggie", bins: &["auggie"], args: "", install: "npm install -g @augmentcode/auggie", resume: None, dirs: &[] },
     KnownAgent { id: "crush", name: "Crush", bins: &["crush"], args: "", install: "winget install --id charmbracelet.crush --exact", resume: None, dirs: &[] },
+    KnownAgent { id: "dsh", name: "DeepSeek Harness", bins: &["dsh"], args: "web", install: "npm install -g @deepseek-ai/dsh", resume: None, dirs: &[] },
+    KnownAgent { id: "deepcode", name: "Deep Code", bins: &["deepcode"], args: "", install: "npm install -g @vegamo/deepcode-cli", resume: None, dirs: &[] },
+    KnownAgent { id: "codewhale", name: "CodeWhale", bins: &["codewhale"], args: "", install: "npm install -g codewhale", resume: Some("resume --last"), dirs: &[] },
+    KnownAgent { id: "vibe", name: "Mistral Vibe", bins: &["vibe"], args: "", install: "uv tool install --python 3.14 mistral-vibe", resume: None, dirs: &[r"%USERPROFILE%\.local\bin"] },
+    KnownAgent { id: "goose", name: "Goose", bins: &["goose"], args: "session", install: "irm https://raw.githubusercontent.com/aaif-goose/goose/main/download_cli.ps1 | iex", resume: Some("--resume"), dirs: &[r"%USERPROFILE%\.local\bin"] },
+    KnownAgent { id: "hermes", name: "Hermes Agent", bins: &["hermes"], args: "", install: "irm https://hermes-agent.nousresearch.com/install.ps1 | iex", resume: None, dirs: &[r"%LOCALAPPDATA%\hermes\bin"] },
+    KnownAgent { id: "continue", name: "Continue", bins: &["cn"], args: "", install: "npm install -g @continuedev/cli", resume: Some("--resume"), dirs: &[] },
+    KnownAgent { id: "qoder", name: "Qoder", bins: &["qodercli"], args: "", install: "npm install -g @qoder-ai/qodercli", resume: None, dirs: &[] },
+    KnownAgent { id: "codebuddy", name: "CodeBuddy", bins: &["codebuddy"], args: "", install: "npm install -g @tencent-ai/codebuddy-code", resume: None, dirs: &[] },
+    KnownAgent { id: "freebuff", name: "Freebuff", bins: &["freebuff"], args: "", install: "npm install -g freebuff", resume: None, dirs: &[] },
     KnownAgent { id: "aider", name: "Aider", bins: &["aider"], args: "", install: "powershell -ExecutionPolicy ByPass -c \"irm https://aider.chat/install.ps1 | iex\"", resume: None, dirs: &[r"%USERPROFILE%\.local\bin"] },
     KnownAgent { id: "ollama", name: "Ollama (local models)", bins: &["ollama"], args: "launch", install: "irm https://ollama.com/install.ps1 | iex", resume: None, dirs: &[r"%LOCALAPPDATA%\Programs\Ollama"] },
 ];
@@ -460,7 +473,7 @@ pub fn well_formed_dir(d: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -473,6 +486,20 @@ mod tests {
         assert!(well_formed_dir(r"%USERPROFILE%\.local\bin"));
         assert!(!well_formed_dir("%USERPROFILE%.local\u{8}in"));
         assert!(!well_formed_dir("%APPDATA%\npm"));
+    }
+
+    /// Every agent offered can be installed with one click, and none is listed twice.
+    #[test]
+    fn every_known_agent_is_installable() {
+        let mut seen = std::collections::HashSet::new();
+        for a in KNOWN_AGENTS {
+            assert!(seen.insert(a.id), "{} is listed twice", a.id);
+            assert!(crate::install::recipe(a.id).is_some(), "no install recipe for {}", a.id);
+        }
+    }
+
+    pub(crate) fn known_ids() -> Vec<&'static str> {
+        KNOWN_AGENTS.iter().map(|a| a.id).collect()
     }
 
     #[test]

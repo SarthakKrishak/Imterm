@@ -170,7 +170,7 @@ export interface PlanUsage {
 export interface ShellProfile {
   id: string;
   name: string;
-  kind: "pwsh" | "powershell" | "cmd" | "gitbash" | "wsl" | string;
+  kind: "pwsh" | "powershell" | "cmd" | "gitbash" | "wsl" | "ssh" | string;
   program: string;
   args: string[];
 }
@@ -183,6 +183,31 @@ export interface AgentDef {
   path?: string | null;
   installHint: string;
   resumeArgs?: string | null;
+}
+
+/** A machine to open terminals on, saved in Settings (src-tauri/src/ssh.rs). */
+export interface SshHost {
+  id: string;
+  name: string;
+  host: string;
+  user: string;
+  port: number | null;
+  keyFile: string;
+  /** Where to start and what to run there. */
+  folder: string;
+  command: string;
+  /** Its ports to reach on this PC: "3000, 8080:3000". */
+  forwards: string;
+  /** More ssh options, as on a command line. */
+  options: string;
+}
+
+/** What ssh.rs connects to: a saved host's fields, or a name from ~/.ssh/config. */
+export type SshTarget = { alias: string } | Omit<SshHost, "id" | "name">;
+
+export interface SshConfigHost {
+  alias: string;
+  detail: string;
 }
 
 export interface CustomAgent {
@@ -257,6 +282,7 @@ export interface Settings {
   /** Local model (Ollama) agents start on when the provider is "ollama". */
   ollamaModel: string;
   customAgents: CustomAgent[];
+  sshHosts: SshHost[];
   /** Phones on the network may control Termium (src-tauri/src/remote.rs). */
   remoteEnabled: boolean;
   remotePort: number;

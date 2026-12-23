@@ -5,16 +5,15 @@
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex-shrink: 0;
   border-radius: var(--r-sm); font-weight: 500; white-space: nowrap; letter-spacing: -0.005em;
-  transition: background-color var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast), transform var(--dur-fast);
+  transition: background-color var(--dur-fast), box-shadow var(--dur-fast), color var(--dur-fast);
 }
-.btn:active { transform: translateY(0.5px); }
 .btn-md { height: 32px; padding: 0 14px; font-size: var(--text); }
 .btn-sm { height: 28px; padding: 0 11px; font-size: var(--text-sm); }
 .btn-sm svg { width: 13px; height: 13px; }
-.btn-primary { background: var(--brand-gradient); color: var(--accent-ink); font-weight: 600; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, #000), inset 0 1px 0 rgba(255, 255, 255, 0.3), var(--accent-glow); }
-.btn-primary:hover { filter: brightness(1.08); }
-.btn-secondary { background: var(--bg-raised); color: var(--fg); box-shadow: inset 0 0 0 1px var(--line-2), var(--hi); }
-.btn-secondary:hover { background: var(--bg-raised-2); box-shadow: inset 0 0 0 1px var(--line-3), var(--hi); }
+.btn-primary { background: var(--primary); color: var(--primary-ink); font-weight: 550; }
+.btn-primary:hover { background: #fff; }
+.btn-secondary { background: var(--bg-raised); color: var(--fg); box-shadow: inset 0 0 0 1px var(--line-3); }
+.btn-secondary:hover { background: var(--bg-raised-2); }
 .btn-ghost { color: var(--fg-2); }
 .btn-ghost:hover { background: var(--hover); color: var(--fg); }
 .btn-danger { background: rgba(242, 107, 112, 0.1); color: #ff9195; box-shadow: inset 0 0 0 1px rgba(242, 107, 112, 0.28); }
@@ -42,7 +41,7 @@
 .kbd kbd {
   display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px;
   font: 500 10.5px/1 var(--font); color: var(--fg-3);
-  background: var(--bg-raised); border-radius: var(--r-xs); box-shadow: inset 0 0 0 1px var(--line-2), 0 1px 0 rgba(0, 0, 0, 0.4);
+  background: var(--bg-raised); border-radius: var(--r-xs); box-shadow: inset 0 0 0 1px var(--line-2);
 }
 
 /* ── Fields ─────────────────────────────────────────────────────────────── */
@@ -55,7 +54,7 @@
 }
 .input::placeholder, .textarea::placeholder { color: var(--fg-4); }
 .input:hover, .select:hover { border-color: var(--line-3); }
-.input:focus, .select:focus, .textarea:focus { border-color: var(--line-3); box-shadow: none; }
+.input:focus, .select:focus, .textarea:focus { border-color: var(--fg-4); box-shadow: none; }
 .input.sm { height: 28px; font-size: var(--text-sm); }
 .input.w-num { width: 96px; font-variant-numeric: tabular-nums; }
 .input.w-md { width: 220px; }
@@ -81,16 +80,18 @@
 
 .switch {
   position: relative; width: 32px; height: 18px; border-radius: 9px; flex-shrink: 0;
-  background: #2b2c32; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+  background: color-mix(in srgb, var(--fg) 18%, transparent);
   transition: background-color var(--dur);
 }
 .switch span {
   position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
-  background: #d8d8de; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-  transition: transform var(--dur) var(--ease-spring), background-color var(--dur);
+  background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  transition: transform var(--dur) var(--ease);
 }
-.switch.on { background: var(--brand-gradient); }
-.switch.on span { transform: translateX(14px); background: var(--accent-ink); }
+.switch:hover { background: color-mix(in srgb, var(--fg) 25%, transparent); }
+.switch.on { background: var(--ember); }
+.switch.on:hover { background: #f59263; }
+.switch.on span { transform: translateX(14px); }
 
 .segmented { display: inline-flex; gap: 2px; padding: 2px; background: var(--bg-input); border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--line-2); }
 .segmented button {
@@ -98,7 +99,7 @@
   transition: background-color var(--dur-fast), color var(--dur-fast);
 }
 .segmented button:hover { color: var(--fg-2); }
-.segmented button.on { background: var(--bg-raised-2); color: var(--fg); box-shadow: inset 0 0 0 1px var(--line-3), var(--shadow-sm); }
+.segmented button.on { background: var(--bg-raised-2); color: var(--fg); box-shadow: inset 0 0 0 1px var(--line-3); }
 .segmented .seg-n { margin-left: 5px; color: var(--fg-4); font-variant-numeric: tabular-nums; }
 .segmented button.on .seg-n { color: var(--fg-3); }
 
@@ -112,18 +113,11 @@
   background: conic-gradient(var(--st-working) 0 70%, transparent 70% 100%);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
   mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
-  /* Turned by the compositor in 12 steps a second. Measured with 21 spinners: a smooth 60 fps
-     turn cost ~8% of a core over idle; 12 steps cost ~1%, and, unlike a JavaScript timer, keep
-     turning evenly while the page is busy with heavy output. Half speed in the background;
-     minimised, the page is hidden and nothing is drawn. */
-  animation: st-spin 1s steps(12) infinite;
+  /* Turned by src/lib/spinner.ts, not by an animation: any running animation makes the browser
+     draw 60 frames a second. */
   will-change: transform;
 }
-.window-inactive .st-working { animation-duration: 2s; }
-@keyframes st-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) {
-  .st-working { animation: none; }
-}
+.covered .spin { animation-play-state: paused; } /* behind other windows: nobody sees it turn */
 .st-text-working { color: var(--st-working); }
 .st-text-needs_you { color: var(--st-needs-text); }
 .st-text-done { color: var(--st-done); }
@@ -148,13 +142,20 @@
 /* ── Tooltip ────────────────────────────────────────────────────────────── */
 
 .tooltip {
-  position: fixed; z-index: 1000; transform: translate(-50%, -100%); pointer-events: none;
-  display: flex; align-items: center; gap: 8px; max-width: 360px; padding: 5px 8px;
-  background: #1e1e1e; color: var(--fg); font-size: 12px; font-weight: 500; line-height: 1.35;
-  border-radius: 7px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 24px -6px rgba(0, 0, 0, 0.6);
+  /* left and top are set from its measured size (Tooltip.tsx) */
+  position: fixed; z-index: 1000; left: 0; top: 0; pointer-events: none;
+  display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 16px); min-height: 28px; padding: 5px 9px;
+  background: var(--bg-raised-2); color: var(--fg); font-size: 12px; font-weight: 500; line-height: 1.4;
+  border-radius: 7px; box-shadow: inset 0 0 0 1px var(--line-3), 0 6px 18px -4px rgba(0, 0, 0, 0.55);
   animation: in-fade var(--dur-fast) var(--ease);
 }
-.tooltip.below { transform: translate(-50%, 0); }.tooltip .kbd kbd { background: rgba(255, 255, 255, 0.06); }
+.tooltip .tt-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A sentence rather than a name: a readable measure, evenly filled. */
+.tooltip.long { max-width: min(300px, calc(100vw - 16px)); padding: 7px 10px; font-weight: 450; color: var(--fg-2); }
+/* Some tips are someone else's text (a skill's description can be a page long): four lines at most. */
+.tooltip.long .tt-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; white-space: pre-line; overflow-wrap: anywhere; }
+.tooltip .kbd { margin-right: -3px; }
+.tooltip .kbd kbd { background: rgba(255, 255, 255, 0.07); box-shadow: none; color: var(--fg-2); }
 
 /* ── Overlay scaffolding ────────────────────────────────────────────────── */
 
@@ -166,7 +167,7 @@
 /* Context menus open from anywhere, Settings included, so they sit above everything else. */
 .scrim.ctx { z-index: 135; }
 .menu.ctx { z-index: 140; }
-.scrim.dim { background: rgba(3, 3, 6, 0.58); backdrop-filter: blur(2px); animation: in-fade var(--dur) var(--ease); }
+.scrim.dim { background: rgba(0, 0, 0, 0.6); animation: in-fade var(--dur) var(--ease); }
 
 .menu {
   position: fixed; z-index: 100; padding: 5px; min-width: 200px;
@@ -224,10 +225,16 @@
   background-size: 480px 100%; animation: shimmer 1.2s linear infinite;
 }
 
-.empty-state { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 28px 18px; color: var(--fg-3); }
-.empty-state > svg { color: var(--fg-4); margin-bottom: 4px; }
-.empty-state .es-title { color: var(--fg); font-weight: 500; }
-.empty-state .es-desc { font-size: var(--text-sm); line-height: 1.55; max-width: 300px; }
+.empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 240px; padding: 40px 24px; text-align: center; color: var(--fg-3); }
+.empty-state .es-icon {
+  display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 10px; border-radius: var(--r-lg);
+  color: var(--fg-2); background: var(--bg-raised); box-shadow: inset 0 0 0 1px var(--line-2);
+}
+.empty-state .es-title { color: var(--fg); font-size: var(--text-md); font-weight: 600; letter-spacing: -0.01em; }
+.empty-state .es-desc { font-size: var(--text); line-height: 1.55; max-width: 340px; text-wrap: balance; }
+.empty-state .es-actions { display: flex; gap: 8px; margin-top: 16px; }
+/* On its own page, in the middle of it. */
+.empty-state.page { flex: 1; min-height: 0; padding-bottom: 12vh; }
 
 .code-block {
   display: block; padding: 10px 12px; border-radius: var(--r-sm); white-space: pre-wrap; word-break: break-all;
@@ -238,18 +245,22 @@
 /* ── Range ──────────────────────────────────────────────────────────────── */
 
 .range { -webkit-appearance: none; appearance: none; width: 180px; height: 18px; background: none; }
-.range::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--bg-raised-2); box-shadow: inset 0 0 0 1px var(--line-2); }
+.range::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--fg) 18%, transparent); }
 .range::-webkit-slider-thumb {
   -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%;
-  background: var(--fg); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); transition: transform var(--dur-fast);
+  background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
-.range:hover::-webkit-slider-thumb { transform: scale(1.12); }
 .range:disabled { opacity: 0.4; }
 
-/* Hand-drawn accents (src/ui/sketch.tsx): a pencil ring around empty-state icons, and an
-   underline under a few headings. Kept quiet: they decorate, never carry meaning. */
-.sk-under { position: relative; display: inline-block; }
-.sk-under-line { position: absolute; left: -2px; bottom: -8px; width: calc(100% + 4px); height: 10px; overflow: visible; color: var(--accent); opacity: 0.85; pointer-events: none; }
-.sk-ring { position: relative; display: inline-grid; place-items: center; flex: none; margin-bottom: 6px; color: var(--fg-3); }
-.sk-ring > svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; color: var(--fg-4); opacity: 0.75; }
-.sk-ring > :not(:first-child) { position: relative; }
+/* A light terminal theme keeps Termium's frame dark, but a terminal's own header, tabs and cards
+   sit on the light background: give everything inside them dark text and hairlines. */
+:root[data-term="light"] :is(.pane, .code-view, .peek, .ov-card, .theme-light) {
+  --fg: #1c1f24; --fg-2: #454b54; --fg-3: #636b76; --fg-4: #858d98;
+  --line: rgba(0, 0, 0, 0.08); --line-2: rgba(0, 0, 0, 0.12); --line-3: rgba(0, 0, 0, 0.2);
+  --hover: rgba(0, 0, 0, 0.045); --press: rgba(0, 0, 0, 0.08); --selected: rgba(0, 0, 0, 0.07);
+  --bg-chrome: color-mix(in srgb, var(--term-bg) 95%, #000); --bg-elev: var(--term-bg); --bg-input: var(--term-bg);
+  --bg-raised: color-mix(in srgb, var(--term-bg) 94%, #000); --bg-raised-2: color-mix(in srgb, var(--term-bg) 89%, #000);
+  --accent: #1c1f24; --accent-soft: rgba(0, 0, 0, 0.07); --accent-line: rgba(0, 0, 0, 0.3); --accent-ink: #fff;
+  --st-working: #1f6feb; --st-needs-text: #b4491a; --st-done: #1a7f4b; --st-error: #cf2b34;
+  color: var(--fg);
+}
