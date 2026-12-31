@@ -82,12 +82,20 @@ pub(crate) fn git(dir: &str, args: &[&str]) -> Result<String, String> {
     if crate::wsl::is_wsl(dir) {
         return crate::wsl::git(dir, args, &[]);
     }
+    git_bytes(dir, args).map(|b| String::from_utf8_lossy(&b).into_owned())
+}
+
+/// What git printed, byte for byte: a patch can hold text in any encoding.
+pub(crate) fn git_bytes(dir: &str, args: &[&str]) -> Result<Vec<u8>, String> {
+    if crate::wsl::is_wsl(dir) {
+        return crate::wsl::git_bytes(dir, args, &[]);
+    }
     crate::code::local_path(dir)?;
     let out = hidden(git_cmd(dir).args(args)).output().map_err(|e| format!("git not available: {e}"))?;
     if !out.status.success() {
         return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
     }
-    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    Ok(out.stdout)
 }
 
 #[derive(Serialize)]
@@ -606,6 +614,14 @@ pub fn checkpoint_stat(path: &str, sha: &str) -> Result<CheckpointStat, String> 
 
 // ── Opening things ─────────────────────────────────────────────────────────
 
+/// A folder for Explorer's command line, which it reads by its own rules: a comma ends an
+/// argument unless it's in quotes, and a quote straight after a backslash doesn't close them.
+fn explorer_arg(path: &str) -> String {
+    let p = path.replace('/', "\\");
+    let p = p.trim_end_matches('\\');
+    if p.ends_with(':') { format!("{p}\\") } else { format!("\"{p}\"") }
+}
+
 /// `explorer.exe <path>` *runs* a program or script when given one, so only folders go here.
 pub fn open_folder(path: &str) -> Result<(), String> {
     crate::code::local_path(path)?;
@@ -614,7 +630,7 @@ pub fn open_folder(path: &str) -> Result<(), String> {
     }
     let mut c = Command::new("explorer.exe");
     #[cfg(windows)]
-    c.arg(path);
+    c.raw_arg(explorer_arg(path));
     hidden(&mut c).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
@@ -627,6 +643,29 @@ fn reveal_in_explorer(file: &str) -> Result<(), String> {
     #[cfg(windows)]
     c.raw_arg(format!("/select,\"{file}\""));
     hidden(&mut c).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
+#[derive(Debug, PartialEq)]
+enum EditorKind {
+    /// VS Code and its relatives: `-g file:line:col`.
+    Code,
+    /// `file:line:col`.
+    Zed,
+    /// Just the file.
+    Other,
+}
+
+/// Which command line an editor takes, from the program's own name: the folders it sits in can
+/// be called anything.
+fn editor_kind(program: &Path) -> EditorKind {
+    let name = program.file_stem().map(|s| s.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+    if name.starts_with("zed") {
+        EditorKind::Zed
+    } else if ["code", "cursor", "windsurf", "vscodium", "codium"].iter().any(|n| name.starts_with(n)) {
+        EditorKind::Code
+    } else {
+        EditorKind::Other
+    }
 }
 
 pub fn open_in_editor(editor: Option<String>, file: &str, line: Option<u32>, col: Option<u32>) -> Result<(), String> {
@@ -644,17 +683,12 @@ pub fn open_in_editor(editor: Option<String>, file: &str, line: Option<u32>, col
             (Some(l), None) => format!("{file}:{l}"),
             _ => file.to_string(),
         };
-        let lower = ed_path.to_string_lossy().to_lowercase();
         let mut cmd = Command::new(&ed_path);
-        if lower.contains("zed") {
-            cmd.arg(&target);
-        } else if ["code", "cursor", "windsurf", "vscodium", "codium"].iter().any(|n| {
-            ed_path.file_stem().is_some_and(|s| s.to_string_lossy().to_ascii_lowercase().starts_with(n))
-        }) {
-            cmd.arg("-g").arg(&target);
-        } else {
-            cmd.arg(file);
-        }
+        match editor_kind(&ed_path) {
+            EditorKind::Zed => cmd.arg(&target),
+            EditorKind::Code => cmd.arg("-g").arg(&target),
+            EditorKind::Other => cmd.arg(file),
+        };
         return hidden(&mut cmd).spawn().map(|_| ()).map_err(|e| e.to_string());
     }
     // No editor: show it in Explorer. Opening it with its default app could run it
@@ -973,6 +1007,28 @@ mod tests {
         assert_eq!(findings.len(), 1);
         r.write("sample.txt", b"cleared\n");
         assert_eq!(crate::secretscan::scan_repo(|args| git(r.p(), args)).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn opens_the_right_folder_and_editor() {
+        assert_eq!(explorer_arg(r"C:\work\a, b\"), r#""C:\work\a, b""#);
+        assert_eq!(explorer_arg("C:/work"), r#""C:\work""#);
+        assert_eq!(explorer_arg(r"C:\"), r"C:\");
+        assert_eq!(editor_kind(Path::new(r"C:\Users\zedd\AppData\Local\Programs\Microsoft VS Code\bin\code.cmd")), EditorKind::Code);
+        assert_eq!(editor_kind(Path::new(r"C:\Zed\bin\zed.exe")), EditorKind::Zed);
+        assert_eq!(editor_kind(Path::new(r"C:\Windows\notepad.exe")), EditorKind::Other);
+    }
+
+    #[test]
+    fn secret_scan_covers_new_files_from_a_subfolder() {
+        // The space can be a folder inside the repository.
+        let r = Repo::new("subfolder");
+        r.write("app/keys.ts", b"password = \"K8qW4n2Rh7pZJX9G\"\n");
+        r.write("other/keys.ts", b"password = \"K8qW4n2Rh7pZJX9G\"\n");
+        let app = r.dir.join("app").to_string_lossy().into_owned();
+        let mut files: Vec<String> = crate::secretscan::scan_repo(|args| git(&app, args)).unwrap().into_iter().map(|f| f.file).collect();
+        files.sort();
+        assert_eq!(files, ["app/keys.ts", "other/keys.ts"]);
     }
 
     #[test]

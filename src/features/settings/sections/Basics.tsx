@@ -43,6 +43,9 @@ export function General() {
           <Button size="sm" onClick={() => setUi({ whatsNew: true })}>Open</Button>
         </Row>
       </Group>
+      <Group title="Privacy" footer="Turning it off also takes this PC out of the count.">
+        <Row label="Count this PC" desc="Once a day, sends a random number made on this PC, so we know how many people use Termium. Nothing about you, your files or your agents."><Toggle k="countMe" label="Count this PC" /></Row>
+      </Group>
     </>
   );
 }

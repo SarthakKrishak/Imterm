@@ -148,12 +148,9 @@ struct Pane {
 }
 
 impl Pane {
-    /// Kill the shell *and everything it started* (agents, MCP servers, dev servers…).
+    /// End the shell *and everything it started* (agents, MCP servers, dev servers…).
     fn kill_tree(&self) {
-        if let Some(pid) = self.pid {
-            crate::proctree::kill_tree(pid);
-        }
-        if let Some(job) = &self.job { job.terminate(); }
+        crate::proctree::end_pane(self.pid, self.job.as_ref());
         let _ = self.killer.lock().kill();
         self.flow.closed.store(true, Ordering::Relaxed);
         self.flow.cv.notify_all();
@@ -266,6 +263,14 @@ impl MetaLimiter {
             }
             if out.len() < MAX_METAS_PER_BATCH {
                 out.push(m);
+                continue;
+            }
+            // Full: the newest of a kind replaces the last one, so the UI never ends on an old
+            // title or folder.
+            let kind = std::mem::discriminant(&m);
+            match out.iter().rposition(|x| std::mem::discriminant(x) == kind) {
+                Some(i) => out[i] = m,
+                None => out.push(m),
             }
         }
         out.extend(progress);
@@ -621,6 +626,17 @@ mod tests {
         // Anything else is still capped per batch.
         let mut v: Vec<Meta> = (0..1000).map(|i| Meta::Title(format!("t{i}"))).collect();
         assert_eq!(l.filter(&mut v, t0).len(), MAX_METAS_PER_BATCH);
+    }
+
+    #[test]
+    fn a_flood_still_ends_on_the_last_title_and_folder() {
+        let mut l = MetaLimiter::default();
+        let mut v: Vec<Meta> = (0..200).map(|i| Meta::Title(format!("t{i}"))).collect();
+        v.extend((0..200).map(|i| Meta::Cwd(format!("d{i}"))));
+        let out = l.filter(&mut v, Instant::now());
+        assert!(out.contains(&Meta::Title("t199".into())), "the UI would keep an old title");
+        assert!(out.contains(&Meta::Cwd("d199".into())), "the UI would keep an old folder");
+        assert!(out.len() <= MAX_METAS_PER_BATCH + 1);
     }
 
     #[test]

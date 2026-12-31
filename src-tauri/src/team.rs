@@ -126,13 +126,17 @@ fn read_meta(meta: &Path, log: &Path) -> Meta {
     }
     let v: serde_json::Value = fs::read_to_string(meta).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
     let str_of = |k: &str| v[k].as_str().map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
-    let description = str_of("description").or_else(|| str_of("name")).unwrap_or_else(|| first_prompt(log));
+    let description = str_of("description").or_else(|| str_of("name")).or_else(|| first_prompt(log));
+    let named = description.is_some();
     let m = Meta {
         kind: str_of("agentType").or_else(|| str_of("agentName")).unwrap_or_else(|| "agent".into()),
-        description: one_line(&description, 120),
+        description: one_line(description.as_deref().unwrap_or("Agent"), 120),
         model: str_of("model"),
         finished: v["finished"].as_bool().unwrap_or(false),
     };
+    if !named {
+        return m; // its first line isn't there yet: look again next time
+    }
     let mut metas = METAS.lock();
     if metas.len() > 500 {
         metas.clear();
@@ -141,15 +145,14 @@ fn read_meta(meta: &Path, log: &Path) -> Meta {
     m
 }
 
-/// An agent without a meta file: name it after the start of its task.
-fn first_prompt(log: &Path) -> String {
+/// An agent without a meta file: name it after the start of its task (None until it's logged).
+fn first_prompt(log: &Path) -> Option<String> {
     let mut buf = vec![0u8; 16 * 1024];
     let n = fs::File::open(log).and_then(|mut f| f.read(&mut buf)).unwrap_or(0);
     let text = String::from_utf8_lossy(&buf[..n]);
     text.lines()
         .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
         .find_map(|v| v["message"]["content"].as_str().map(String::from))
-        .unwrap_or_else(|| "Agent".into())
 }
 
 fn one_line(s: &str, max: usize) -> String {
@@ -318,6 +321,18 @@ mod tests {
         let d = std::env::temp_dir().join(format!("termium-team-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         d
+    }
+
+    #[test]
+    fn an_agent_seen_before_its_first_line_still_gets_its_name() {
+        let d = scratch("early");
+        fs::create_dir_all(&d).unwrap();
+        let (meta, log) = (d.join("agent-a.meta.json"), d.join("agent-a.jsonl"));
+        fs::write(&log, "").unwrap();
+        assert_eq!(read_meta(&meta, &log).description, "Agent");
+        fs::write(&log, "{\"message\":{\"content\":\"Fix the login page\"}}\n").unwrap();
+        assert_eq!(read_meta(&meta, &log).description, "Fix the login page");
+        let _ = fs::remove_dir_all(&d);
     }
 
     #[test]

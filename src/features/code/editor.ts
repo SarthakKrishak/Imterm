@@ -227,6 +227,8 @@ export interface Editor {
    * first changed line, or null when nothing changed.
    */
   applyExternal(state: EditorState, next: string): { state: EditorState; line: number } | null;
+  /** Put a file's state on screen. What an agent just changed in it stays lit for a moment. */
+  open(state: EditorState): void;
   /** Show which lines differ from the last commit (null: no marks), on the visible document. */
   showChanges(changes: LineChanges | null): void;
   destroy(): void;
@@ -251,6 +253,10 @@ export function createEditor(parent: HTMLElement, opts: EditorCallbacks): Editor
   const view = new EditorView({ parent, state: EditorState.create({ doc: "", extensions: base([]) }) });
   callbacks.set(view, opts);
   let flashTimer = 0;
+  const fade = () => {
+    clearTimeout(flashTimer);
+    flashTimer = window.setTimeout(() => view.dispatch({ effects: flash.of(null) }), 4000);
+  };
   return {
     view,
     async createState(name, text) {
@@ -268,12 +274,15 @@ export function createEditor(parent: HTMLElement, opts: EditorCallbacks): Editor
       if (view.state === state) {
         view.dispatch(spec);
         out = view.state;
-        clearTimeout(flashTimer);
-        flashTimer = window.setTimeout(() => view.dispatch({ effects: flash.of(null) }), 4000);
+        fade();
       } else {
         out = state.update(spec).state;
       }
       return { state: out, line: out.doc.lineAt(span.from).number };
+    },
+    open(state) {
+      view.setState(state);
+      fade();
     },
     showChanges(changes) {
       view.dispatch({ effects: setChanges.of(changes), annotations: Transaction.addToHistory.of(false) });

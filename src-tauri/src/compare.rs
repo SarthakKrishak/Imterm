@@ -5,7 +5,7 @@
 //!
 //! Nothing here runs in the background: each call is one user action or one panel refresh.
 
-use crate::system::{check_branch, check_sha, git, git_env, parse_numstat_z, repo_relative, snapshot_tree, ChangedFile};
+use crate::system::{check_branch, check_sha, git, git_bytes, git_env, parse_numstat_z, repo_relative, snapshot_tree, ChangedFile};
 use parking_lot::Mutex;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -150,17 +150,17 @@ pub fn worktree_apply(repo: &str, dir: &str, base: &str, label: &str) -> Result<
         return Err("Pick an agent's worktree, not the main folder.".into());
     }
     let tree = snapshot(&wt, true)?;
-    let patch = git(&wt, &["diff", "--binary", "--full-index", "--no-ext-diff", "--no-textconv", "--no-renames", base, &tree])?;
-    if patch.trim().is_empty() {
+    let patch = git_bytes(&wt, &["diff", "--binary", "--full-index", "--no-ext-diff", "--no-textconv", "--no-renames", base, &tree])?;
+    if patch.trim_ascii().is_empty() {
         return Err("This agent didn't change anything.".into());
     }
-    let files = patch.lines().filter(|l| l.starts_with("diff --git ")).count();
+    let files = patch.split(|&b| b == b'\n').filter(|l| l.starts_with(b"diff --git ")).count();
     let checkpoint = crate::system::checkpoint_create(&root, &format!("Before applying {label}"), true)?.map(|c| c.label);
 
     static SEQ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let file = std::env::temp_dir().join(format!("termium-apply-{}-{seq}.patch", std::process::id()));
-    std::fs::write(&file, patch.as_bytes()).map_err(|e| e.to_string())?;
+    std::fs::write(&file, &patch).map_err(|e| e.to_string())?;
     let file_s = file.to_string_lossy().into_owned();
     let plain = git(&root, &["-c", "core.autocrlf=false", "apply", "--whitespace=nowarn", &file_s]);
     let result = match plain {
@@ -168,8 +168,8 @@ pub fn worktree_apply(repo: &str, dir: &str, base: &str, label: &str) -> Result<
         Err(_) => {
             // Your folder moved on since the agents started: merge line by line instead.
             let three = git(&root, &["-c", "core.autocrlf=false", "apply", "--3way", "--whitespace=nowarn", &file_s]);
-            let conflicts: Vec<String> = git(&root, &["diff", "--name-only", "--diff-filter=U"])
-                .map(|s| s.lines().map(String::from).filter(|l| !l.is_empty()).collect())
+            let conflicts: Vec<String> = git(&root, &["diff", "--name-only", "--diff-filter=U", "-z"])
+                .map(|s| s.split('\0').filter(|l| !l.is_empty()).map(String::from).collect())
                 .unwrap_or_default();
             match three {
                 Ok(_) => Ok(ApplyResult { files, conflicts, checkpoint }),
@@ -243,6 +243,27 @@ mod tests {
         assert_eq!(applied.files, 2);
         worktree_remove(&repo, &wt, "compare/w/codex").unwrap();
         wsl("cd /tmp/termium-cmp && grep -q TWO a.txt && test -f b.txt && ! git rev-parse --verify -q refs/heads/compare/w/codex && rm -rf /tmp/termium-cmp /tmp/termium-cmp.worktrees");
+    }
+
+    #[test]
+    fn apply_keeps_text_in_other_encodings() {
+        let base_dir = std::env::temp_dir().join(format!("termium-compare-enc-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base_dir);
+        let repo = base_dir.join("repo");
+        std::fs::create_dir_all(&repo).unwrap();
+        sh(&repo, &["init", "-q", "-b", "main"]);
+        std::fs::write(repo.join("latin1.txt"), b"caf\xe9\nold\n").unwrap();
+        sh(&repo, &["add", "."]);
+        sh(&repo, &["commit", "-q", "-m", "first"]);
+        let repo_s = repo.to_string_lossy().into_owned();
+        let head = repo_head(&repo_s).unwrap();
+        let wt = crate::system::git_worktree_add(&repo_s, "compare/enc/claude").unwrap();
+        std::fs::write(Path::new(&wt).join("latin1.txt"), b"caf\xe9\nna\xefve\n").unwrap();
+        let applied = worktree_apply(&repo_s, &wt, &head.sha, "Claude");
+        assert!(applied.is_ok(), "{:?}", applied.err());
+        assert_eq!(std::fs::read(repo.join("latin1.txt")).unwrap(), b"caf\xe9\nna\xefve\n");
+        worktree_remove(&repo_s, &wt, "compare/enc/claude").unwrap();
+        let _ = std::fs::remove_dir_all(&base_dir);
     }
 
     #[test]

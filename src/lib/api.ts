@@ -25,6 +25,8 @@ export { finishWrites, protectStore };
 
 export const api = {
   listProfiles: (customAgents: CustomAgent[]) => invoke<Profiles>("list_profiles", { customAgents }),
+  /** Count this PC as one that uses Termium (at most once a day), or take it out of the count. */
+  countPc: (on: boolean) => invoke<void>("count_pc", { on }),
   /** Host names in ~/.ssh/config. */
   sshConfigHosts: () => invoke<SshConfigHost[]>("ssh_config_hosts"),
   /** Rejects with what's wrong with a host's fields; doesn't connect. */

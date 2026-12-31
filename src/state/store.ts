@@ -34,6 +34,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lastSeenVersion: "",
   explorerMenu: true,
   clipboardHistory: true,
+  countMe: true,
   clipboardMax: 200,
   autoCheckpoint: true,
   openrouterModel: "",

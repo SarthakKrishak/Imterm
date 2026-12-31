@@ -114,7 +114,9 @@ pub fn scan_repo(git: impl Fn(&[&str]) -> Result<String, String>) -> Result<Vec<
         scan_unified_diff(&git(args)?, &mut out);
     }
     let root = git(&["rev-parse", "--show-toplevel"])?.trim().to_string();
-    let untracked = git(&["ls-files", "--others", "--exclude-standard", "-z"]).unwrap_or_default();
+    // The whole repository, named from its root, as `git diff` does above: the space can be a
+    // folder inside it.
+    let untracked = git(&["ls-files", "--others", "--exclude-standard", "--full-name", "-z", "--", ":/"]).unwrap_or_default();
     for rel in untracked.split('\0').filter(|f| !f.is_empty()) {
         if out.len() >= MAX_FINDINGS {
             break;

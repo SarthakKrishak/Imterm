@@ -217,14 +217,16 @@ fn codex_event_usage(v: &serde_json::Value) -> Option<AgentUsage> {
 pub fn codex(home: &Path, cwd: &str, since_ms: u64) -> Option<AgentUsage> {
     let root = std::env::var_os("CODEX_HOME").filter(|v| !v.is_empty()).map(PathBuf::from)
         .unwrap_or_else(|| home.join(".codex")).join("sessions");
-    // Rollouts live in day folders; a session can only be in the last few days' folders.
+    codex_in(&root, cwd, since_ms)
+}
+
+fn codex_in(root: &Path, cwd: &str, since_ms: u64) -> Option<AgentUsage> {
+    // Rollouts live in the folder of the day the session began. A continued one keeps growing
+    // there, which doesn't change the folder's own time, so every log's time is checked.
     let mut candidates = vec![];
-    for year in fs::read_dir(&root).ok()?.flatten().map(|e| e.path()) {
+    for year in fs::read_dir(root).ok()?.flatten().map(|e| e.path()) {
         for month in fs::read_dir(&year).into_iter().flatten().flatten().map(|e| e.path()) {
             for day in fs::read_dir(&month).into_iter().flatten().flatten().map(|e| e.path()) {
-                if modified_ms(&day) + SLACK_MS < since_ms {
-                    continue; // nothing written there since the pane started
-                }
                 for f in fs::read_dir(&day).into_iter().flatten().flatten().map(|e| e.path()) {
                     let m = modified_ms(&f);
                     if crate::planusage::is_codex_log(&f) && m + SLACK_MS >= since_ms {
@@ -269,6 +271,25 @@ mod tests {
         let next = r#"{"type":"assistant","message":{"id":"msg_2","usage":{"input_tokens":1,"output_tokens":9}}}"#;
         tally_claude(&mut t, next);
         assert_eq!(t.usage.tokens, 1162);
+    }
+
+    #[test]
+    fn codex_session_continued_from_an_older_day() {
+        // `codex resume` appends to the session's own log, in the folder of the day it began.
+        // Appending doesn't change that folder's own time.
+        let home = std::env::temp_dir().join(format!("termium-codex-old-{}", std::process::id()));
+        let day = home.join(".codex/sessions/2026/01/02");
+        fs::create_dir_all(&day).unwrap();
+        let f = day.join("rollout-old.jsonl");
+        fs::write(&f, concat!(
+            r#"{"type":"session_meta","payload":{"cwd":"E:/code/app"}}"#, "\n",
+            r#"{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":100,"output_tokens":10}}}}"#, "\n",
+        )).unwrap();
+        let later = std::time::SystemTime::now() + std::time::Duration::from_secs(3600);
+        fs::OpenOptions::new().append(true).open(&f).unwrap().set_modified(later).unwrap();
+        let since = later.duration_since(UNIX_EPOCH).unwrap().as_millis() as u64;
+        assert_eq!(codex_in(&home.join(".codex/sessions"), "E:/code/app", since).map(|u| u.tokens), Some(100));
+        let _ = fs::remove_dir_all(&home);
     }
 
     #[test]

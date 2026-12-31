@@ -37,6 +37,7 @@ const INDEX: [Section, string, string?][] = [
   ["general", "Reopen tabs on launch", "restore session startup"],
   ["general", "Confirm before quitting", "close exit working"],
   ["general", "Updates", "version upgrade what's new release notes"],
+  ["general", "Count this PC", "privacy telemetry analytics statistics usage users"],
   ["appearance", "Theme", "colour color dark light"],
   ["appearance", "Font family", "typeface jetbrains mono"],
   ["appearance", "Font size", "zoom text bigger smaller"],

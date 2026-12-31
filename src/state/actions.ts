@@ -802,6 +802,7 @@ export function updateSettings(patch: Partial<Settings>) {
   if (patch.sshHosts) syncSshProfiles();
   if (patch.customAgents) reloadProfiles().then(() => syncExplorerMenu(false));
   if (patch.clipboardHistory !== undefined) api.clipboardWatch(patch.clipboardHistory).catch(() => {});
+  if (patch.countMe !== undefined && get().settings.onboarded) api.countPc(patch.countMe).catch(() => {});
   if (patch.explorerMenu !== undefined) syncExplorerMenu(true);
 }
 
@@ -1072,6 +1073,7 @@ export async function boot(fonts: Promise<unknown>) {
   if (!get().settings.onboarded) setUi({ onboarding: true });
   else void import("@/lib/updates").then((u) => u.maybeShowWhatsNew());
   void import("@/lib/updates").then((u) => u.startUpdateChecks());
+  void import("@/lib/usercount").then((m) => m.startUserCount());
   startDetection();
   void import("@/lib/agentusage").then((m) => m.startAgentUsage());
   void import("@/lib/team").then((m) => m.startTeams());

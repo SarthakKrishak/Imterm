@@ -15,6 +15,8 @@ const WEBVIEW2_URL: &str = "https://go.microsoft.com/fwlink/p/?LinkId=2124703";
 /// Passed to the restarted Termium: move the cache aside before anything opens it.
 pub const RESET_FLAG: &str = "--reset-webview";
 static AFTER_RESET: AtomicBool = AtomicBool::new(false);
+/// The page ran: from here on a failure isn't about starting.
+pub static STARTED: AtomicBool = AtomicBool::new(false);
 
 pub fn log_path() -> PathBuf {
     crate::system::config_dir().join("startup-error.log")
@@ -48,7 +50,8 @@ fn wide(s: &str) -> Vec<u16> {
 /// Returns true for Yes when `yes_no`, else shows an OK box.
 fn message_box(text: &str, yes_no: bool) -> bool {
     use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, IDYES, MB_ICONERROR, MB_OK, MB_SETFOREGROUND, MB_YESNO};
-    let (t, m) = (wide("Termium couldn't start"), wide(text));
+    let title = if STARTED.load(Ordering::Relaxed) { "Termium has to close" } else { "Termium couldn't start" };
+    let (t, m) = (wide(title), wide(text));
     let kind = if yes_no { MB_YESNO } else { MB_OK };
     unsafe { MessageBoxW(std::ptr::null_mut(), m.as_ptr(), t.as_ptr(), kind | MB_ICONERROR | MB_SETFOREGROUND) == IDYES }
 }
@@ -88,6 +91,13 @@ fn offer_reset(problem: &str, details: &str) -> bool {
 /// Termium couldn't start: log it and tell the user what to do.
 pub fn report(err: &str) {
     log(err);
+    if STARTED.load(Ordering::Relaxed) {
+        message_box(
+            &format!("Something went wrong inside Termium. Your tabs come back when you open it again.\n\nDetails: {}\n\nFull report: {}", short(err), log_path().display()),
+            false,
+        );
+        return;
+    }
     let lower = err.to_ascii_lowercase();
     if lower.contains("webview") {
         offer_reset("Termium's display engine (Microsoft Edge WebView2) didn't start.", err);

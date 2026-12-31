@@ -5,6 +5,7 @@ import { useStore, setUi, get, agentName, toast } from "@/state/store";
 import * as reg from "@/terminal/registry";
 import { addSnippet, removeSnippet } from "@/lib/snippets";
 import { cleanTitle } from "@/lib/util";
+import { sendUnlessAsking } from "@/lib/review";
 import { AgentGlyph } from "@/ui/icons";
 import { Button, IconButton, Kbd, Status } from "@/ui/primitives";
 
@@ -54,10 +55,12 @@ function ComposerInner() {
   const send = () => {
     const body = text.trim();
     if (!body || !valid.length) return;
-    for (const id of valid) reg.submit(id, body);
-    toast(valid.length === 1 ? "Prompt sent" : `Prompt sent to ${valid.length} agents`, "success");
-    setText("");
-    if (valid.length === 1) close();
+    sendUnlessAsking(valid, () => {
+      for (const id of valid) reg.submit(id, body);
+      toast(valid.length === 1 ? "Prompt sent" : `Prompt sent to ${valid.length} agents`, "success");
+      setText("");
+      if (valid.length === 1) close();
+    });
   };
 
   const s = get();

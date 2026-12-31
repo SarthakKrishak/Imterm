@@ -31,6 +31,7 @@ mod ssh;
 mod system;
 mod team;
 mod usage;
+mod usercount;
 mod winenv;
 mod wsl;
 
@@ -123,6 +124,12 @@ async fn skills_install(source: String, skill_id: String, commit: String) -> Res
     blocking(move || skills::install(&source, &skill_id, &commit)).await?
 }
 
+/// Count this PC as one that uses Termium (at most once a day), or take it out of the count.
+#[tauri::command]
+async fn count_pc(on: bool) -> Result<(), String> {
+    blocking(move || usercount::set(on)).await?
+}
+
 /// Watch the skill folders (yours, and `project`'s); changes arrive as `skills-changed` events.
 #[tauri::command]
 async fn skills_watch(app: AppHandle, project: Option<String>) -> Result<(), String> {
@@ -175,6 +182,7 @@ static PAGE_READY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool
 #[tauri::command]
 fn page_ready() {
     PAGE_READY.store(true, std::sync::atomic::Ordering::Relaxed);
+    fatal::STARTED.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
 #[tauri::command]
@@ -808,6 +816,7 @@ pub fn run() {
             skills_install,
             skills_remove,
             skills_watch,
+            count_pc,
             pty_spawn,
             ssh_config_hosts,
             ssh_check,

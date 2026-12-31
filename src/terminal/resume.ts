@@ -4,31 +4,34 @@
 
 import { agentName, get, toast } from "@/state/store";
 import { lastInputAt, screenTail, sendText } from "./registry";
-import { parseLimit, type LimitInfo } from "./limits";
+import { LimitWatch, parseLimit, type LimitInfo } from "./limits";
 
 const RESUMABLE = new Set(["codex"]); // agents that don't resume on their own
 const AFTER_RESET_MS = 60_000;
 const MAX_WAIT_MS = 24 * 60 * 60 * 1000; // like Claude Code: further out than a day, don't wait
 
-const scheduled = new Map<string, { resetAt: number; timer: number; hitAt: number }>();
+const panes = new Map<string, { watch: LimitWatch; timer: number }>();
 
-export function onLimit(paneId: string, lim: LimitInfo) {
+/** What a pane's screen says about a limit now (null: nothing), on every read of it. */
+export function onLimit(paneId: string, lim: LimitInfo | null) {
+  if (!lim) { panes.get(paneId)?.watch.gone(); return; }
   const s = get();
   const p = s.panes[paneId];
   if (!p?.agentId || !RESUMABLE.has(p.agentId) || !s.settings.resumeAfterLimit || !lim.resetAt) return;
-  const prev = scheduled.get(paneId);
-  if (prev && prev.resetAt === lim.resetAt) return;
-  if (prev) clearTimeout(prev.timer);
+  const pane = panes.get(paneId) ?? { watch: new LimitWatch(), timer: 0 };
+  if (!pane.watch.isNew(lim)) return;
   const wait = lim.resetAt - Date.now() + AFTER_RESET_MS;
   if (wait > MAX_WAIT_MS) return;
+  clearTimeout(pane.timer);
   const hitAt = performance.now();
-  const timer = window.setTimeout(() => fire(paneId, hitAt), Math.max(0, wait));
-  scheduled.set(paneId, { resetAt: lim.resetAt, timer, hitAt });
+  pane.watch.start(lim);
+  pane.timer = window.setTimeout(() => fire(paneId, hitAt), Math.max(0, wait));
+  panes.set(paneId, pane);
   toast(`${agentName(s, p)} hit its usage limit — Termium will continue it at ${lim.label}. Turn this off in Settings → Agents.`, "info");
 }
 
 function fire(paneId: string, hitAt: number) {
-  scheduled.delete(paneId);
+  panes.get(paneId)?.watch.finish();
   const s = get();
   const p = s.panes[paneId];
   if (!p || !s.settings.resumeAfterLimit) return;
@@ -39,7 +42,6 @@ function fire(paneId: string, hitAt: number) {
 }
 
 export function forgetResume(paneId: string) {
-  const prev = scheduled.get(paneId);
-  if (prev) clearTimeout(prev.timer);
-  scheduled.delete(paneId);
+  clearTimeout(panes.get(paneId)?.timer);
+  panes.delete(paneId);
 }

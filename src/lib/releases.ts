@@ -21,6 +21,24 @@ export const fixTitle = (i: ReleaseItem) => i.title.charAt(5).toUpperCase() + i.
 
 export const RELEASES: Release[] = [
   {
+    version: "0.5.2",
+    date: "December 2026",
+    items: [
+      { title: "Counting how many people use Termium", text: "Once a day, Termium now sends a random number it made up on your PC, so we know how many people use it. Nothing about you, your files or your agents is sent. Turn it off in Settings → General → Count this PC." },
+      { title: "Quicker to start", text: "Finding your installed agents now takes a fraction of the time, so the first tab opens sooner." },
+      { title: "Fix: notes on lines stay where they belong", text: "Notes in Changes and Compare follow their code while an agent keeps editing, and one you're still writing is never lost. If its line is gone, the note is shown at the top." },
+      { title: "Fix: sending while an agent asks something", text: "Sending notes or a prompt to an agent that's asking for permission could answer the question for you. Termium now asks first." },
+      { title: "Fix: typing in the Code view", text: "Ctrl+C, Ctrl+V, Shift+Enter, Ctrl+Shift+K and Alt+arrows now work in the file you're editing, instead of going to the terminal." },
+      { title: "Fix: agents' edits that didn't show", text: "A file open in the Code view, or just being opened, always shows the last thing an agent wrote to it." },
+      { title: "Fix: a checkpoint no longer stops an agent", text: "When git can't read a file, Termium tells you there's no checkpoint and starts the agent anyway." },
+      { title: "Fix: applying a compare result with other encodings", text: "Files that aren't UTF-8, and names with accents, are applied exactly as the agent left them." },
+      { title: "Fix: closing a tab", text: "Programs you opened from it in their own window, such as your editor, stay open. What it left running in the background still ends." },
+      { title: "Fix: keep going after a usage limit", text: "Reading the same limit message again no longer starts the wait over or puts it off to the next day." },
+      { title: "Fix: shortcuts on other keyboards", text: "Ctrl shortcuts work when your keyboard types Russian, Greek, Hindi or another alphabet." },
+      { title: "Fix: the secret check covers every new file", text: "Before you commit from a folder inside a project, new files elsewhere in the project are checked too." },
+    ],
+  },
+  {
     version: "0.5.1",
     date: "December 2026",
     items: [

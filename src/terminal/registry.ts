@@ -59,6 +59,8 @@ interface Entry {
 
 const entries = new Map<string, Entry>();
 const ptyToPane = new Map<number, string>();
+/** Programs that ended before the page was told their id (`spawn` picks these up). */
+const endedEarly = new Map<number, number | null>();
 
 type KeyHandler = (e: KeyboardEvent, paneId: string) => boolean;
 let keyHandler: KeyHandler = () => false;
@@ -468,11 +470,16 @@ async function spawn(e: Entry) {
   };
   try {
     if (pane.launchedAgent && pane.agentId && get().settings.autoCheckpoint) {
-      const info = await api.gitInfo(pane.cwd);
+      const info = await api.gitInfo(pane.cwd).catch(() => ({ isRepo: false }));
       if (!current()) return;
       if (info.isRepo) {
         const label = get().profiles.agents.find((a) => a.id === pane.agentId)?.name ?? pane.agentId;
-        const saved = await api.checkpointCreate(pane.cwd, "Before " + label, false);
+        // One file git can't read (locked, or with a name Windows reserves) fails the whole
+        // checkpoint. Say so, but let the agent start: it would fail every time.
+        const saved = await api.checkpointCreate(pane.cwd, "Before " + label, false).catch((err) => {
+          if (current()) toast(`No checkpoint before ${label} — You can't undo this session from Checkpoints. ${err}`, "error");
+          return null;
+        });
         if (!current()) return;
         if (saved) toast("Checkpoint saved. Restore it from Changes → Checkpoints.", "success");
       }
@@ -508,6 +515,7 @@ async function spawn(e: Entry) {
     patchPane(e.paneId, { ptyId: id, exited: undefined, resume: false });
     // In case the size changed while spawning
     if (e.cols && e.rows && (e.cols !== e.term.cols || e.rows !== e.term.rows)) api.resize(id, e.term.cols, e.term.rows).catch(() => {});
+    if (endedEarly.has(id)) onExit(id, endedEarly.get(id) ?? null);
   } catch (err) {
     if (!current()) return;
     e.exited = true;
@@ -515,6 +523,7 @@ async function spawn(e: Entry) {
     patchPane(e.paneId, { exited: -1 });
   } finally {
     if (current()) e.spawning = false;
+    if (![...entries.values()].some((x) => x.spawning)) endedEarly.clear();
   }
 }
 
@@ -522,7 +531,10 @@ async function spawn(e: Entry) {
 export function onExit(ptyId: number, code: number | null) {
   const paneId = ptyToPane.get(ptyId);
   ptyToPane.delete(ptyId);
-  if (!paneId) return;
+  if (!paneId) {
+    if ([...entries.values()].some((x) => x.spawning)) endedEarly.set(ptyId, code);
+    return;
+  }
   const e = entries.get(paneId);
   if (!e) return;
   flushAck(e);

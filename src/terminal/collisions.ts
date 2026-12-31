@@ -14,6 +14,8 @@ const REWARN_MS = 10 * 60_000; // one warning per file and pair in that time
 interface Touch { paneId: string; at: number }
 const touches = new Map<string, Touch[]>(); // "<folder>|<file>" → recent edits
 const warned = new Map<string, number>();
+/** The edits on each pane's screen at the last read: a line still there isn't a new edit. */
+const shown = new Map<string, Set<string>>();
 
 const folderOf = (cwd: string) => cwd.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 
@@ -22,7 +24,11 @@ export function noteEdits(paneId: string, lines: string[]) {
   const s = get();
   const pane = s.panes[paneId];
   if (!pane?.agentId || !pane.cwd || isSshPane(pane)) return;
-  const files = editedFiles(lines);
+  const all = editedFiles(lines);
+  const before = shown.get(paneId);
+  if (all.length) shown.set(paneId, new Set(all));
+  else shown.delete(paneId);
+  const files = all.filter((f) => !before?.has(f));
   if (!files.length) return;
   const now = Date.now();
   const folder = folderOf(pane.cwd);
@@ -47,6 +53,7 @@ export function noteEdits(paneId: string, lines: string[]) {
 }
 
 export function forgetEdits(paneId: string) {
+  shown.delete(paneId);
   for (const [key, list] of touches) {
     const rest = list.filter((t) => t.paneId !== paneId);
     if (rest.length) touches.set(key, rest);

@@ -142,12 +142,13 @@ function EntryRow({ run, entry, result, open, onToggle }: { run: CompareRun; ent
 
 function EntryFiles({ run, entry, result, pane }: { run: CompareRun; entry: CompareEntry; result?: CompareResult; pane?: PaneInfo }) {
   const [sel, setSel] = useState<string | null>(null);
-  const [diff, setDiff] = useState("");
+  const [diff, setDiff] = useState({ file: "", text: "" });
   const scope = useMemo(() => scopeOf(entry.dir), [entry.dir]);
   useEffect(() => {
-    if (!sel) return setDiff("");
+    if (!sel) return;
     let alive = true;
-    api.compareFileDiff(entry.dir, run.baseSha, sel).then((d) => alive && setDiff(d)).catch((e) => alive && setDiff(String(e)));
+    const show = (text: string) => { if (alive) setDiff({ file: sel, text }); };
+    api.compareFileDiff(entry.dir, run.baseSha, sel).then(show).catch((e) => show(String(e)));
     return () => { alive = false; };
   }, [sel, entry.dir, run.baseSha, result]);
 
@@ -165,8 +166,8 @@ function EntryFiles({ run, entry, result, pane }: { run: CompareRun; entry: Comp
           <span className="change-num"><span className="add">+{f.added ?? 0}</span><span className="del">−{f.removed ?? 0}</span></span>
         </button>
       ))}
-      {sel && <div className="cmp-diff"><DiffView diff={diff} file={sel} scope={scope} /></div>}
-      <NotesBar scope={scope} targets={pane ? [pane] : []} prefer={pane?.id} />
+      {sel && <div className="cmp-diff"><DiffView diff={diff.file === sel ? diff.text : ""} file={sel} scope={scope} /></div>}
+      <NotesBar scope={scope} root={entry.dir} targets={pane ? [pane] : []} prefer={pane?.id} />
     </div>
   );
 }

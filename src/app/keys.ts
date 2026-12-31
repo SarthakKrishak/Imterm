@@ -23,6 +23,9 @@ const combo = (e: KeyboardEvent) => {
   if (e.code === "Equal") k = "=";
   if (e.code === "Minus") k = "-";
   if (e.code === "Comma") k = ",";
+  // Keyboards with another alphabet (Russian, Greek, Hindi…) type their own letter: use the one
+  // the key has on a Latin keyboard. Latin layouts keep their own letters (AZERTY, Dvorak).
+  if (k.length === 1 && k > "\u007f" && e.code.startsWith("Key")) k = e.code.slice(3);
   if (/^Digit\d$/.test(e.code)) k = e.code.slice(5);
   parts.push(k);
   return parts.join("+");
@@ -73,6 +76,30 @@ export const BINDINGS: Binding[] = [
 
 const byKeys = new Map(BINDINGS.map((b) => [b.keys, b]));
 export const keyFor = (label: string) => BINDINGS.find((b) => b.label === label)?.keys;
+
+/** Shortcuts that work while you type in a text field. */
+const IN_FIELDS = new Set(["Ctrl+Shift+P", "Ctrl+Shift+H", "Ctrl+Shift+M"]);
+/** Keys that edit text: in the Code view's editor they're the editor's, not the terminal's. */
+const EDITING = new Set([
+  "Ctrl+C", "Ctrl+V", "Ctrl+Shift+C", "Ctrl+Shift+V", "Shift+Enter", "Ctrl+Shift+K",
+  "Alt+ArrowUp", "Alt+ArrowDown", "Alt+Shift+ArrowUp", "Alt+Shift+ArrowDown",
+]);
+
+/** Keys pressed anywhere but in a terminal (xterm routes its own through the registry). */
+export function onWindowKey(e: KeyboardEvent) {
+  const t = e.target as HTMLElement | null;
+  if (t?.classList?.contains("xterm-helper-textarea")) return;
+  const inField = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT");
+  const k = combo(e);
+  if (inField && !IN_FIELDS.has(k)) return;
+  if (t?.isContentEditable && EDITING.has(k)) return;
+  // Text selected on the page itself (a diff, an agent's log): copy that.
+  if (k === "Ctrl+C" && !window.getSelection()?.isCollapsed) return;
+  if (handleKey(e)) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+}
 
 /** Returns true when the key was handled (and must not reach the terminal). */
 export function handleKey(e: KeyboardEvent, paneId?: string): boolean {

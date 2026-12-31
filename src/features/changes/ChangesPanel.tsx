@@ -9,7 +9,7 @@ import { Button, EmptyState, IconButton, Segmented } from "@/ui/primitives";
 import { useShallow } from "zustand/react/shallow";
 import { DiffView, NotesBar } from "@/features/review/DiffView";
 import { CompareTab } from "@/features/compare/CompareTab";
-import { scopeOf } from "@/lib/review";
+import { pathFrom, scopeOf } from "@/lib/review";
 import { CommitBox, GitHubStrip } from "./GitHubStrip";
 
 const STATUS_LABEL: Record<string, string> = { M: "Modified", A: "Added", D: "Deleted", R: "Renamed", "??": "Untracked", U: "Conflict", C: "Copied" };
@@ -188,14 +188,14 @@ function ChangesInner() {
               <div className="diff-head">
                 <span className="diff-file">{sel}</span>
                 <IconButton size="xs" tip="Open in editor" onClick={openFile}><ExternalLink size={14} /></IconButton>
-                <IconButton size="xs" tip="Insert path into the focused pane" onClick={() => { const id = get().focusedPaneId; if (id) { reg.pasteText(id, `${sel} `); reg.focus(id); } }}><AtSign size={14} /></IconButton>
+                <IconButton size="xs" tip="Insert path into the focused pane" onClick={() => { const id = get().focusedPaneId; if (id) { reg.pasteText(id, `${pathFrom(get().panes[id]?.cwd, root ?? undefined, sel)} `); reg.focus(id); } }}><AtSign size={14} /></IconButton>
                 <IconButton size="xs" tip="Copy diff" onClick={() => diff && api.clipboardWrite(diff).then(() => toast("Diff copied — Paste it into an agent to discuss the change", "success"))}><Copy size={14} /></IconButton>
                 <IconButton size="xs" tip="Close diff" onClick={() => setSel(null)}><X size={14} /></IconButton>
               </div>
-              <DiffView diff={diff} file={sel} scope={scopeOf(space.path)} />
+              <DiffView diff={shown.current === sel ? diff : ""} file={sel} scope={scopeOf(space.path)} />
             </div>
           )}
-          <NotesBar scope={scopeOf(space.path)} targets={agentPanes} />
+          <NotesBar scope={scopeOf(space.path)} root={root ?? undefined} targets={agentPanes} />
         </>
       )}
     </aside>

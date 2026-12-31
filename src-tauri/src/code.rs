@@ -9,6 +9,7 @@
 //! Every path from the UI is relative to the space root and must stay inside it.
 
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
+use ignore::Match;
 use ignore::WalkBuilder;
 use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use parking_lot::Mutex;
@@ -148,11 +149,14 @@ fn walker(root: &Path) -> WalkBuilder {
 pub fn list_dir(root: &str, rel: &str) -> Result<Vec<DirEntry>, String> {
     let rootp = Path::new(root);
     let dir = resolve(root, rel)?;
+    // The walk starts at this folder, so ignore files above it are applied here.
+    let rules = ignore_rules(rootp);
     let mut out: Vec<DirEntry> = walker(&dir)
         .max_depth(Some(1))
         .build()
         .filter_map(Result::ok)
         .filter(|e| e.depth() == 1)
+        .filter(|e| e.path().strip_prefix(rootp).is_ok_and(|r| !rules.ignored(r, e.file_type().is_some_and(|t| t.is_dir()))))
         .filter_map(|e| {
             Some(DirEntry {
                 name: e.file_name().to_string_lossy().into_owned(),
@@ -287,23 +291,57 @@ struct Watch {
 
 static WATCH: Mutex<Option<Watch>> = Mutex::new(None);
 
-/// The space's .gitignore files (root and one level down covers almost every repo), to drop
-/// build output from the change stream.
-fn ignore_rules(root: &Path) -> Gitignore {
-    let mut b = GitignoreBuilder::new(root);
-    let _ = b.add(root.join(".gitignore"));
-    if let Ok(rd) = std::fs::read_dir(root) {
-        for e in rd.flatten() {
-            let gi = e.path().join(".gitignore");
-            if gi.is_file() {
-                let _ = b.add(gi);
-            }
-        }
-    }
-    b.build().unwrap_or_else(|_| Gitignore::empty())
+/// The space's .gitignore files, to drop build output from the change stream. Each one covers
+/// its own folder only, and is read the first time something in that folder is asked about:
+/// folders inside an ignored folder are never looked at.
+struct IgnoreRules {
+    root: PathBuf,
+    /// By folder, relative to the root ("" is the root). None: no ignore file there.
+    files: Mutex<HashMap<PathBuf, Option<Gitignore>>>,
 }
 
-fn skipped(rules: &Gitignore, root: &Path, p: &Path) -> bool {
+fn ignore_rules(root: &Path) -> IgnoreRules {
+    IgnoreRules { root: root.to_path_buf(), files: Mutex::new(HashMap::new()) }
+}
+
+impl IgnoreRules {
+    /// `rel` is relative to the root. As in git, an ignored folder hides everything in it, and
+    /// the ignore file closest to a path has the last word on it.
+    fn ignored(&self, rel: &Path, is_dir: bool) -> bool {
+        let mut files = self.files.lock();
+        let parts: Vec<_> = rel.ancestors().filter(|a| !a.as_os_str().is_empty()).collect();
+        for (up, part) in parts.iter().enumerate().rev() {
+            for dir in part.ancestors().skip(1) {
+                let rules = files.entry(dir.to_path_buf()).or_insert_with(|| {
+                    let folder = self.root.join(dir);
+                    let file = folder.join(".gitignore");
+                    if !file.is_file() {
+                        return None;
+                    }
+                    let mut b = GitignoreBuilder::new(folder);
+                    let _ = b.add(file);
+                    b.build().ok()
+                });
+                let Some(rules) = rules else { continue };
+                match rules.matched(self.root.join(part), up > 0 || is_dir) {
+                    Match::Ignore(_) => return true,
+                    Match::Whitelist(_) => break,
+                    Match::None => {}
+                }
+            }
+        }
+        false
+    }
+
+    /// An ignore file was added, edited or removed: read it again when it's next needed.
+    fn forget(&self, rel: &Path) {
+        if let Some(dir) = rel.parent() {
+            self.files.lock().remove(dir);
+        }
+    }
+}
+
+fn skipped(rules: &IgnoreRules, root: &Path, p: &Path) -> bool {
     let Ok(rel) = p.strip_prefix(root) else { return true };
     if rel.components().any(|c| c.as_os_str() == ".git") {
         return true;
@@ -311,7 +349,10 @@ fn skipped(rules: &Gitignore, root: &Path, p: &Path) -> bool {
     if p.file_name().is_some_and(|n| n.to_string_lossy().ends_with(SAVE_SUFFIX)) {
         return true;
     }
-    rules.matched_path_or_any_parents(rel, p.is_dir()).is_ignore()
+    if rel.file_name().is_some_and(|n| n == ".gitignore") {
+        rules.forget(rel);
+    }
+    rules.ignored(rel, p.is_dir())
 }
 
 /// Watch `root` (replacing any earlier watch). Changes arrive as `code-changed` events.
@@ -441,6 +482,34 @@ mod tests {
         std::fs::write(dir.join("latin1.txt"), b"caf\xe9\r\n").unwrap();
         let l = read(&root, "latin1.txt").unwrap();
         assert!(l.text.is_none() && l.not_utf8 && !l.binary);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_ignore_file_only_covers_its_own_folder() {
+        // Tools drop a .gitignore of just "*" in their own folder (.venv, .pytest_cache). That
+        // must not hide the rest of the space from the Code view.
+        let dir = std::env::temp_dir().join(format!("termium-ignore-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for d in [".venv/lib", "src", "packages/web/.next", "packages/web/dist"] {
+            std::fs::create_dir_all(dir.join(d)).unwrap();
+        }
+        std::fs::write(dir.join(".gitignore"), "dist/\n").unwrap();
+        std::fs::write(dir.join(".venv/.gitignore"), "*\n").unwrap();
+        std::fs::write(dir.join("packages/web/.gitignore"), "/.next/\n").unwrap();
+        std::fs::write(dir.join("packages/web/page.ts"), "x").unwrap();
+        let rules = ignore_rules(&dir);
+        let hidden = |p: &str| skipped(&rules, &dir, &dir.join(p));
+        assert!(!hidden("src/main.rs"), "a tool's own ignore file hid the whole space");
+        assert!(hidden(".venv/lib/x.py"));
+        assert!(hidden("packages/web/dist/app.js"));
+        assert!(hidden("packages/web/.next/page.js"), "an ignore file deeper in the space counts too");
+        assert!(!hidden("packages/web/page.ts"));
+
+        // The tree, one folder at a time, shows what quick open shows.
+        let root = dir.to_string_lossy().into_owned();
+        let names: Vec<String> = list_dir(&root, "packages/web").unwrap().into_iter().map(|e| e.name).collect();
+        assert_eq!(names, [".gitignore", "page.ts"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

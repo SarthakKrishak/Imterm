@@ -90,6 +90,8 @@ function screenNeedsYou(paneId: string) {
   const c = screen(paneId);
   return (c.needs ??= NEEDS_YOU.some((re) => re.test(c.text)));
 }
+/** The screen shows a question that Enter could answer. */
+export const isAsking = (paneId: string) => screenNeedsYou(paneId);
 function screenWorking(paneId: string) {
   const c = screen(paneId);
   return (c.working ??= WORKING.some((re) => re.test(c.text)));
@@ -371,7 +373,7 @@ function readActivity(p: PaneInfo) {
   const tail = screenTail(p.id, 30);
   noteEdits(p.id, tail);
   const lim = parseLimit(tail);
-  if (lim) onLimit(p.id, lim);
+  onLimit(p.id, lim);
   const a = lim ? `Usage limit${lim.label ? ` · resets ${lim.label}` : ""}` : activityFrom(tail);
   if (a !== (p.activity ?? "")) patchPane(p.id, { activity: a });
 }

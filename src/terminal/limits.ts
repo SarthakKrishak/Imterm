@@ -11,7 +11,12 @@ export interface LimitInfo {
   resetAt?: number;
   /** "3:05 PM", "tomorrow 7 PM", "in 2 h 14 min": for the sidebar. */
   label?: string;
+  /** The words that gave the time: the same words are the same limit, however often it's read. */
+  key?: string;
 }
+
+/** A clock time this recently passed is today's, not tomorrow's: the message is still showing. */
+const JUST_PASSED_MS = 10 * 60_000;
 
 const HIT = [/you[’']?ve hit your usage limit/i, /usage limit reached/i, /\blimit reached\b.*\bresets?\b/i];
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -21,7 +26,7 @@ function at(h: number, m: number, ampm: string | undefined, now: Date, date?: Da
   if (ampm) { if (/p/i.test(ampm)) hh += 12; } else hh = h; // 24-hour clock
   const d = new Date(date ?? now);
   d.setHours(hh, m, 0, 0);
-  if (!date && d.getTime() <= now.getTime()) d.setDate(d.getDate() + 1); // "3 PM" already passed: tomorrow
+  if (!date && d.getTime() <= now.getTime() - JUST_PASSED_MS) d.setDate(d.getDate() + 1); // "3 PM" already passed: tomorrow
   return d;
 }
 
@@ -30,6 +35,36 @@ const fmt = (d: Date, now: Date) => {
   const days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86_400_000);
   return days === 0 ? t : days === 1 ? `tomorrow ${t}` : `${d.toLocaleDateString([], { day: "numeric", month: "short" })} ${t}`;
 };
+
+const keyOf = (words: string) => words.replace(/\s/g, "").toLowerCase();
+
+/**
+ * Which limit a pane is waiting out. An agent's message stays on screen, and is read again on
+ * every change there: "try again in 2 hours" mustn't start the two hours over, and a limit
+ * already dealt with mustn't count as a new one.
+ */
+export class LimitWatch {
+  private waiting?: string;
+  private done?: string;
+
+  /** Is this one to start waiting for? */
+  isNew(lim: LimitInfo): boolean {
+    return !!lim.resetAt && lim.key !== this.waiting && lim.key !== this.done;
+  }
+  start(lim: LimitInfo) {
+    this.waiting = lim.key;
+    this.done = undefined;
+  }
+  /** The wait is over, whether or not anything was done about it. */
+  finish() {
+    this.done = this.waiting;
+    this.waiting = undefined;
+  }
+  /** No limit on screen any more: the next one is new, even in the same words. */
+  gone() {
+    this.done = undefined;
+  }
+}
 
 /** The usage limit shown in these screen lines, or null if there's none. */
 export function parseLimit(lines: string[], now = new Date()): LimitInfo | null {
@@ -47,7 +82,7 @@ export function parseLimit(lines: string[], now = new Date()): LimitInfo | null 
     }
     if (ms > 0) {
       const d = new Date(now.getTime() + ms);
-      return { resetAt: d.getTime(), label: fmt(d, now) };
+      return { resetAt: d.getTime(), label: fmt(d, now), key: keyOf(rel[0]) };
     }
   }
 
@@ -64,7 +99,7 @@ export function parseLimit(lines: string[], now = new Date()): LimitInfo | null 
         if (mon >= 0) date = new Date(Number(abs[6]), mon, Number(abs[4]));
       }
       const d = at(h, m, ampm, now, date);
-      return { resetAt: d.getTime(), label: fmt(d, now) };
+      return { resetAt: d.getTime(), label: fmt(d, now), key: keyOf(abs[0]) };
     }
   }
   return {};

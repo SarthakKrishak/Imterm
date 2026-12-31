@@ -275,6 +275,8 @@ export interface Settings {
   lastSeenVersion: string;
   explorerMenu: boolean;
   clipboardHistory: boolean;
+  /** Count this PC as one that uses Termium (src-tauri/src/usercount.rs). */
+  countMe: boolean;
   clipboardMax: number;
   autoCheckpoint: boolean;
   openrouterModel: string;

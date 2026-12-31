@@ -227,13 +227,22 @@ fn watch_targets(claude: &Path, project: Option<&Path>) -> Vec<(PathBuf, Recursi
 }
 
 /// A change that can add, remove or rename a skill.
-fn relevant(path: &Path, claude: &Path, project: Option<&Path>) -> bool {
+fn relevant(kind: &notify::EventKind, path: &Path, claude: &Path, project: Option<&Path>) -> bool {
+    use notify::event::{EventKind, ModifyKind};
     let skills = claude.join("skills");
+    // Windows also reports a folder as modified when something in it changes. That something is
+    // reported by its own name, and may be nothing to do with skills.
+    let touched = matches!(kind, EventKind::Modify(k) if !matches!(k, ModifyKind::Name(_)));
+    let plugins = claude.join("plugins");
+    if touched && (path == skills || path == plugins || project.is_some_and(|p| path == p.join(".claude") || path == p.join(".claude").join("skills"))) {
+        return false;
+    }
     if path.starts_with(&skills) {
         // Termium's own half-downloaded skill: only its final move counts.
         return !path.components().any(|c| c.as_os_str().to_string_lossy().starts_with(".termium-add-"));
     }
-    if path.file_name().is_some_and(|n| n == "installed_plugins.json") {
+    // The plugins folder itself: once it's there, the list inside it can be watched.
+    if path == plugins || path.file_name().is_some_and(|n| n == "installed_plugins.json") {
         return true;
     }
     project.is_some_and(|p| {
@@ -295,7 +304,7 @@ fn start_watch(claude: PathBuf, project: Option<PathBuf>, changed: impl Fn() + S
                 }
                 let Some(w) = weak.upgrade() else { break };
                 let project = w.lock().project.clone();
-                let hit = events.iter().flatten().flat_map(|e| e.paths.iter()).any(|p| relevant(p, &claude, project.as_deref()));
+                let hit = events.iter().flatten().any(|e| e.paths.iter().any(|p| relevant(&e.kind, p, &claude, project.as_deref())));
                 if hit {
                     // A skills folder may have just been created: watch inside it from now on.
                     let mut g = w.lock();

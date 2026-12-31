@@ -66,7 +66,8 @@
 .dl-meta { color: var(--fg-4); }
 
 /* Review notes: click a line number to leave a note for the agent. */
-.diff-body.annotated > .dl-row { padding: 0 12px 0 0; }
+.diff-body.annotated > .dl-part { display: contents; }
+.diff-body.annotated .dl-row { padding: 0 12px 0 0; white-space: pre; min-width: max-content; }
 .dl-no {
   display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; width: 46px; margin-right: 10px; padding-right: 4px;
   color: var(--fg-4); opacity: 0.7; user-select: none; font-variant-numeric: tabular-nums; vertical-align: top;
@@ -82,6 +83,10 @@
 .dn-edit textarea { width: 100%; resize: vertical; min-height: 52px; padding: 7px 9px; font: inherit; line-height: 1.45; }
 .dn-actions { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
 .dn-hint { flex: 1; font-size: var(--text-xs); color: var(--fg-4); }
+.diff-body > .dn-lost { min-width: 0; padding: 6px 12px 2px 16px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+.dn-lost > span { font-family: var(--font); font-size: var(--text-xs); color: var(--fg-3); }
+.dn-lost code { display: block; margin-top: 4px; color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; }
+.dn-lost .dn, .dn-lost .dn-edit { margin-left: 0; }
 .notes-bar { flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 16px; border-top: 1px solid var(--line); font-size: var(--text-sm); }
 .notes-bar .nb-count { display: inline-flex; align-items: center; gap: 6px; color: var(--fg-2); font-weight: 500; }
 .notes-bar .sb-fill { flex: 1; }

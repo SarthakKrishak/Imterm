@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, type ComponentType } from "react";
 import { useStore, type UiState } from "@/state/store";
-import { handleKey } from "@/app/keys";
+import { onWindowKey } from "@/app/keys";
 import { TitleBar } from "@/features/titlebar/TitleBar";
 import { Sidebar } from "@/features/sidebar/Sidebar";
 import { Rail } from "@/features/rail/Rail";
@@ -48,24 +48,14 @@ export function App() {
 
   // Shortcuts when focus isn't inside a terminal (xterm routes its own keys via the registry).
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (t?.classList?.contains("xterm-helper-textarea")) return;
-      const inField = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT");
-      if (inField && !(e.ctrlKey && e.shiftKey && ["p", "h", "m"].includes(e.key.toLowerCase()))) return;
-      if (handleKey(e)) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("keydown", onWindowKey, true);
     const noMenu = (e: MouseEvent) => {
       const t = e.target as HTMLElement;
-      if (!t.closest("input, textarea")) e.preventDefault();
+      if (!t.closest("input, textarea, [contenteditable=true]")) e.preventDefault();
     };
     window.addEventListener("contextmenu", noMenu);
     return () => {
-      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("keydown", onWindowKey, true);
       window.removeEventListener("contextmenu", noMenu);
     };
   }, []);

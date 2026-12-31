@@ -60,7 +60,8 @@ fn read(target: &str) -> Option<String> {
             return None;
         }
         let c = &*p;
-        let bytes = std::slice::from_raw_parts(c.CredentialBlob, c.CredentialBlobSize as usize).to_vec();
+        // An empty credential has no blob at all.
+        let bytes = if c.CredentialBlob.is_null() { vec![] } else { std::slice::from_raw_parts(c.CredentialBlob, c.CredentialBlobSize as usize).to_vec() };
         CredFree(p as *const _);
         String::from_utf8(bytes).ok()
     }

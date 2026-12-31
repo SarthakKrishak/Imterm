@@ -92,6 +92,10 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
   const activeRef = useRef(active);
   activeRef.current = active;
   const saving = useRef(new Set<string>());
+  /** The latest read of each file: an older one that finishes later is out of date. */
+  const reads = useRef(new Map<string, number>());
+  /** Files being opened, and how many edits each had meanwhile: it has no tab to show them yet. */
+  const opening = useRef(new Map<string, number>());
   const patchTab = (path: string, p: Partial<Tab>) => {
     tabsRef.current = tabsRef.current.map((t) => t.path === path ? { ...t, ...p } : t);
     setTabs(tabsRef.current);
@@ -209,7 +213,7 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
     const cur = activeRef.current;
     if (cur && cur !== path) patchTab(cur, { state: ed.view.state });
     const t = tabsRef.current.find((x) => x.path === path);
-    if (t?.state) ed.view.setState(t.state);
+    if (t?.state) ed.open(t.state);
     activeRef.current = path;
     setActive(path);
     setReverted(null);
@@ -226,10 +230,21 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
       return;
     }
     try {
-      const f = await api.codeRead(root, path);
+      opening.current.set(path, opening.current.get(path) ?? 0);
+      const load = async () => {
+        const f = await api.codeRead(root, path);
+        return { f, state: f.text != null ? await ed.createState(base(path), toLf(f.text)) : await ed.createState("", "") };
+      };
+      let edits = opening.current.get(path);
+      let { f, state } = await load();
+      // Edited while it was being read: read it again, but don't chase a file that never rests.
+      for (let i = 0; i < 5 && edRef.current === ed && opening.current.get(path) !== edits; i++) {
+        edits = opening.current.get(path);
+        ({ f, state } = await load());
+      }
       const note = noteFor(f);
-      const state = f.text != null ? await ed.createState(base(path), toLf(f.text)) : await ed.createState("", "");
       if (edRef.current !== ed || tabsRef.current.some((t) => t.path === path)) return;
+      if (note && opts.quiet) return; // following an agent: a picture or a database isn't worth showing
       const cur = activeRef.current;
       if (cur) patchTab(cur, { state: ed.view.state });
       const tab: Tab = { path, state, mtime: f.mtime, dirty: false, conflict: false, note, eol: eolOf(f.text ?? ""), saved: state.doc };
@@ -242,6 +257,8 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
       if (!note) void loadHead(path);
     } catch (e) {
       if (!opts.quiet) toast(String(e), "error");
+    } finally {
+      opening.current.delete(path);
     }
   };
 
@@ -328,21 +345,32 @@ function CodeViewInner({ root, name }: { root: string; name: string }) {
       const ed = edRef.current;
       for (const c of changes) {
         const t = tabsRef.current.find((x) => x.path === c.path);
+        const soon = opening.current.get(c.path);
+        if (soon != null && c.kind !== "remove") opening.current.set(c.path, soon + 1);
         if (!t || !ed) continue;
         if (t.dirty) {
           if (!saving.current.has(c.path)) patchTab(c.path, { conflict: true });
           continue;
         }
         if (c.kind === "remove") { patchTab(c.path, { note: DELETED }); continue; }
+        const read = (reads.current.get(c.path) ?? 0) + 1;
+        reads.current.set(c.path, read);
         try {
           const f = await api.codeRead(root, c.path);
-          if (f.text == null || edRef.current !== ed || !tabsRef.current.includes(t)) continue;
-          const st = activeRef.current === c.path ? ed.view.state : t.state;
+          if (f.text == null || edRef.current !== ed || reads.current.get(c.path) !== read) continue;
+          // Look the tab up again: meanwhile it may have been closed, or typed in.
+          const now = tabsRef.current.find((x) => x.path === c.path);
+          if (!now) continue;
+          if (now.dirty) {
+            if (!saving.current.has(c.path)) patchTab(c.path, { conflict: true });
+            continue;
+          }
+          const st = activeRef.current === c.path ? ed.view.state : now.state;
           if (!st) continue;
           // The editor's text is "\n"-only: compare like with like, or the change lands at the wrong place.
           const r = ed.applyExternal(st, toLf(f.text));
           // Written again after being deleted (agents often delete and rewrite): editable again.
-          const back = t.note === DELETED ? { note: undefined } : {};
+          const back = now.note === DELETED ? { note: undefined } : {};
           const next = r?.state ?? st;
           patchTab(c.path, { state: next, mtime: f.mtime, conflict: false, eol: eolOf(f.text), saved: next.doc, ...back });
           if (activeRef.current === c.path) scheduleMarks();

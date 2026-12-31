@@ -75,6 +75,24 @@ pub fn program() -> String {
 /// Run git inside the distro. Paths in the arguments are translated; paths git prints that
 /// Termium reads back (the repo root, worktree folders) come back as \\wsl.localhost paths.
 pub fn git(dir: &str, args: &[&str], env: &[(&str, &str)]) -> Result<String, String> {
+    let (distro, _) = split(dir).ok_or("not a WSL path")?;
+    let text = String::from_utf8_lossy(&git_bytes(dir, args, env)?).into_owned();
+    Ok(match args {
+        ["rev-parse", "--show-toplevel"] => format!("{}\n", to_unc(&distro, text.trim())),
+        ["worktree", "list", "--porcelain"] => text
+            .lines()
+            .map(|l| match l.strip_prefix("worktree ") {
+                Some(p) => format!("worktree {}", to_unc(&distro, p)),
+                None => l.to_string(),
+            })
+            .collect::<Vec<_>>()
+            .join("\n"),
+        _ => text,
+    })
+}
+
+/// What git printed, byte for byte.
+pub fn git_bytes(dir: &str, args: &[&str], env: &[(&str, &str)]) -> Result<Vec<u8>, String> {
     let (distro, linux) = split(dir).ok_or("not a WSL path")?;
     let mut cmd = Command::new(wsl_exe());
     cmd.args(["-d", &distro, "--cd", &linux, "--exec", "git", "--no-optional-locks", "-c", "core.fsmonitor=false"]);
@@ -96,19 +114,7 @@ pub fn git(dir: &str, args: &[&str], env: &[(&str, &str)]) -> Result<String, Str
         let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
         return Err(if err.is_empty() { "git failed in WSL (is git installed in the distro?)".into() } else { err });
     }
-    let text = String::from_utf8_lossy(&out.stdout).into_owned();
-    Ok(match args {
-        ["rev-parse", "--show-toplevel"] => format!("{}\n", to_unc(&distro, text.trim())),
-        ["worktree", "list", "--porcelain"] => text
-            .lines()
-            .map(|l| match l.strip_prefix("worktree ") {
-                Some(p) => format!("worktree {}", to_unc(&distro, p)),
-                None => l.to_string(),
-            })
-            .collect::<Vec<_>>()
-            .join("\n"),
-        _ => text,
-    })
+    Ok(out.stdout)
 }
 
 #[cfg(test)]

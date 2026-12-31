@@ -2,6 +2,7 @@
 
 use base64::Engine;
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -82,18 +83,50 @@ fn search_dirs() -> Vec<PathBuf> {
     dirs
 }
 
-/// Search PATH for `name` with the usual Windows extensions (plus .ps1 shims).
+/// The usual Windows extensions, plus .ps1 shims.
+const EXTS: [&str; 5] = ["exe", "cmd", "bat", "com", "ps1"];
+
+/// Search PATH for `name`.
 pub fn find_in_path(name: &str) -> Option<PathBuf> {
-    let exts = ["exe", "cmd", "bat", "com", "ps1"];
-    for dir in search_dirs() {
-        for ext in exts {
-            let p = dir.join(format!("{name}.{ext}"));
-            if p.is_file() {
-                return Some(p);
-            }
-        }
+    search_dirs().iter().find_map(|dir| EXTS.iter().map(|ext| dir.join(format!("{name}.{ext}"))).find(|p| p.is_file()))
+}
+
+/// PATH's folders with the programs in each, read once, to look up many names: asking Windows
+/// about every name in every folder takes several times as long.
+struct PathIndex(Vec<(PathBuf, Option<HashSet<String>>)>);
+
+impl PathIndex {
+    fn new(dirs: Vec<PathBuf>) -> Self {
+        let programs = |list: std::fs::ReadDir| {
+            list.flatten()
+                .map(|e| e.file_name().to_string_lossy().to_lowercase())
+                .filter(|n| EXTS.iter().any(|ext| n.ends_with(ext)))
+                .collect()
+        };
+        Self(
+            dirs.into_iter()
+                .map(|dir| {
+                    let names = match std::fs::read_dir(&dir) {
+                        Ok(list) => Some(programs(list)),
+                        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(HashSet::new()),
+                        Err(_) => None, // can't be listed, but its programs may still run
+                    };
+                    (dir, names)
+                })
+                .collect(),
+        )
     }
-    None
+
+    /// The same answer as `find_in_path`.
+    fn find(&self, name: &str) -> Option<PathBuf> {
+        self.0.iter().find_map(|(dir, names)| {
+            EXTS.iter()
+                .map(|ext| format!("{name}.{ext}"))
+                .filter(|f| names.as_ref().is_none_or(|n| n.contains(&f.to_lowercase())))
+                .map(|f| dir.join(f))
+                .find(|p| p.is_file())
+        })
+    }
 }
 
 fn existing(p: impl AsRef<Path>) -> Option<String> {
@@ -239,15 +272,15 @@ const KNOWN_AGENTS: &[KnownAgent] = &[
     KnownAgent { id: "ollama", name: "Ollama (local models)", bins: &["ollama"], args: "launch", install: "irm https://ollama.com/install.ps1 | iex", resume: None, dirs: &[r"%LOCALAPPDATA%\Programs\Ollama"] },
 ];
 
-/// An agent's command: on PATH, or in a folder its installer is known to use.
 /// The ids of every agent Termium knows.
 #[cfg(test)]
 pub fn agent_ids() -> impl Iterator<Item = &'static str> {
     KNOWN_AGENTS.iter().map(|a| a.id)
 }
 
-fn find_agent(a: &KnownAgent) -> Option<(&'static str, PathBuf)> {
-    if let Some(found) = a.bins.iter().find_map(|b| find_in_path(b).map(|p| (*b, p))) {
+/// An agent's command: on PATH (true), or in a folder its installer is known to use.
+fn find_agent(a: &KnownAgent, path: &PathIndex) -> Option<(&'static str, PathBuf, bool)> {
+    if let Some(found) = a.bins.iter().find_map(|b| path.find(b).map(|p| (*b, p, true))) {
         return Some(found);
     }
     for d in a.dirs {
@@ -256,7 +289,7 @@ fn find_agent(a: &KnownAgent) -> Option<(&'static str, PathBuf)> {
             for ext in ["exe", "cmd"] {
                 let p = dir.join(format!("{b}.{ext}"));
                 if p.is_file() {
-                    return Some((b, p));
+                    return Some((b, p, false));
                 }
             }
         }
@@ -265,14 +298,15 @@ fn find_agent(a: &KnownAgent) -> Option<(&'static str, PathBuf)> {
 }
 
 pub fn detect_agents(custom: &[CustomAgent]) -> Vec<AgentDef> {
+    let path = PathIndex::new(search_dirs());
     let mut v: Vec<AgentDef> = KNOWN_AGENTS
         .iter()
         .map(|a| {
-            let found = find_agent(a);
+            let found = find_agent(a, &path);
             // Found off PATH: run it by its full path. PowerShell needs `&` for a quoted path.
             let bin = match &found {
-                Some((b, p)) if find_in_path(b).is_none() => format!("& {}", ps_quote(&p.to_string_lossy())),
-                Some((b, _)) => b.to_string(),
+                Some((_, p, false)) => format!("& {}", ps_quote(&p.to_string_lossy())),
+                Some((b, _, true)) => b.to_string(),
                 None => a.bins[0].to_string(),
             };
             AgentDef {
@@ -280,7 +314,7 @@ pub fn detect_agents(custom: &[CustomAgent]) -> Vec<AgentDef> {
                 name: a.name.into(),
                 command: if a.args.is_empty() { bin } else { format!("{bin} {}", a.args) },
                 installed: found.is_some(),
-                path: found.map(|(_, p)| p.to_string_lossy().into_owned()),
+                path: found.map(|(_, p, _)| p.to_string_lossy().into_owned()),
                 install_hint: a.install.into(),
                 resume_args: a.resume.map(String::from),
             }
@@ -368,6 +402,15 @@ pub fn ps_quote(s: &str) -> String {
     out
 }
 
+/// The command that starts an agent in a Linux shell. One found off PATH here is started by its
+/// Windows path, in PowerShell's words: in a distro it goes by its name.
+fn linux_command(agent: &AgentDef) -> String {
+    match KNOWN_AGENTS.iter().find(|a| a.id == agent.id) {
+        Some(a) if agent.command.starts_with("& ") => format!("{} {}", a.bins[0], a.args).trim_end().to_string(),
+        _ => agent.command.clone(),
+    }
+}
+
 pub fn build_launch(
     shells: &[ShellProfile],
     agents: &[AgentDef],
@@ -385,7 +428,7 @@ pub fn build_launch(
         let agent_cmd = match agent_id {
             Some(aid) => {
                 let agent = agents.iter().find(|a| a.id == aid).ok_or_else(|| format!("unknown agent '{aid}'"))?;
-                let mut c = agent.command.clone();
+                let mut c = linux_command(agent);
                 if !agent_args.is_empty() {
                     c = format!("{c} {agent_args}");
                 }
@@ -483,6 +526,46 @@ pub(crate) mod tests {
     use super::*;
 
     #[test]
+    fn listing_path_finds_what_probing_it_does() {
+        // This PC's own PATH, for every agent and a few names in odd places.
+        let index = PathIndex::new(search_dirs());
+        for name in KNOWN_AGENTS.iter().flat_map(|a| a.bins).copied().chain(["git", "GIT", "node", "npm", "powershell", "winget", "not-a-program"]) {
+            assert_eq!(index.find(name), find_in_path(name), "{name}");
+        }
+        // Folders in order, then extensions in order; folders and missing folders don't count.
+        let root = std::env::temp_dir().join(format!("termium-path-{}", std::process::id()));
+        let (one, two) = (root.join("one"), root.join("two"));
+        std::fs::create_dir_all(one.join("tool.exe")).unwrap();
+        std::fs::create_dir_all(&two).unwrap();
+        for f in ["Tool.CMD", "tool.ps1"] {
+            std::fs::write(two.join(f), "").unwrap();
+        }
+        let found = PathIndex::new(vec![root.join("gone"), one, two.clone()]).find("tool");
+        assert_eq!(found, Some(two.join("tool.cmd")));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// How long looking for every agent takes: it runs before the first tab opens.
+    #[test]
+    #[ignore]
+    fn detection_speed() {
+        let (mut listing, mut probing) = (vec![], vec![]);
+        for _ in 0..40 {
+            let t = std::time::Instant::now();
+            detect_agents(&[]);
+            listing.push(t.elapsed().as_millis());
+            let t = std::time::Instant::now();
+            for b in KNOWN_AGENTS.iter().flat_map(|a| a.bins) {
+                find_in_path(b);
+            }
+            probing.push(t.elapsed().as_millis());
+        }
+        listing.sort_unstable();
+        probing.sort_unstable();
+        println!("ms, fastest to slowest\nlisting PATH: {listing:?}\nprobing it:   {probing:?}");
+    }
+
+    #[test]
     fn agent_folders_are_real_paths() {
         for a in KNOWN_AGENTS {
             for d in a.dirs {
@@ -506,6 +589,16 @@ pub(crate) mod tests {
 
     pub(crate) fn known_ids() -> Vec<&'static str> {
         KNOWN_AGENTS.iter().map(|a| a.id).collect()
+    }
+
+    #[test]
+    fn an_agent_found_off_path_keeps_its_name_in_wsl() {
+        let agent = |id: &str, command: &str| AgentDef {
+            id: id.into(), name: id.into(), command: command.into(), installed: true, path: None, install_hint: String::new(), resume_args: None,
+        };
+        assert_eq!(linux_command(&agent("claude", "& 'C:/Users/x/claude.exe'")), "claude");
+        assert_eq!(linux_command(&agent("claude", "claude")), "claude");
+        assert_eq!(linux_command(&agent("custom-1", "& ./mine.sh")), "& ./mine.sh");
     }
 
     #[test]

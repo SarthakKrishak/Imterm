@@ -172,12 +172,21 @@ pub fn sample(panes: &[(u32, u32)]) -> Usage {
         tree.push((i, None));
         seen.insert(me);
     }
+    let mut read: HashMap<u32, (u64, u64, u64)> = HashMap::new();
+    read.extend(query(me).map(|q| (me, q)));
     while let Some((pid, pane)) = stack.pop() {
+        let Some(&(parent_at, ..)) = read.get(&pid) else { continue };
         for &i in kids.get(&pid).map(|v| v.as_slice()).unwrap_or(&[]) {
             let child = all[i].pid;
-            if !seen.insert(child) {
+            if seen.contains(&child) {
                 continue;
             }
+            // Ids are reused: something older than its "parent" belongs to another program.
+            match query(child) {
+                Some(q) if q.0 >= parent_at => read.insert(child, q),
+                _ => continue,
+            };
+            seen.insert(child);
             let pane = pane.or_else(|| pane_of.get(&child).copied());
             tree.push((i, pane));
             stack.push((child, pane));
@@ -197,7 +206,7 @@ pub fn sample(panes: &[(u32, u32)]) -> Usage {
     let mut procs = vec![];
     for &(i, pane) in &tree {
         let e = &all[i];
-        let Some((created, cpu_time, mem)) = query(e.pid) else { continue };
+        let Some((created, cpu_time, mem)) = read.get(&e.pid).copied().or_else(|| query(e.pid)) else { continue };
         times.insert(e.pid, (created, cpu_time));
         let cpu = match prev.as_ref().and_then(|p| p.times.get(&e.pid)) {
             // Same process (pids get reused) seen last time: the change is this interval's work.

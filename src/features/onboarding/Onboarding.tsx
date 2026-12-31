@@ -128,13 +128,14 @@ function OnboardingInner() {
             {step === 2 && (
               <>
                 <h1>Fit it into Windows</h1>
-                <p className="ob-lead">Turn off anything you don't want. Nothing here leaves your PC, and you can change it later in Settings.</p>
+                <p className="ob-lead">Turn off anything you don't want. You can change it later in Settings.</p>
                 <div className="ob-section">
                   <div className="set-card">
                     <ToggleRow label="Tell me when an agent needs input" desc="A Windows notification, only for agents you aren't looking at" on={s.notifications} onChange={(v) => u({ notifications: v })} />
                     <ToggleRow label="Checkpoint before an agent starts" desc="A git snapshot, so you can undo everything it did" on={s.autoCheckpoint} onChange={(v) => u({ autoCheckpoint: v })} />
                     <ToggleRow label="“Open in Termium” in Explorer" desc="In the right-click menu of folders" on={s.explorerMenu} onChange={(v) => u({ explorerMenu: v })} />
                     <ToggleRow label="Clipboard history" desc="Paste anything you copied earlier with Ctrl+Shift+H. Passwords and keys are skipped." on={s.clipboardHistory} onChange={(v) => u({ clipboardHistory: v })} />
+                    <ToggleRow label="Count this PC" desc="Sends a random number once a day, so we know how many people use Termium. Everything else here stays on your PC." on={s.countMe} onChange={(v) => u({ countMe: v })} />
                   </div>
                 </div>
               </>
