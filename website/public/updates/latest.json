@@ -1,11 +1,11 @@
 {
-    "version":  "0.5.1",
-    "notes":  "- Every agent\u0027s own logo\n- Logos in File Explorer too\n- A better What\u0027s new\n- Less to load at startup",
-    "pub_date":  "2026-12-23T07:46:33Z",
+    "version":  "0.5.2",
+    "notes":  "- Counting how many people use Termium\n- Quicker to start\n- Fix: notes on lines stay where they belong\n- Fix: sending while an agent asks something\n- Fix: typing in the Code view\n- Fix: agents\u0027 edits that didn\u0027t show\n- Fix: a checkpoint no longer stops an agent\n- Fix: applying a compare result with other encodings\n- Fix: closing a tab\n- Fix: keep going after a usage limit\n- Fix: shortcuts on other keyboards\n- Fix: the secret check covers every new file",
+    "pub_date":  "2026-12-31T11:34:36Z",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRa2h5aU5EUTQ4RE1kUllsYk9leTc1K2NlSExQTHd4SXNXOG9oZnUvMzNLOTZZUVZXZk5BRDF4M0RPdis1TzBVc1Nib3BMNjFYRDIvLy96SjNBVzJMS0U0VC9MQVpOdUEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDExOTkzCWZpbGU6VGVybWl1bV8wLjUuMV94NjQtc2V0dXAuZXhlCXZlcnNpb246MC41LjEKYjczTnZQN3BEbHU4cCt2UHpnWE1yRHN0VEJZR0RqQlZ6MXFCTDN3SkVkVkF2Z01seUdQczMwUVFnSlNpeW9sV3lOcXJWNFFPRTlLR1orOWUvY0FLQ3c9PQo=",
-                                             "url":  "https://termium.imaginum.in/download/Termium_0.5.1_x64-setup.exe"
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRa2h5aU5EUTQ4REorb01LWHZYdi8xL1VHbDMrVjNMNTBtWGxwTEp3K3V0TkFjaW9CbEl2eDErZG1Mc3hsS2pudU9qWVlGY3VXOHM4K3Q0a0l0YlM0K2lrVWlGbFY0bGdzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzE2ODc2CWZpbGU6VGVybWl1bV8wLjUuMl94NjQtc2V0dXAuZXhlCXZlcnNpb246MC41LjIKTEpMQWNSVVp5ZVhlYWdOR0JuVUpGQWVBaVozUkpUYzJrc0RERWpObGlTcThoNElSN3VKNFVRRVhoZyt0SXFTSTFFaFp5NWNuMEI1U3g4VEk4WEpEQ1E9PQo=",
+                                             "url":  "https://termium.imaginum.in/download/Termium_0.5.2_x64-setup.exe"
                                          }
                   }
 }
