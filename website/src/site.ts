@@ -48,21 +48,31 @@ function compact(n: number): string {
   return `${Math.floor(n / 100_000) / 10}M`;
 }
 
-/** Fills "… <b data-dl-n></b> downloads" from /api/downloads. Stays hidden until there is a number. */
-function initDownloadCount() {
-  const spots = [...document.querySelectorAll<HTMLElement>("[data-dl-count]")];
-  if (!spots.length || import.meta.env.MODE === "development") return;
+/** Copies in use are counted from version 0.5.2 on: until this many have reported, show downloads. */
+const ENOUGH_PCS = 20;
+
+/**
+ * Shows how many PCs used Termium in the last 30 days, or the number of downloads until enough
+ * copies report (from /api/downloads). Both stay hidden until there is a number.
+ */
+function initCount() {
+  const inUse = [...document.querySelectorAll<HTMLElement>("[data-pc-count]")];
+  const downloads = [...document.querySelectorAll<HTMLElement>("[data-dl-count]")];
+  if (!inUse.length && !downloads.length || import.meta.env.MODE === "development") return;
+  const show = (spots: HTMLElement[], n: number) => {
+    for (const s of spots) {
+      const num = s.querySelector<HTMLElement>("[data-n]");
+      if (!num) continue;
+      num.textContent = compact(n);
+      s.hidden = false;
+    }
+  };
   fetch("/api/downloads/")
     .then((r) => (r.ok ? r.json() : null))
-    .then((d: { count: number | null } | null) => {
-      const n = d?.count;
-      if (typeof n !== "number" || n < 1) return;
-      for (const s of spots) {
-        const num = s.querySelector<HTMLElement>("[data-dl-n]");
-        if (!num) continue;
-        num.textContent = compact(n);
-        s.hidden = false;
-      }
+    .then((d: { count: number | null; pcs?: { active: number } | null } | null) => {
+      const active = d?.pcs?.active ?? 0;
+      if (active >= ENOUGH_PCS) show(inUse, active);
+      else if (typeof d?.count === "number" && d.count > 0) show(downloads, d.count);
     })
     .catch(() => {});
 }
@@ -124,7 +134,7 @@ export function initSite() {
   initTheme();
   initNav();
   initDownloads();
-  initDownloadCount();
+  initCount();
 }
 
 /** Run `f` while `el` is on screen, and its cleanup when it leaves or the tab is hidden: nothing animates unseen. */

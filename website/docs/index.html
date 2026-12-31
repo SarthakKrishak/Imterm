@@ -405,7 +405,7 @@
 
         <section id="review-notes">
           <h2>Review notes</h2>
-          <p>In any diff, in Changes or in Compare, click a line number and write what should change. Press <kbd>Enter</kbd> to save the note (<kbd>Shift</kbd><kbd>Enter</kbd> for a new line); double-click a note to edit it. A bar at the bottom counts your notes; <em>Send to Claude Code</em> (or whichever agent runs there) sends them all as one message, each with its file, line and code.</p>
+          <p>In any diff, in Changes or in Compare, click a line number and write what should change. Press <kbd>Enter</kbd> to save the note (<kbd>Shift</kbd><kbd>Enter</kbd> for a new line); double-click a note to edit it. A bar at the bottom counts your notes; <em>Send to Claude Code</em> (or whichever agent runs there) sends them all as one message, each with its file, line and code.<!--after 0.5.1--> Notes follow their code while the agent keeps editing; if a line is gone, its note is shown at the top.<!--/after--></p>
         </section>
 
         <section id="compare-agents">
@@ -644,8 +644,9 @@ git restore --source=refs/termium/checkpoints/1765100000000 -- src/api/server.ts
             <dt>Clipboard</dt><dd>Text that looks like a secret is never recorded, and copies a password manager marks private are skipped.</dd>
             <dt>Links</dt><dd>Links in terminal output open only on <kbd>Ctrl</kbd>+click, only for <code>http</code> and <code>https</code>, in your browser. File links open in your editor and can never launch a program.</dd>
             <dt>Repositories</dt><dd>Git runs without fsmonitor, external diff or textconv programs, so a hostile repository's configuration can't run them.</dd>
-            <dt>Processes</dt><dd>Closing a pane ends everything it started. Nothing is left running hidden.</dd>
+            <dt>Processes</dt><dd>Closing a pane ends everything it started<!--after 0.5.1-->, except programs you opened in a window of their own<!--/after-->. Nothing is left running hidden.</dd>
             <dt>Skills</dt><dd>The Skills page sends only what you type in its search to skills.sh, and fetches a skill from GitHub when you open or add it. Agent tabs read Claude Code's logs on your PC and send nothing anywhere.</dd>
+            <!--after 0.5.1--><dt>User count</dt><dd>From version 0.5.2, Termium counts how many PCs use it. Once a day it sends this site a random number that it made up on your PC. The site keeps that number and when it was last seen. The first time, it also keeps a scrambled form of your network address for a day, to stop fake entries. Nothing about you, your files or your agents is sent. Turn it off in <em>Settings → General → Count this PC</em>, and your PC is taken out of the count.</dd><!--/after-->
           </dl>
           <p>Found a vulnerability? Please report it privately to the maintainers rather than in a public issue.</p>
         </section>
